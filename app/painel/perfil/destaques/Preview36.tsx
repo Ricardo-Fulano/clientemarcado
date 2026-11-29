@@ -1,0 +1,8 @@
+'use client'
+import { getTema } from '../../../lib/tema-publico'
+import type { Destaques36 } from '../../../lib/i18n-global/destaques-36'
+export function Preview36({perfil,secoes,itens,t,draft=false}:{perfil:any;secoes:any[];itens:any[];t:Destaques36;draft?:boolean}){
+ const key=perfil?.public_theme||perfil?.tema_publico||perfil?.tema_cor||'modelo2'
+ const tema=getTema(({padrao:'modelo1',beleza:'modelo2',barbearia:'modelo3',minimal:'modelo4',saude:'modelo5'} as Record<string,string>)[key]||key)
+ return <aside className="mp36-card mp36-preview"><h2>{t.preview}</h2><div className="mp36-phone"><div className="mp36-public" style={{background:tema.bg,color:tema.text}}>{perfil?.foto_perfil_url&&<img className="mp36-avatar" src={perfil.foto_perfil_url} alt=""/>}<strong>{perfil?.nome_negocio||''}</strong>{perfil?.slug&&<small style={{color:tema.textMuted}}>@{perfil.slug}</small>}{secoes.filter(s=>s.ativo!==false).map(s=><div key={s.id}><strong>{s.titulo}</strong>{s.subtitulo&&<div>{s.subtitulo}</div>}<div className="mp36-public-items" data-format={s.formato==='horizontal'?'carrossel':s.formato}>{itens.filter(d=>d.secao_id===s.id&&d.ativo).map(d=><div className="mp36-public-card" key={d.id} style={{background:tema.card,borderColor:tema.cardBorder}}>{d.imagem_url&&<img src={d.imagem_url} alt=""/>}<div>{d.titulo&&<strong>{d.titulo}</strong>}{d.descricao&&<div style={{fontSize:11}}>{d.descricao}</div>}{d.preco_exibicao==='mostrar'&&d.preco!=null&&d.preco!==''&&<div>R$ {d.preco}</div>}{d.preco_exibicao==='texto_personalizado'&&<div>{d.preco_texto_personalizado}</div>}{d.url&&<div style={{color:tema.accent,fontSize:11}}>{d.texto_botao||t.more}</div>}</div></div>)}</div></div>)}</div></div><p className="mp36-note">{draft?t.draft:t.previewNote}</p></aside>
+}

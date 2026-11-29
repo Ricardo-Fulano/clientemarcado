@@ -5,34 +5,34 @@ import { ehPlanoMiniPage } from '../../lib/planos'
 import Link from 'next/link'
 import PainelSidebar from '@/app/components/PainelSidebar'
 
-const G='linear-gradient(135deg,#EC4899,#D946EF,#8B5CF6)'
-const AV='linear-gradient(135deg,rgba(236,72,153,.95),rgba(139,92,246,.95))'
+const G='#332843'
+const AV='linear-gradient(135deg,rgba(149,82,245,.95),rgba(139,92,246,.95))'
 
 const CSS=`
 *,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
-html,body{overflow-x:hidden;width:100%;max-width:100%;background:#08060A}
+html,body{overflow-x:hidden;width:100%;max-width:100%;background:#0B0A10}
 input,select,textarea{color-scheme:dark}
-select option{background:#120A14;color:#F8F4F7}
-.pg{background:radial-gradient(circle at top left,rgba(139,92,246,.20),transparent 32%),radial-gradient(circle at top right,rgba(236,72,153,.14),transparent 28%),linear-gradient(135deg,#08060A 0%,#120A14 45%,#08060A 100%);min-height:100vh;overflow-x:hidden}
+select option{background:#15111B;color:#F8F4F7}
+.pg{background:radial-gradient(circle at top left,rgba(139,92,246,.20),transparent 32%),radial-gradient(circle at top right,rgba(149,82,245,.14),transparent 28%),linear-gradient(135deg,#0B0A10 0%,#15111B 45%,#0B0A10 100%);min-height:100vh;overflow-x:hidden}
 .bdy{max-width:1200px;margin:0 auto;padding:28px 32px 80px;width:100%;box-sizing:border-box}
 .crd{background:radial-gradient(circle at top left,rgba(139,92,246,.10),transparent 38%),linear-gradient(145deg,rgba(24,16,27,.97),rgba(18,10,20,.99));border:1.5px solid #2A1A2F;border-radius:18px;box-shadow:0 20px 48px rgba(0,0,0,.34),inset 0 1px 0 rgba(255,255,255,.04)}
-.btn-p{background:${G};color:#fff;border:1px solid rgba(255,255,255,.12);border-radius:14px;height:46px;padding:0 20px;font-size:13px;font-weight:700;box-shadow:0 12px 32px rgba(236,72,153,.30),0 0 28px rgba(139,92,246,.26);display:inline-flex;align-items:center;gap:6px;white-space:nowrap;transition:all .18s;font-family:inherit;cursor:pointer;text-decoration:none}
+.btn-p{background:${G};color:#fff;border:1px solid rgba(255,255,255,.12);border-radius:14px;height:46px;padding:0 20px;font-size:13px;font-weight:700;box-shadow:0 12px 32px rgba(149,82,245,.30),0 0 28px rgba(139,92,246,.26);display:inline-flex;align-items:center;gap:6px;white-space:nowrap;transition:all .18s;font-family:inherit;cursor:pointer;text-decoration:none}
 .btn-p:hover{transform:translateY(-1px)}
 .btn-s{background:rgba(24,16,27,.88);color:#B8AAB8;border:1px solid #2A1A2F;border-radius:12px;height:44px;padding:0 16px;font-size:13px;font-weight:600;display:inline-flex;align-items:center;gap:6px;white-space:nowrap;transition:all .18s;font-family:inherit;cursor:pointer;text-decoration:none}
-.btn-s:hover{border-color:rgba(236,72,153,.35);color:#F8F4F7}
+.btn-s:hover{border-color:rgba(149,82,245,.35);color:#F8F4F7}
 .kpi-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:22px}
 .cli-card{background:radial-gradient(circle at top left,rgba(139,92,246,.06),transparent 36%),linear-gradient(145deg,rgba(24,16,27,.97),rgba(18,10,20,.99));border:1.5px solid #2A1A2F;border-radius:18px;padding:16px 18px;margin-bottom:8px;transition:all .18s;overflow:hidden}
 .cli-card:hover{border-color:rgba(139,92,246,.30);box-shadow:0 0 28px rgba(139,92,246,.10);transform:translateY(-1px)}
 .pill{padding:0 14px;border-radius:999px;font-size:12px;font-weight:600;cursor:pointer;border:1px solid #2A1A2F;transition:all .18s;white-space:nowrap;background:rgba(24,16,27,.72);color:#B8AAB8;height:34px;display:inline-flex;align-items:center}
-.pill:hover{border-color:rgba(236,72,153,.32);color:#F8F4F7}
-.pill.on{background:rgba(236,72,153,.14);border:1px solid rgba(236,72,153,.38);color:#F8F4F7}
+.pill:hover{border-color:rgba(149,82,245,.32);color:#F8F4F7}
+.pill.on{background:rgba(149,82,245,.14);border:1px solid rgba(149,82,245,.38);color:#F8F4F7}
 .srch{width:100%;background:rgba(24,16,27,.88);border:1px solid #2A1A2F;border-radius:14px;padding:0 16px 0 42px;height:48px;font-size:14px;color:#F8F4F7;outline:none;font-family:inherit;transition:border-color .2s,box-shadow .2s}
 .srch:focus{border-color:rgba(139,92,246,.55);box-shadow:0 0 0 3px rgba(139,92,246,.12)}
 .inp{width:100%;background:rgba(24,16,27,.88);border:1px solid #2A1A2F;border-radius:14px;padding:0 14px;height:48px;font-size:14px;color:#F8F4F7;outline:none;font-family:inherit;transition:border-color .2s,box-shadow .2s;display:block;box-sizing:border-box}
 .inp:focus{border-color:rgba(139,92,246,.55);box-shadow:0 0 0 3px rgba(139,92,246,.12)}
 .lbl{font-size:11px;font-weight:700;color:#B8AAB8;text-transform:uppercase;letter-spacing:.08em;display:block;margin-bottom:7px}
 .cli-act{border-radius:8px;padding:0 10px;font-size:11px;font-weight:600;cursor:pointer;border:1px solid transparent;transition:all .2s;font-family:inherit;display:inline-flex;align-items:center;gap:3px;white-space:nowrap;height:32px}
-.cli-act:hover{background:rgba(236,72,153,.08)!important;border-color:rgba(236,72,153,.32)!important}
+.cli-act:hover{background:rgba(149,82,245,.08)!important;border-color:rgba(149,82,245,.32)!important}
 @media(max-width:1023px){
   .bdy{padding:14px 16px 80px!important}
   .kpi-grid{grid-template-columns:1fr 1fr!important;gap:8px!important}
@@ -144,11 +144,11 @@ export default function Clientes(){
   const novosNoMes=clientes.filter(c=>c.created_at?.startsWith(mesAtual)).length
   const nome=perfil?.nome_negocio||''
 
-  if(loading)return(<div style={{minHeight:'100vh',background:'#08060A',display:'flex',alignItems:'center',justifyContent:'center',fontFamily:'system-ui'}}><p style={{color:'#B8AAB8',fontSize:'14px'}}>Carregando clientes...</p></div>)
+  if(loading)return(<div style={{minHeight:'100vh',background:'#0B0A10',display:'flex',alignItems:'center',justifyContent:'center',fontFamily:'system-ui'}}><p style={{color:'#B8AAB8',fontSize:'14px'}}>Carregando clientes...</p></div>)
 
   if (!verificandoPlanoMiniPage && bloqueadoMiniPage) {
     return (
-      <div style={{display:'flex',minHeight:'100vh',background:'#08060A'}}>
+      <div style={{display:'flex',minHeight:'100vh',background:'#0B0A10'}}>
         <PainelSidebar nome={nome} tituloMobile="Clientes"/>
         <div className="psb-main">
           <div style={{minHeight:'60vh',display:'flex',alignItems:'center',justifyContent:'center',padding:'24px'}}>
@@ -156,8 +156,8 @@ export default function Clientes(){
               <p style={{fontSize:'19px',fontWeight:800,color:'#F8F4F7',marginBottom:'10px'}}>Este recurso está disponível no Plano Profissional.</p>
               <p style={{fontSize:'14px',color:'#B8AAB8',lineHeight:1.6,marginBottom:'26px'}}>Sua MiniPage está ativa, mas agenda, clientes, financeiro e relatórios fazem parte de um plano com mais recursos.</p>
               <div style={{display:'flex',gap:'10px',justifyContent:'center',flexWrap:'wrap'}}>
-                <a href="/painel/plano" style={{background:'linear-gradient(135deg,#EC4899,#D946EF,#8B5CF6)',color:'#fff',border:'1px solid rgba(255,255,255,.12)',borderRadius:'12px',padding:'12px 24px',fontSize:'14px',fontWeight:700,textDecoration:'none',display:'inline-block'}}>Ver planos</a>
-                <a href="/painel" style={{background:'rgba(24,16,27,.92)',color:'#F8F4F7',border:'1px solid rgba(229,72,184,.28)',borderRadius:'12px',padding:'12px 24px',fontSize:'14px',fontWeight:600,textDecoration:'none',display:'inline-block'}}>Voltar ao início</a>
+                <a href="/painel/plano" style={{background:'#332843',color:'#fff',border:'1px solid rgba(255,255,255,.12)',borderRadius:'12px',padding:'12px 24px',fontSize:'14px',fontWeight:700,textDecoration:'none',display:'inline-block'}}>Ver planos</a>
+                <a href="/painel" style={{background:'rgba(24,16,27,.92)',color:'#F8F4F7',border:'1px solid rgba(149,82,245,.28)',borderRadius:'12px',padding:'12px 24px',fontSize:'14px',fontWeight:600,textDecoration:'none',display:'inline-block'}}>Voltar ao início</a>
               </div>
             </div>
           </div>
@@ -167,7 +167,7 @@ export default function Clientes(){
   }
 
   return(
-    <div style={{display:'flex',minHeight:'100vh',background:'#08060A',fontFamily:'-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif',overflowX:'hidden',width:'100%',position:'relative'}}>
+    <div style={{display:'flex',minHeight:'100vh',background:'#0B0A10',fontFamily:'-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif',overflowX:'hidden',width:'100%',position:'relative'}}>
       <style dangerouslySetInnerHTML={{__html:CSS}}/>
 
       <PainelSidebar nome={nome} tituloMobile="Clientes" />
@@ -183,7 +183,7 @@ export default function Clientes(){
               <p style={{fontSize:'13px',color:'#B8AAB8',lineHeight:1.5}}>Gerencie clientes, pacientes, contatos e histórico em um só lugar.</p>
             </div>
             <div className="hdr-btns" style={{display:'flex',gap:'8px',flexShrink:0,flexWrap:'wrap'}}>
-              <button onClick={()=>setShowForm(!showForm)} style={{background:showForm?'rgba(255,255,255,.06)':G,border:showForm?'1px solid #2A1A2F':'1px solid rgba(255,255,255,.10)',borderRadius:14,padding:'9px 20px',color:showForm?'#B8AAB8':'#fff',fontSize:13,fontWeight:700,cursor:'pointer',fontFamily:'inherit',boxShadow:showForm?'none':'0 8px 24px rgba(236,72,153,.30)'}}>
+              <button onClick={()=>setShowForm(!showForm)} style={{background:showForm?'rgba(255,255,255,.06)':G,border:showForm?'1px solid #2A1A2F':'1px solid rgba(255,255,255,.10)',borderRadius:14,padding:'9px 20px',color:showForm?'#B8AAB8':'#fff',fontSize:13,fontWeight:700,cursor:'pointer',fontFamily:'inherit',boxShadow:showForm?'none':'0 8px 24px rgba(149,82,245,.30)'}}>
                 {showForm?'Cancelar':'+ Novo cliente'}
               </button>
             </div>
@@ -191,7 +191,7 @@ export default function Clientes(){
 
           <div className="kpi-grid">
             {[
-              {l:'Total de clientes',v:clientes.length,c:'#D946EF',bg:'rgba(217,70,239,.10)',bd:'rgba(217,70,239,.22)',ico:<svg width={18} height={18} viewBox='0 0 24 24' fill='none' stroke='#D946EF' strokeWidth='2' strokeLinecap='round' strokeLinejoin='round'><path d='M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2'/><circle cx='9' cy='7' r='4'/><path d='M23 21v-2a4 4 0 0 0-3-3.87'/><path d='M16 3.13a4 4 0 0 1 0 7.75'/></svg>},
+              {l:'Total de clientes',v:clientes.length,c:'#C4B5FD',bg:'rgba(149,82,245,.10)',bd:'rgba(149,82,245,.22)',ico:<svg width={18} height={18} viewBox='0 0 24 24' fill='none' stroke='#C4B5FD' strokeWidth='2' strokeLinecap='round' strokeLinejoin='round'><path d='M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2'/><circle cx='9' cy='7' r='4'/><path d='M23 21v-2a4 4 0 0 0-3-3.87'/><path d='M16 3.13a4 4 0 0 1 0 7.75'/></svg>},
               {l:'Retornos pendentes',v:0,c:'#FACC15',bg:'rgba(250,204,21,.08)',bd:'rgba(250,204,21,.18)',ico:<svg width={18} height={18} viewBox='0 0 24 24' fill='none' stroke='#FACC15' strokeWidth='2' strokeLinecap='round' strokeLinejoin='round'><polyline points='1 4 1 10 7 10'/><path d='M3.51 15a9 9 0 1 0 .49-4.95'/></svg>},
               {l:'Cobranças em aberto',v:'R$ 0,00',c:'#C4B5FD',bg:'rgba(139,92,246,.08)',bd:'rgba(139,92,246,.18)',ico:<svg width={18} height={18} viewBox='0 0 24 24' fill='none' stroke='#C4B5FD' strokeWidth='2' strokeLinecap='round' strokeLinejoin='round'><rect x='1' y='4' width='22' height='16' rx='2'/><line x1='1' y1='10' x2='23' y2='10'/></svg>},
               {l:'Novos no mês',v:novosNoMes,c:'#22C55E',bg:'rgba(34,197,94,.08)',bd:'rgba(34,197,94,.18)',ico:<svg width={18} height={18} viewBox='0 0 24 24' fill='none' stroke='#22C55E' strokeWidth='2' strokeLinecap='round' strokeLinejoin='round'><path d='M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2'/><circle cx='9' cy='7' r='4'/><line x1='19' y1='8' x2='19' y2='14'/><line x1='22' y1='11' x2='16' y2='11'/></svg>},

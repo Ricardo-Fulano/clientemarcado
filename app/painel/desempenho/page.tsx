@@ -1,5 +1,5 @@
 'use client'
-import { useEffect, useState } from 'react'
+import { useEffect, useState, useRef } from 'react'
 import Link from 'next/link'
 import { supabase } from '../../lib/supabase'
 import PainelSidebar from '@/app/components/PainelSidebar'
@@ -11,7 +11,12 @@ import { cliquesVsVendas, montarVendasExport, resumirVendas } from '../../lib/in
 import { nomeDoProvedor } from '../../lib/integracoes/catalogo'
 import { tipoDeItemRotulo } from '../../lib/integracoes/textosVendas'
 
-const G = '#C9FA45'
+import { useIdiomaGlobal } from '@/app/components/IdiomaProviderGlobal'
+import { desempenho43, type ChaveDesempenho43 } from '../../lib/i18n-global/desempenho-43'
+import './desempenho-43.css'
+import { leads43b } from '../../lib/i18n-global/leads-43b'
+
+type T = (key: ChaveDesempenho43) => string
 
 type Periodo = '7d' | '30d' | 'mes' | 'tudo'
 
@@ -34,10 +39,10 @@ function calcularDataInicio(periodo: Periodo): string | null {
   return null // 'tudo' - sem filtro de data
 }
 
-function agruparPorTitulo(eventos: any[], tipo: string, top = 5) {
-  const contagem: Record<string, number> = {}
+function agruparPorTitulo(eventos: any[], tipo: string, top = 5, semTitulo = "(sem título)") {
+  const contagem: Record<string, number> = Object.create(null)
   eventos.filter(e => e.tipo_evento === tipo).forEach(e => {
-    const titulo = e.item_titulo || '(sem título)'
+    const titulo = e.item_titulo || semTitulo
     contagem[titulo] = (contagem[titulo] || 0) + 1
   })
   return Object.entries(contagem)
@@ -46,39 +51,24 @@ function agruparPorTitulo(eventos: any[], tipo: string, top = 5) {
     .slice(0, top)
 }
 
-function RankingCard({ titulo, itens, corVazio }: { titulo: string; itens: { titulo: string; qtd: number }[]; corVazio?: string }) {
-  return (
-    <div className="crd" style={{ padding: '20px' }}>
-      <p style={{ fontSize: '14px', fontWeight: 700, color: '#FFFFFF', marginBottom: '14px' }}>{titulo}</p>
-      {itens.length === 0 ? (
-        <p style={{ fontSize: '12px', color: '#AFA2BC' }}>Sem cliques registrados no período.</p>
-      ) : (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
-          {itens.map((it, i) => (
-            <div key={i} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '10px' }}>
-              <p style={{ fontSize: '13px', color: '#C5BCD0', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{it.titulo}</p>
-              <span style={{ fontSize: '12px', fontWeight: 700, color: '#C9FA45', background: 'rgba(201,250,69,.11)', borderRadius: '999px', padding: '2px 10px', flexShrink: 0 }}>{it.qtd}</span>
-            </div>
-          ))}
-        </div>
-      )}
-    </div>
-  )
+function RankingCard({ titulo, itens, t, nf }: { titulo: string; itens: { titulo: string; qtd: number }[]; t: T; nf: (n: number) => string }) {
+ return <section className="crd mp43-card"><h2>{titulo}</h2>{itens.length===0?<p className="mp43-muted">{t('empty')}</p>:itens.map((it,i)=><div className="mp43-rank" key={i}><div><span>{it.titulo}</span><strong>{nf(it.qtd)}</strong></div><div className="mp43-track"><i style={{width:`${it.qtd/Math.max(1,itens[0].qtd)*100}%`}}/></div></div>)}</section>
 }
-
-function CardBloqueado({ titulo }: { titulo: string }) {
-  return (
-    <div className="crd" style={{ padding: '20px', display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: '10px' }}>
-      <p style={{ fontSize: '14px', fontWeight: 700, color: '#FFFFFF' }}>{titulo}</p>
-      <p style={{ fontSize: '12px', color: '#C5BCD0', lineHeight: 1.5 }}>Disponível em planos superiores.</p>
-      <Link href="/painel/plano" style={{ fontSize: '12px', fontWeight: 700, color: '#C9FA45', textDecoration: 'none' }}>Ver planos →</Link>
-    </div>
-  )
-}
+function CardBloqueado({titulo,t}:{titulo:string;t:T}) {return <section className="crd mp43-card"><h2>{titulo}</h2><p className="mp43-muted">{t('locked')}</p><Link className="mp43-link" href="/painel/plano">{t('plans')} →</Link></section>}
 
 export default function Desempenho() {
+  const { idioma } = useIdiomaGlobal()
+  const t: T = key => desempenho43(idioma,key)
+  const nf = (n:number) => new Intl.NumberFormat(idioma).format(n)
+  const [tab,setTab] = useState<'overview'|'content'|'sales'>('overview')
+  const [erro,setErro] = useState(false)
+  const [parcial,setParcial] = useState(false)
+  const [leadsParcial,setLeadsParcial] = useState(false)
+  const [periodoCarregado,setPeriodoCarregado] = useState<Periodo|null>(null)
+  const seq = useRef(0)
   const [carregando, setCarregando] = useState(true)
   const [perfil, setPerfil] = useState<any>(null)
+  const [adminClientes,setAdminClientes] = useState(false)
   const [eventos, setEventos] = useState<any[]>([])
   const [periodo, setPeriodo] = useState<Periodo>('30d')
   const [copiado, setCopiado] = useState(false)
@@ -90,48 +80,55 @@ export default function Desempenho() {
   const [vendas, setVendas] = useState<DadosVendas | null>(null)
   const [vendasErro, setVendasErro] = useState(false)
 
-  useEffect(() => { carregar() }, [periodo])
+  useEffect(() => { void carregar(); return () => {seq.current++} }, [periodo])
 
   async function carregar() {
-    setCarregando(true)
-    const { data: { user } } = await supabase.auth.getUser()
-    if (!user) { window.location.href = '/login'; return }
-
-    const { data: p } = await supabase.from('perfis').select('user_id, slug, nome_negocio, plano_tipo, status_acesso').eq('user_id', user.id).maybeSingle()
-    setPerfil(p)
-
-    const dataInicio = calcularDataInicio(periodo)
-    setInicioCarregado(dataInicio)
-    // Sempre filtra explicitamente por user_id (defesa em profundidade, alem do RLS que ja
-    // restringe "dono le so os proprios eventos" - nunca confia so numa camada).
-    let query = supabase.from('mini_page_eventos').select('tipo_evento, item_titulo, item_id, created_at').eq('user_id', user.id)
-    if (dataInicio) query = query.gte('created_at', dataInicio)
-    query = query.order('created_at', { ascending: false }).limit(LIMITE_EVENTOS_TUDO)
-
-    const { data: evts } = await query
-    setEventos(evts || [])
-
-    // Mesmo padrao de defesa em profundidade ja usado acima pros eventos - filtro explicito
-    // por user_id, alem do RLS que ja restringe "dono le so os proprios leads".
-    if (permiteCatalogoWhatsapp(p?.plano_tipo)) {
-      const { data: lds } = await supabase.from('minipage_leads').select('email, item_titulo, origem, created_at').eq('user_id', user.id).order('created_at', { ascending: false })
-      setLeads(lds || [])
-    }
-
-    // Vendas externas (Etapa D): MESMA data inicial do seletor de periodo (nenhum filtro paralelo). So le se o plano permitir (a RLS do banco tambem exige).
-    if (permiteIntegracoesExternas(p?.plano_tipo, p?.status_acesso)) {
-      try { setVendas(await carregarVendasExternas(supabase, user.id, dataInicio)); setVendasErro(false) } catch { setVendas(null); setVendasErro(true) }
-    } else { setVendas(null); setVendasErro(false) }
-    setCarregando(false)
+    const id=++seq.current
+    setCarregando(true); setErro(false); setMenuExportar(false)
+    try {
+      const {data:{user},error:authError}=await supabase.auth.getUser()
+      if(id!==seq.current)return
+      if(!user){if(authError)throw authError;window.location.href='/login';return}
+      // Acesso visual apenas; a API administrativa continua sendo a autoridade.
+      setAdminClientes((user.email||'').toLowerCase()==='misteriosoviaje@gmail.com')
+      const {data:p,error:perfilErro}=await supabase.from('perfis').select('user_id, slug, nome_negocio, plano_tipo, status_acesso').eq('user_id',user.id).maybeSingle()
+      if(perfilErro)throw perfilErro
+      if(!p)throw new Error('Perfil não encontrado')
+      const dataInicio=calcularDataInicio(periodo)
+      const lista:any[]=[]
+      // Paginação explícita: o limite padrão do PostgREST pode ser menor que 5000.
+      let total:number|null=null
+      const lote=500
+      for(let offset=0;offset<LIMITE_EVENTOS_TUDO;offset+=lote){
+        let q=supabase.from('mini_page_eventos').select('tipo_evento, item_titulo, item_id, created_at',{count:'exact'}).eq('user_id',user.id)
+        if(dataInicio)q=q.gte('created_at',dataInicio)
+        const {data,error,count}=await q.order('created_at',{ascending:false}).range(offset,offset+lote-1)
+        if(id!==seq.current)return
+        if(error)throw error
+        total=count
+        lista.push(...(data||[]))
+        if(!data||data.length<lote||(total!==null&&lista.length>=total))break
+      }
+      let contatos:any[]=[]; let contatosParciais=false
+      if(permiteCatalogoWhatsapp(p.plano_tipo)){
+        const {data,error,count}=await supabase.from('minipage_leads').select('email, item_titulo, origem, created_at',{count:'exact'}).eq('user_id',user.id).order('created_at',{ascending:false}).limit(1000)
+        if(error)throw error
+        contatos=data||[];contatosParciais=count===null?contatos.length>=1000:count>contatos.length
+      }
+      let dadosVendas:DadosVendas|null=null;let falhaVendas=false
+      if(permiteIntegracoesExternas(p.plano_tipo,p.status_acesso)){
+        try{dadosVendas=await carregarVendasExternas(supabase,user.id,dataInicio)}catch{falhaVendas=true}
+      }
+      if(id!==seq.current)return
+      setPerfil(p);setInicioCarregado(dataInicio);setEventos(lista);setLeads(contatos);setVendas(dadosVendas);setVendasErro(falhaVendas);setParcial(total===null?lista.length>=LIMITE_EVENTOS_TUDO:total>lista.length);setLeadsParcial(contatosParciais);setPeriodoCarregado(periodo)
+    }catch(e){if(id===seq.current){console.error('Desempenho',e);setErro(true);setPeriodoCarregado(null)}}finally{if(id===seq.current)setCarregando(false)}
   }
 
   const pubUrl = perfil?.slug ? `https://minipage.pro/${perfil.slug}` : ''
 
-  function copiarLink() {
-    if (!pubUrl) return
-    navigator.clipboard.writeText(pubUrl)
-    setCopiado(true)
-    setTimeout(() => setCopiado(false), 2000)
+  async function copiarLink() {
+    if(!pubUrl)return
+    try{await navigator.clipboard.writeText(pubUrl);setCopiado(true);setTimeout(()=>setCopiado(false),2000)}catch{setErroExportar('copyError')}
   }
 
   const totalPageViews = eventos.filter(e => e.tipo_evento === 'page_view').length
@@ -139,23 +136,26 @@ export default function Desempenho() {
   const cliquesWhatsapp = eventos.filter(e => e.tipo_evento === 'whatsapp_click').length
   const taxaClique = totalPageViews > 0 ? (cliquesTotais / totalPageViews) * 100 : 0
 
-  const topLinks = agruparPorTitulo(eventos, 'link_rapido_click')
-  const topDestaques = agruparPorTitulo(eventos, 'destaque_click')
-  const topVideos = agruparPorTitulo(eventos, 'video_click')
-  const topCatalogo = agruparPorTitulo(eventos, 'catalogo_click')
-  const topWhatsapp = agruparPorTitulo(eventos, 'whatsapp_click')
-  const topSocial = agruparPorTitulo(eventos, 'social_click')
+  const topLinks = agruparPorTitulo(eventos, 'link_rapido_click', 5, t('untitled'))
+  const topDestaques = agruparPorTitulo(eventos, 'destaque_click', 5, t('untitled'))
+  const topVideos = agruparPorTitulo(eventos, 'video_click', 5, t('untitled'))
+  const topCatalogo = agruparPorTitulo(eventos, 'catalogo_click', 5, t('untitled'))
+  const topWhatsapp = agruparPorTitulo(eventos, 'whatsapp_click', 5, t('untitled'))
+  const topSocial = agruparPorTitulo(eventos, 'social_click', 5, t('untitled'))
 
   const planoAtual = perfil?.plano_tipo
   const exportacaoPermitida = ['minipage','loja','essencial','equipe'].includes(String(planoAtual ?? '').trim().toLowerCase()) && !['aguardando_pagamento','bloqueado','cancelado'].includes(String(perfil?.status_acesso ?? '').trim().toLowerCase())
   const vendasPermitido = permiteIntegracoesExternas(planoAtual, perfil?.status_acesso)
-  const temAlgumDado = eventos.length > 0
+  const leadsPeriodo = inicioCarregado ? leads.filter(l => l.created_at && new Date(l.created_at) >= new Date(inicioCarregado)) : leads
+  const pronto = !carregando && !erro && periodoCarregado === periodo
+  const topAgenda = agruparPorTitulo(eventos,'agendar_click',5,t('untitled'))
 
   // Exportacao (CSV / XLSX): usa SO os dados que a tela ja carregou (mesmo periodo, mesmo user_id da consulta acima) - nenhuma consulta nova.
   async function exportar(formato: 'csv' | 'xlsx') {
+    if (!pronto) return
     if (!exportacaoPermitida) {
       setMenuExportar(false)
-      setErroExportar('A exportação CSV e Excel está disponível nos planos pagos.')
+      setErroExportar('exportLocked')
       return
     }
     setMenuExportar(false)
@@ -166,10 +166,10 @@ export default function Desempenho() {
       const inicio = inicioCarregado ? new Date(inicioCarregado) : null
       // O card "Leads capturados" da tela mostra o total historico; na exportacao os leads respeitam o periodo selecionado.
       const leadsPeriodo = inicio ? leads.filter(l => l.created_at && new Date(l.created_at) >= inicio) : leads
-      const rk = (tipo: string, permitido: boolean) => ({ permitido, itens: permitido ? agruparPorTitulo(eventos, tipo, Infinity) : [] })
+      const rk = (tipo: string, permitido: boolean) => ({ permitido, itens: permitido ? agruparPorTitulo(eventos, tipo, Infinity, t('untitled')) : [] })
       const dados = {
         periodo,
-        periodoLabel: OPCOES_PERIODO.find(o => o.valor === periodo)?.label || periodo,
+        periodoLabel: t(periodo),
         inicio,
         geradoEm,
         pubUrl,
@@ -188,11 +188,11 @@ export default function Desempenho() {
           catalogo: rk('catalogo_click', obterLimiteCatalogos(planoAtual) > 0),
           whatsapp: rk('whatsapp_click', permiteCatalogoWhatsapp(planoAtual)),
         },
-        limiteEventos: LIMITE_EVENTOS_TUDO,
+        limiteEventos: parcial ? Math.max(1,eventos.length) : LIMITE_EVENTOS_TUDO,
         eventosCarregados: eventos.length,
         vendasExternas: montarVendasExport(
           vendasPermitido && vendas ? resumirVendas(vendas.linhas, vendas.titulos) : null,
-          vendasPermitido && vendas ? cliquesVsVendas(vendas.linhas, eventos, { eventosTruncados: eventos.length >= LIMITE_EVENTOS_TUDO }, vendas.titulos) : [],
+          vendasPermitido && vendas ? cliquesVsVendas(vendas.linhas, eventos, { eventosTruncados: parcial || eventos.length >= LIMITE_EVENTOS_TUDO }, vendas.titulos) : [],
           { permitido: vendasPermitido, temConexoes: (vendas?.conexoes.total ?? 0) > 0, testes: vendas?.testes ?? 0, truncado: vendas?.truncado ?? false, limite: LIMITE_CONVERSOES, nomeProvedor: nomeDoProvedor, rotuloItem: rotuloDoItem, rotuloTipo: tipoDeItemRotulo },
         ),
       }
@@ -200,127 +200,52 @@ export default function Desempenho() {
       baixarArquivo(blob, montarNomeArquivo(periodo, geradoEm, formato))
     } catch (e) {
       console.error('Falha ao exportar o desempenho', e)
-      setErroExportar('Não foi possível gerar o arquivo.')
+      setErroExportar('exportError')
       setTimeout(() => setErroExportar(''), 6000)
     } finally {
       setExportando(false)
     }
   }
 
-  return (
-    <div style={{ display: 'flex', minHeight: '100vh', background: '#0B0A10', fontFamily: '-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif', overflowX: 'hidden', width: '100%' }}>
-      <style dangerouslySetInnerHTML={{ __html: `
-        .crd{background:linear-gradient(145deg,#21182D,#1B1326);border:1.5px solid #3A2B4C;border-radius:18px}
-        .desemp-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:14px}
-        .desemp-rankings{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:16px}
-      ` }} />
-      <PainelSidebar nome={perfil?.nome_negocio} tituloMobile="Desempenho" />
-      <div className="psb-main">
-        <div style={{ maxWidth: '1100px', margin: '0 auto', padding: '32px 24px 80px' }}>
-
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '16px', flexWrap: 'wrap', marginBottom: '6px' }}>
-            <p style={{ fontSize: '22px', fontWeight: 800, color: '#FFFFFF', letterSpacing: '-0.02em' }}>Desempenho</p>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
-              <select value={periodo} onChange={e => setPeriodo(e.target.value as Periodo)} style={{ background: 'rgba(33,24,45,.92)', border: '1px solid #3A2B4C', borderRadius: '10px', padding: '9px 14px', fontSize: '13px', color: '#FFFFFF', cursor: 'pointer' }}>
-                {OPCOES_PERIODO.map(o => <option key={o.valor} value={o.valor}>{o.label}</option>)}
-              </select>
-              {exportacaoPermitida && (
-              <div style={{ position: 'relative' }} onKeyDown={e => { if (e.key === 'Escape') setMenuExportar(false) }}>
-                <button type="button" aria-haspopup="menu" aria-expanded={menuExportar} disabled={carregando || exportando} onClick={() => setMenuExportar(v => !v)} style={{ background: 'rgba(33,24,45,.92)', border: '1px solid #3A2B4C', borderRadius: '10px', padding: '9px 14px', fontSize: '13px', fontWeight: 600, color: '#FFFFFF', cursor: carregando || exportando ? 'default' : 'pointer', opacity: carregando || exportando ? .6 : 1, fontFamily: 'inherit' }}>{exportando ? 'Gerando arquivo...' : 'Exportar ▾'}</button>
-                {menuExportar && (
-                  <>
-                    <div onClick={() => setMenuExportar(false)} style={{ position: 'fixed', top: 0, right: 0, bottom: 0, left: 0, zIndex: 40 }} />
-                    <div role="menu" style={{ position: 'absolute', right: 0, top: 'calc(100% + 6px)', zIndex: 41, minWidth: '190px', background: 'rgba(33,24,45,.98)', border: '1px solid #3A2B4C', borderRadius: '10px', padding: '6px', display: 'flex', flexDirection: 'column', gap: '2px', boxShadow: '0 10px 30px rgba(0,0,0,.45)' }}>
-                      <button type="button" role="menuitem" onClick={() => exportar('csv')} style={{ background: 'transparent', border: 'none', color: '#FFFFFF', textAlign: 'left', padding: '9px 12px', borderRadius: '8px', fontSize: '13px', cursor: 'pointer', fontFamily: 'inherit' }}>Exportar CSV</button>
-                      <button type="button" role="menuitem" onClick={() => exportar('xlsx')} style={{ background: 'transparent', border: 'none', color: '#FFFFFF', textAlign: 'left', padding: '9px 12px', borderRadius: '8px', fontSize: '13px', cursor: 'pointer', fontFamily: 'inherit' }}>Exportar Excel (.xlsx)</button>
-                    </div>
-                  </>
-                )}
-              </div>
-              )}
-            </div>
-          </div>
-          <p style={{ fontSize: '13px', color: '#C5BCD0', marginBottom: erroExportar ? '8px' : '20px' }}>Acompanhe acessos e cliques da sua MiniPage.</p>
-          {erroExportar && <p role="alert" style={{ fontSize: '12px', fontWeight: 600, color: '#EF4444', marginBottom: '14px' }}>{erroExportar}</p>}
-
-          {pubUrl && (
-            <div className="crd" style={{ padding: '14px 18px', marginBottom: '24px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '12px', flexWrap: 'wrap' }}>
-              <p style={{ fontSize: '12px', color: '#C5BCD0' }}>{pubUrl.replace('https://', '')}</p>
-              <div style={{ display: 'flex', gap: '8px' }}>
-                <a href={pubUrl} target="_blank" rel="noreferrer" style={{ background: 'rgba(33,24,45,.90)', border: '1px solid #3A2B4C', color: '#FFFFFF', borderRadius: '10px', padding: '8px 14px', fontSize: '12px', fontWeight: 600, textDecoration: 'none' }}>Ver MiniPage</a>
-                <button onClick={copiarLink} style={{ background: 'rgba(33,24,45,.90)', border: '1px solid #3A2B4C', color: '#FFFFFF', borderRadius: '10px', padding: '8px 14px', fontSize: '12px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>{copiado ? 'Copiado!' : 'Copiar link'}</button>
-                <Link href="/painel/perfil" style={{ background: G, color: '#151A0D', borderRadius: '10px', padding: '8px 14px', fontSize: '12px', fontWeight: 700, textDecoration: 'none' }}>Editar MiniPage</Link>
-              </div>
-            </div>
-          )}
-
-          {carregando ? (
-            <p style={{ fontSize: '13px', color: '#C5BCD0' }}>Carregando...</p>
-          ) : !temAlgumDado ? (
-            <div className="crd" style={{ padding: '40px 30px', textAlign: 'center' }}>
-              <p style={{ fontSize: '17px', fontWeight: 800, color: '#FFFFFF', marginBottom: '8px' }}>Ainda não há dados suficientes</p>
-              <p style={{ fontSize: '13px', color: '#C5BCD0', lineHeight: 1.6, marginBottom: '22px', maxWidth: '440px', marginLeft: 'auto', marginRight: 'auto' }}>Compartilhe sua MiniPage para começar a acompanhar acessos, cliques e interesses dos visitantes.</p>
-              <div style={{ display: 'flex', gap: '10px', justifyContent: 'center', flexWrap: 'wrap' }}>
-                {pubUrl && <a href={pubUrl} target="_blank" rel="noreferrer" style={{ background: 'rgba(33,24,45,.90)', border: '1px solid #3A2B4C', color: '#FFFFFF', borderRadius: '10px', padding: '10px 18px', fontSize: '13px', fontWeight: 600, textDecoration: 'none' }}>Ver minha MiniPage</a>}
-                <button onClick={copiarLink} style={{ background: G, color: '#151A0D', border: 'none', borderRadius: '10px', padding: '10px 18px', fontSize: '13px', fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit' }}>{copiado ? 'Copiado!' : 'Copiar link'}</button>
-              </div>
-            </div>
-          ) : (
-            <>
-              <div className="desemp-cards" style={{ marginBottom: '26px' }}>
-                <div className="crd" style={{ padding: '18px' }}>
-                  <p style={{ fontSize: '11px', color: '#C5BCD0', textTransform: 'uppercase', letterSpacing: '.05em', marginBottom: '6px' }}>Visualizações</p>
-                  <p style={{ fontSize: '26px', fontWeight: 800, color: '#FFFFFF' }}>{totalPageViews}</p>
-                </div>
-                <div className="crd" style={{ padding: '18px' }}>
-                  <p style={{ fontSize: '11px', color: '#C5BCD0', textTransform: 'uppercase', letterSpacing: '.05em', marginBottom: '6px' }}>Cliques totais</p>
-                  <p style={{ fontSize: '26px', fontWeight: 800, color: '#FFFFFF' }}>{cliquesTotais}</p>
-                </div>
-                <div className="crd" style={{ padding: '18px' }}>
-                  <p style={{ fontSize: '11px', color: '#C5BCD0', textTransform: 'uppercase', letterSpacing: '.05em', marginBottom: '6px' }}>Cliques no WhatsApp</p>
-                  <p style={{ fontSize: '26px', fontWeight: 800, color: '#FFFFFF' }}>{cliquesWhatsapp}</p>
-                </div>
-                <div className="crd" style={{ padding: '18px' }}>
-                  <p style={{ fontSize: '11px', color: '#C5BCD0', textTransform: 'uppercase', letterSpacing: '.05em', marginBottom: '6px' }}>Taxa de clique</p>
-                  <p style={{ fontSize: '26px', fontWeight: 800, color: '#FFFFFF' }}>{taxaClique.toFixed(1)}%</p>
-                </div>
-                {permiteCatalogoWhatsapp(planoAtual) ? (
-                  <div className="crd" style={{ padding: '18px' }}>
-                    <p style={{ fontSize: '11px', color: '#C5BCD0', textTransform: 'uppercase', letterSpacing: '.05em', marginBottom: '6px' }}>Leads capturados</p>
-                    <p style={{ fontSize: '26px', fontWeight: 800, color: '#FFFFFF', marginBottom: '8px' }}>{leads.length}</p>
-                    <Link href="/painel/desempenho/leads" style={{ display: 'inline-block', background: 'rgba(33,24,45,.90)', border: '1px solid #3A2B4C', color: '#FFFFFF', borderRadius: '8px', padding: '6px 12px', fontSize: '12px', fontWeight: 600, textDecoration: 'none', fontFamily: 'inherit' }}>Ver lista</Link>
-                  </div>
-                ) : <CardBloqueado titulo="Leads capturados" />}
-              </div>
-
-              <div className="desemp-rankings">
-                <RankingCard titulo="Links mais clicados" itens={topLinks} />
-                <RankingCard titulo="Redes sociais mais clicadas" itens={topSocial} />
-
-                {permiteDestaques(planoAtual) ? (
-                  <RankingCard titulo="Destaques mais clicados" itens={topDestaques} />
-                ) : <CardBloqueado titulo="Destaques mais clicados" />}
-
-                {permiteVideos(planoAtual) ? (
-                  <RankingCard titulo="Vídeos mais clicados" itens={topVideos} />
-                ) : <CardBloqueado titulo="Vídeos mais clicados" />}
-
-                {obterLimiteCatalogos(planoAtual) > 0 ? (
-                  <RankingCard titulo="Catálogo mais clicado" itens={topCatalogo} />
-                ) : <CardBloqueado titulo="Catálogo mais clicado" />}
-
-                {permiteCatalogoWhatsapp(planoAtual) ? (
-                  <RankingCard titulo="Cliques no WhatsApp (detalhado)" itens={topWhatsapp} />
-                ) : <CardBloqueado titulo="Cliques no WhatsApp (detalhado)" />}
-              </div>
-            </>
-          )}
-
-          {!carregando && (
-            <DesempenhoVendasExternas permitido={vendasPermitido} carregando={false} erro={vendasErro} aoTentarDeNovo={carregar} periodoLabel={OPCOES_PERIODO.find(o => o.valor === periodo)?.label || periodo} dados={vendas} eventos={eventos} limiteEventos={LIMITE_EVENTOS_TUDO} />
-          )}
-        </div>
-      </div>
-    </div>
-  )
+  // Séries diárias/semanais/mensais derivadas somente dos eventos carregados.
+  const buckets = new Map<string,{v:number;c:number;date:Date}>()
+  const dates = eventos.map(e=>new Date(e.created_at)).filter(d=>Number.isFinite(d.getTime()))
+  const oldest = dates.reduce((m,d)=>d<m?d:m,new Date())
+  const first = inicioCarregado && !parcial ? new Date(inicioCarregado) : oldest
+  const today = new Date(); const span = Math.max(0,(today.getTime()-first.getTime())/86400000)
+  const monthly=span>120
+  function bucketDate(d:Date){return monthly?new Date(d.getFullYear(),d.getMonth(),1):new Date(d.getFullYear(),d.getMonth(),d.getDate())}
+  const cursor=bucketDate(first)
+  // Avoid unbounded history; older loaded data remains in totals/rankings.
+  const startLimit=new Date(today.getFullYear()-10,today.getMonth(),1)
+  if(cursor<startLimit)cursor.setTime(startLimit.getTime())
+  for(let i=0;cursor<=today&&i<3700;i++){
+    const date=new Date(cursor);buckets.set(String(date.getTime()),{v:0,c:0,date})
+    if(monthly)cursor.setMonth(cursor.getMonth()+1);else cursor.setDate(cursor.getDate()+1)
+  }
+  eventos.forEach(e=>{const b=buckets.get(String(bucketDate(new Date(e.created_at)).getTime()));if(b){if(e.tipo_evento==='page_view')b.v++;else b.c++}})
+  const series=Array.from(buckets.values()); const max=Math.max(1,...series.map(b=>Math.max(b.v,b.c)))
+  const path=(k:'v'|'c')=>series.map((b,i)=>`${i===0?'M':'L'}${12+(i/Math.max(1,series.length-1))*576},${116-b[k]/max*100}`).join(' ')
+  const dateLabel=(d:Date)=>d.toLocaleDateString(idioma,monthly?{month:'short',year:'2-digit'}:{day:'numeric',month:'short'})
+  const metric=(label:string,val:string,detail?:string)=><section className="crd mp43-card mp43-metric"><p className="mp43-muted">{label}</p><strong>{val}</strong>{detail&&<p className="mp43-muted">{detail}</p>}</section>
+  return <div className="mp43-shell"><PainelSidebar nome={perfil?.nome_negocio} tituloMobile={t('title')}/><div className="psb-main"><main className="mp43">
+    <header className="mp43-head"><div><h1>{t('title')}</h1><p className="mp43-muted">{t('subtitle')}</p></div>{exportacaoPermitida&&<div className="mp43-export"><button className="mp43-btn" type="button" aria-expanded={menuExportar} disabled={!pronto||exportando} onClick={()=>setMenuExportar(v=>!v)}>{exportando?t('exporting'):t('export')+' ▾'}</button>{menuExportar&&<div className="mp43-menu" onKeyDown={e=>{if(e.key==='Escape')setMenuExportar(false)}}><button className="mp43-btn" onClick={()=>void exportar('csv')}>CSV</button><button className="mp43-btn" onClick={()=>void exportar('xlsx')}>Excel (.xlsx)</button></div>}</div>}</header>
+    {adminClientes&&<div className="mp43-actions"><Link href="/painel/desempenho/leads?aba=clientes" className="mp43-btn">{leads43b(idioma,'admin')} · {leads43b(idioma,'clients')} →</Link></div>}
+    {erroExportar&&<p role="alert" className="mp43-error">{t(erroExportar as ChaveDesempenho43)}</p>}
+    <nav className="mp43-tabs" aria-label={t('title')}>{(['overview','content','sales'] as const).map(x=><button key={x} type="button" aria-pressed={tab===x} className="mp43-tab" onClick={()=>setTab(x)}>{t(x)}</button>)}</nav>
+    <div className="mp43-filters">{OPCOES_PERIODO.map(o=><button key={o.valor} type="button" className="mp43-btn" aria-pressed={periodo===o.valor} onClick={()=>setPeriodo(o.valor)}>{t(o.valor)}</button>)}</div>
+    {carregando||(!erro&&!pronto)?<section className="crd mp43-card" role="status">{t('loading')}</section>:erro?<section className="crd mp43-card" role="alert"><p>{t('error')}</p><button className="mp43-btn" onClick={()=>void carregar()}>{t('retry')}</button></section>:<>
+      {parcial&&<p role="status" className="mp43-notice">{t('partial')}</p>}
+      {tab==='overview'&&<>
+        <div className="mp43-metrics">{metric(t('views'),nf(totalPageViews))}{metric(t('clicks'),nf(cliquesTotais))}{metric(t('ratio'),totalPageViews?nf(Math.round(taxaClique*10)/10):'—')}</div>
+        <p className="mp43-muted">{t('ratioNote')}</p>
+        <section className="crd mp43-card"><h2>{t('trend')}</h2>{eventos.length===0?<p className="mp43-muted">{t('noTrend')}</p>:<><div className="mp43-legend"><span><i/>{t('views')}</span><span><i/>{t('clicks')}</span></div><svg className="mp43-chart" viewBox="0 0 600 136" role="img" aria-label={t('trend')}>
+          {[16,66,116].map(y=><line key={y} x1="12" x2="588" y1={y} y2={y} stroke="#393640" strokeDasharray="4 5"/>)}<path d={path('v')} stroke="#C9FA45" strokeWidth="3" fill="none" strokeLinejoin="round"/><path d={path('c')} stroke="#A5A1B0" strokeWidth="2" fill="none" strokeLinejoin="round"/>{series.length===1&&<><circle cx="12" cy={116-series[0].v/max*100} r="4" fill="#C9FA45"/><circle cx="12" cy={116-series[0].c/max*100} r="3" fill="#A5A1B0"/></>}</svg><div className="mp43-axis"><span>{series[0]?dateLabel(series[0].date):''}</span><span>{series.length>1?dateLabel(series[series.length-1].date):''}</span></div><details className="mp43-data"><summary>{t('trend')} · {t('views')} / {t('clicks')}</summary><div className="mp43-scroll">{series.map(b=><div key={b.date.getTime()}><span>{dateLabel(b.date)}</span><span>{nf(b.v)} / {nf(b.c)}</span></div>)}</div></details></>}</section>
+        <div className="mp43-rankings">{metric(t('wa'),nf(cliquesWhatsapp))}{permiteCatalogoWhatsapp(planoAtual)?<section className="crd mp43-card mp43-metric"><p className="mp43-muted">{t('leads')}</p><strong>{nf(leadsPeriodo.length)}</strong><p className="mp43-muted">{t('historical')}: {nf(leads.length)}</p>{leadsParcial&&<p className="mp43-notice">{t('leadsPartial')}</p>}<Link className="mp43-link" href="/painel/desempenho/leads">{t('manageLeads')} →</Link></section>:<CardBloqueado titulo={t('leads')} t={t}/>}</div>
+        {!eventos.length&&<section className="crd mp43-card"><h2>{t('noData')}</h2><p className="mp43-muted">{t('share')}</p>{pubUrl&&<div className="mp43-actions"><button className="mp43-btn" onClick={()=>void copiarLink()}>{copiado?t('copied'):t('copy')}</button><a className="mp43-btn" href={pubUrl} target="_blank" rel="noreferrer">{t('viewPage')} ↗</a></div>}</section>}
+      </>}
+      {tab==='content'&&<><p className="mp43-muted">{t('clickNote')}</p><div className="mp43-rankings"><RankingCard titulo={t('links')} itens={topLinks} t={t} nf={nf}/><RankingCard titulo={t('social')} itens={topSocial} t={t} nf={nf}/>{permiteDestaques(planoAtual)?<RankingCard titulo={t('highlights')} itens={topDestaques} t={t} nf={nf}/>:<CardBloqueado titulo={t('highlights')} t={t}/>}{permiteVideos(planoAtual)?<RankingCard titulo={t('videos')} itens={topVideos} t={t} nf={nf}/>:<CardBloqueado titulo={t('videos')} t={t}/>}{obterLimiteCatalogos(planoAtual)>0?<RankingCard titulo={t('catalog')} itens={topCatalogo} t={t} nf={nf}/>:<CardBloqueado titulo={t('catalog')} t={t}/>}{permiteCatalogoWhatsapp(planoAtual)?<RankingCard titulo={t('wa')} itens={topWhatsapp} t={t} nf={nf}/>:<CardBloqueado titulo={t('wa')} t={t}/>}{topAgenda.length>0&&<RankingCard titulo={t('booking')} itens={topAgenda} t={t} nf={nf}/>}</div></>}
+      {tab==='sales'&&<DesempenhoVendasExternas permitido={vendasPermitido} carregando={false} erro={vendasErro} aoTentarDeNovo={carregar} periodoLabel={t(periodo)} dados={vendas} eventos={eventos} limiteEventos={parcial?Math.max(1,eventos.length):LIMITE_EVENTOS_TUDO}/>}
+    </>}
+  </main></div></div>
 }

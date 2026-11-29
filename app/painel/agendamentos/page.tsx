@@ -5,53 +5,53 @@ import { ehPlanoMiniPage } from '../../lib/planos'
 import Link from 'next/link'
 import PainelSidebar from '@/app/components/PainelSidebar'
 
-const G='linear-gradient(135deg,#EC4899,#D946EF,#8B5CF6)'
+const G='#C9FA45'
 
 const CSS=`
 *,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
-html,body{overflow-x:hidden;width:100%;max-width:100%;background:#08060A}
+html,body{overflow-x:hidden;width:100%;max-width:100%;background:#0B0A10}
 input,select,textarea{color-scheme:dark}
-.pg{background:radial-gradient(circle at top left,rgba(139,92,246,.14),transparent 28%),linear-gradient(135deg,#08060A 0%,#120A14 45%,#08060A 100%);min-height:100vh}
+.pg{background:radial-gradient(circle at top left,rgba(201,250,69,.08),transparent 28%),linear-gradient(135deg,#0B0A10 0%,#15111B 45%,#0B0A10 100%);min-height:100vh}
 .bdy{max-width:1200px;margin:0 auto;padding:24px 28px 80px;width:100%;box-sizing:border-box}
 .ag-grid{display:grid;grid-template-columns:1fr;gap:16px}
 .det-col{display:none}
 .kpi-g{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:16px}
 .hdr-btns{display:flex;gap:8px;flex-wrap:wrap;flex-shrink:0}
 .fil-scroll{display:flex;align-items:center;gap:8px;margin-bottom:14px;width:100%;flex-wrap:wrap}
-.btn-bloq:hover{border-color:rgba(236,72,153,.40)!important}
-.ag-item{background:linear-gradient(145deg,rgba(24,16,27,.98),rgba(18,10,20,.99));border:2px solid rgba(236,72,153,.24);border-radius:20px;padding:16px;margin-bottom:16px;box-shadow:0 12px 30px rgba(0,0,0,.22),0 0 0 1px rgba(236,72,153,.04);cursor:pointer;transition:all .15s}
-.ag-item:hover{border-color:rgba(236,72,153,.35)}
-.ag-item.sel{border-color:rgba(236,72,153,.55);background:radial-gradient(circle at top left,rgba(236,72,153,.09),transparent 60%),linear-gradient(145deg,rgba(24,16,27,.98),rgba(18,10,20,.99))}
+.btn-bloq:hover{border-color:rgba(201,250,69,.26)!important}
+.ag-item{background:linear-gradient(145deg,rgba(24,16,27,.98),rgba(18,10,20,.99));border:2px solid rgba(201,250,69,.18);border-radius:20px;padding:16px;margin-bottom:16px;box-shadow:0 12px 30px rgba(0,0,0,.22),0 0 0 1px rgba(201,250,69,.04);cursor:pointer;transition:all .15s}
+.ag-item:hover{border-color:rgba(201,250,69,.24)}
+.ag-item.sel{border-color:rgba(201,250,69,.28);background:radial-gradient(circle at top left,rgba(201,250,69,.07),transparent 60%),linear-gradient(145deg,rgba(24,16,27,.98),rgba(18,10,20,.99))}
 .card-btns{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}
 .card-btn{border-radius:9px;padding:6px 11px;font-size:11px;font-weight:700;cursor:pointer;font-family:inherit;display:inline-flex;align-items:center;gap:4px;white-space:nowrap;border:1px solid transparent;transition:all .18s}
 .card-btn-wpp:hover{background:rgba(34,197,94,.10)!important;border-color:rgba(34,197,94,.35)!important;color:#22C55E!important}
-.card-btn-confirm:hover{background:rgba(236,72,153,.10)!important;border-color:rgba(236,72,153,.40)!important;color:#F472B6!important}
+.card-btn-confirm:hover{background:rgba(201,250,69,.08)!important;border-color:rgba(201,250,69,.26)!important;color:#C9FA45!important}
 .card-btn-real:hover{background:rgba(74,222,128,.12)!important;border-color:rgba(74,222,128,.40)!important;color:#4ADE80!important}
-.card-btn-mais:hover{background:rgba(196,181,253,.08)!important;border-color:rgba(196,181,253,.35)!important;color:#C4B5FD!important}
+.card-btn-mais:hover{background:rgba(196,181,253,.08)!important;border-color:rgba(196,181,253,.35)!important;color:#C9FA45!important}
 .conf-area{margin-top:10px;padding-top:10px;border-top:1px solid #2A1A2F}
-.sem-card{background:linear-gradient(145deg,rgba(24,16,27,.98),rgba(18,10,20,.99));border:2px solid rgba(236,72,153,.22);border-radius:16px;padding:14px;cursor:pointer;transition:all .15s;box-shadow:0 12px 28px rgba(0,0,0,.24)}
-.sem-card:hover{border-color:rgba(236,72,153,.3)}
-.sem-card.hoje-card{border-color:rgba(236,72,153,.42)}
-.sem-card.sel-card{border-color:rgba(236,72,153,.55);box-shadow:0 0 20px rgba(236,72,153,.15)}
+.sem-card{background:linear-gradient(145deg,rgba(24,16,27,.98),rgba(18,10,20,.99));border:2px solid rgba(201,250,69,.16);border-radius:16px;padding:14px;cursor:pointer;transition:all .15s;box-shadow:0 12px 28px rgba(0,0,0,.24)}
+.sem-card:hover{border-color:rgba(201,250,69,.20)}
+.sem-card.hoje-card{border-color:rgba(201,250,69,.22)}
+.sem-card.sel-card{border-color:rgba(201,250,69,.28);box-shadow:0 0 20px rgba(201,250,69,.10)}
 .sem-det-item{background:linear-gradient(145deg,rgba(24,16,27,.98),rgba(18,10,20,.99));border:1px solid #2A1A2F;border-radius:12px;padding:12px 14px;margin-bottom:8px}
 .bs-ovl{position:fixed;inset:0;background:rgba(0,0,0,.65);z-index:60;opacity:0;pointer-events:none;transition:opacity .25s}
 .bs-ovl.open{opacity:1;pointer-events:auto}
-.bs{position:fixed;bottom:0;left:0;right:0;background:#120A14;border-top:1px solid rgba(255,255,255,.10);border-radius:22px 22px 0 0;padding:24px 24px 36px;z-index:61;transform:translateY(100%);transition:transform .28s ease;max-height:82vh;overflow-y:auto;box-sizing:border-box}
+.bs{position:fixed;bottom:0;left:0;right:0;background:#15111B;border-top:1px solid rgba(255,255,255,.10);border-radius:22px 22px 0 0;padding:24px 24px 36px;z-index:61;transform:translateY(100%);transition:transform .28s ease;max-height:82vh;overflow-y:auto;box-sizing:border-box}
 .bs.open{transform:translateY(0)}
 .bs-handle{width:40px;height:4px;background:rgba(255,255,255,.15);border-radius:2px;margin:0 auto 20px}
 .bs-item{display:flex;align-items:center;gap:12px;padding:14px 0;border-bottom:1px solid rgba(255,255,255,.06);cursor:pointer;font-size:14px;font-weight:500;background:none;border-left:none;border-right:none;border-top:none;font-family:inherit;width:100%;text-align:left;min-height:48px}
 .bs-item:last-child{border-bottom:none}
-.bs-item-desfazer:hover{color:#EC4899!important}
+.bs-item-desfazer:hover{color:#C9FA45!important}
 .bs-label{font-size:10px;font-weight:700;color:#B8AAB8;text-transform:uppercase;letter-spacing:.08em;margin:14px 0 6px}
 .bl-ovl{position:fixed;inset:0;background:rgba(0,0,0,.65);backdrop-filter:blur(8px);z-index:80;opacity:0;pointer-events:none;transition:opacity .24s ease}
 .bl-ovl.open{opacity:1;pointer-events:auto}
-.bl-modal{position:fixed;z-index:90;background:linear-gradient(145deg,#120A14,#18101B);border:1px solid rgba(236,72,153,.25);box-shadow:0 24px 80px rgba(0,0,0,.55);color:#F8F4F7;overflow-y:auto;transition:transform .24s ease,opacity .24s ease;pointer-events:none;opacity:0}
+.bl-modal{position:fixed;z-index:90;background:linear-gradient(145deg,#15111B,#18101B);border:1px solid rgba(201,250,69,.18);box-shadow:0 24px 80px rgba(0,0,0,.55);color:#F8F4F7;overflow-y:auto;transition:transform .24s ease,opacity .24s ease;pointer-events:none;opacity:0}
 .bl-modal.open{pointer-events:auto;opacity:1}
 .bl-handle{width:40px;height:4px;background:rgba(255,255,255,.15);border-radius:2px;margin:0 auto 20px}
 .bl-grid{display:grid;gap:12px}
 .bl-actions{display:flex;gap:10px;margin-top:4px}
-.grp-hdr{font-size:11px;font-weight:700;color:#F8F4F7;text-transform:uppercase;letter-spacing:.06em;margin-bottom:8px;padding-bottom:6px;border-bottom:1px solid rgba(236,72,153,.22)}
-.grp-hdr.hoje-hdr{color:#EC4899}
+.grp-hdr{font-size:11px;font-weight:700;color:#F8F4F7;text-transform:uppercase;letter-spacing:.06em;margin-bottom:8px;padding-bottom:6px;border-bottom:1px solid rgba(201,250,69,.16)}
+.grp-hdr.hoje-hdr{color:#C9FA45}
 @media(min-width:768px){.bl-modal{left:50%;top:50%;bottom:auto;width:min(92vw,560px);max-height:86vh;border-radius:28px;padding:26px;transform:translate(-50%,-46%) scale(.96)}.bl-modal.open{transform:translate(-50%,-50%) scale(1)}.bl-grid{grid-template-columns:1fr 1fr}.bl-actions{flex-direction:row}.bl-handle{display:none}}
 @media(max-width:767px){.bl-modal{left:0;right:0;bottom:0;width:100%;max-height:88vh;border-radius:26px 26px 0 0;padding:22px;transform:translateY(105%);opacity:1}.bl-modal.open{transform:translateY(0)}.bl-grid{grid-template-columns:1fr}.bl-actions{flex-direction:column}}
 @media(min-width:1100px){.ag-grid{grid-template-columns:1fr 360px}.det-col{display:block}}
@@ -73,11 +73,11 @@ input,select,textarea{color-scheme:dark}
 
 const confCfg: Record<string,{t:string,bg:string,c:string}> = {
   pendente:         {t:'Aguardando confirmação',bg:'#2A1A2F',c:'#B8AAB8'},
-  mensagem_enviada: {t:'Mensagem enviada',      bg:'rgba(236,72,153,.12)', c:'#EC4899'},
+  mensagem_enviada: {t:'Mensagem enviada',      bg:'rgba(201,250,69,.09)', c:'#C9FA45'},
   confirmado:       {t:'Cliente confirmou',     bg:'rgba(34,197,94,.08)',  c:'#22C55E'},
   sem_resposta:     {t:'Sem resposta',          bg:'rgba(250,204,21,.08)',c:'#FACC15'},
   nao_comparece:    {t:'Não vai comparecer',    bg:'rgba(239,68,68,.12)',  c:'#EF4444'},
-  remarcado:        {t:'Remarcado',             bg:'rgba(139,92,246,.12)',c:'#C4B5FD'},
+  remarcado:        {t:'Remarcado',             bg:'rgba(201,250,69,.08)',c:'#C9FA45'},
 }
 
 const stCfg: Record<string,{t:string,bg:string,c:string,bd:string}> = {
@@ -85,10 +85,10 @@ const stCfg: Record<string,{t:string,bg:string,c:string,bd:string}> = {
   confirmado:    {t:'Confirmado',     bg:'rgba(34,197,94,.08)', c:'#22C55E',bd:'rgba(34,197,94,.20)'},
   realizado:     {t:'Realizado',      bg:'rgba(34,197,94,.08)', c:'#22C55E',bd:'rgba(34,197,94,.20)'},
   cancelado:     {t:'Cancelado',      bg:'rgba(239,68,68,.12)', c:'#EF4444',bd:'rgba(239,68,68,.28)'},
-  retorno:       {t:'Retorno',        bg:'rgba(139,92,246,.14)',c:'#C4B5FD',bd:'rgba(139,92,246,.30)'},
+  retorno:       {t:'Retorno',        bg:'rgba(201,250,69,.08)',c:'#C9FA45',bd:'rgba(201,250,69,.18)'},
   compareceu:    {t:'Compareceu',     bg:'rgba(34,197,94,.14)', c:'#22C55E',bd:'rgba(34,197,94,.30)'},
   faltou:        {t:'Faltou',         bg:'rgba(239,68,68,.12)', c:'#EF4444',bd:'rgba(239,68,68,.28)'},
-  em_atendimento:{t:'Em atendimento', bg:'rgba(236,72,153,.14)',c:'#EC4899',bd:'rgba(236,72,153,.30)'},
+  em_atendimento:{t:'Em atendimento', bg:'rgba(201,250,69,.10)',c:'#C9FA45',bd:'rgba(201,250,69,.20)'},
 }
 
 function fH(dh:string){return new Date(dh).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'})}
@@ -390,7 +390,7 @@ export default function Agendamentos(){
     return{borderRadius:8,padding:'7px 8px',fontSize:11,fontWeight:700,cursor:'pointer',border:'1px solid',fontFamily:'inherit',whiteSpace:'nowrap' as const,textDecoration:'none',display:'flex',alignItems:'center',justifyContent:'center',gap:3,transition:'opacity .15s',...ex}
   }
 
-  const btnP:React.CSSProperties={background:G,color:'#fff',border:'none',borderRadius:10,padding:'0 16px',height:36,fontSize:12,fontWeight:700,cursor:'pointer',fontFamily:'inherit',textDecoration:'none',display:'inline-flex',alignItems:'center',gap:5,whiteSpace:'nowrap',boxShadow:'0 12px 34px rgba(236,72,153,.28)'}
+  const btnP:React.CSSProperties={background:G,color:'#0B0A10',border:'none',borderRadius:10,padding:'0 16px',height:36,fontSize:12,fontWeight:700,cursor:'pointer',fontFamily:'inherit',textDecoration:'none',display:'inline-flex',alignItems:'center',gap:5,whiteSpace:'nowrap',boxShadow:'0 12px 34px rgba(201,250,69,.22)'}
   const btnS:React.CSSProperties={background:'rgba(24,16,27,.75)',color:'#F8F4F7',border:'1px solid #2A1A2F',borderRadius:10,padding:'0 14px',height:36,fontSize:12,fontWeight:600,cursor:'pointer',fontFamily:'inherit',whiteSpace:'nowrap',display:'inline-flex',alignItems:'center'}
 
   const nome=perfil?.nome_negocio||'Negócio'
@@ -408,7 +408,7 @@ export default function Agendamentos(){
     return(
       <div className={'ag-item'+(isSel?' sel':'')} onClick={()=>setSel(a)}>
         <div style={{display:'flex',alignItems:'center',gap:8,marginBottom:6}}>
-          <span style={{fontSize:12,fontWeight:800,color:'#EC4899',background:'rgba(236,72,153,.14)',border:'1px solid rgba(236,72,153,.28)',borderRadius:6,padding:'2px 7px',flexShrink:0}}>{fH(a.data_hora)}</span>
+          <span style={{fontSize:12,fontWeight:800,color:'#C9FA45',background:'rgba(201,250,69,.10)',border:'1px solid rgba(201,250,69,.20)',borderRadius:6,padding:'2px 7px',flexShrink:0}}>{fH(a.data_hora)}</span>
           <span style={{fontSize:14,fontWeight:700,color:'#F8F4F7',flex:1,overflow:'hidden',textOverflow:'ellipsis',whiteSpace:'nowrap' as const}}>{a.cliente_nome||'—'}</span>
           <span style={{...stBadge(a.status),flexShrink:0}}>{sc.t}</span>
         </div>
@@ -423,7 +423,7 @@ export default function Agendamentos(){
           {!jaRealizado&&a.status!=='cancelado'&&a.status!=='faltou'&&(
             <button className="card-btn card-btn-real" onClick={()=>marcarRealizado(a.id)} style={{background:'rgba(24,16,27,.75)',color:'#F8F4F7',border:'1px solid #2A1A2F'}}>✓ Realizado</button>
           )}
-          {jaRealizado&&<button className="card-btn bs-item-desfazer" onClick={()=>{if(window.confirm('Desfazer realizado e voltar o atendimento para pendente? O resumo financeiro será recalculado.'))updSt(a.id,'pendente')}} style={{background:'rgba(139,92,246,.08)',color:'#C4B5FD',border:'1px solid rgba(139,92,246,.25)'}}>↩ Desfazer realizado</button>}
+          {jaRealizado&&<button className="card-btn bs-item-desfazer" onClick={()=>{if(window.confirm('Desfazer realizado e voltar o atendimento para pendente? O resumo financeiro será recalculado.'))updSt(a.id,'pendente')}} style={{background:'rgba(201,250,69,.06)',color:'#C9FA45',border:'1px solid rgba(201,250,69,.16)'}}>↩ Desfazer realizado</button>}
           <button className="card-btn card-btn-mais" onClick={()=>setBsAg(a)} style={{background:'rgba(24,16,27,.75)',color:'#B8AAB8',border:'1px solid #2A1A2F'}}>⋯ Mais</button>
         </div>
         {!jaRealizado&&a.status!=='faltou'&&a.status!=='cancelado'&&(
@@ -452,13 +452,13 @@ export default function Agendamentos(){
     const row:React.CSSProperties={display:'flex',justifyContent:'space-between',alignItems:'center',marginBottom:5}
     const g2:React.CSSProperties={display:'grid',gridTemplateColumns:'1fr 1fr',gap:6,marginTop:6}
     if(!sel)return(
-      <div style={{background:'radial-gradient(circle at top left,rgba(139,92,246,.06),transparent 50%),linear-gradient(145deg,rgba(24,16,27,.98),rgba(18,10,20,.99))',border:'1px solid #2A1A2F',borderRadius:16,padding:20,display:'flex',flexDirection:'column',alignItems:'center',justifyContent:'center',minHeight:300,textAlign:'center',gap:10}}>
+      <div style={{background:'radial-gradient(circle at top left,rgba(201,250,69,.05),transparent 50%),linear-gradient(145deg,rgba(24,16,27,.98),rgba(18,10,20,.99))',border:'1px solid #2A1A2F',borderRadius:16,padding:20,display:'flex',flexDirection:'column',alignItems:'center',justifyContent:'center',minHeight:300,textAlign:'center',gap:10}}>
         <p style={{fontSize:14,fontWeight:700,color:'#F8F4F7'}}>Selecione um agendamento</p>
         <p style={{fontSize:12,color:'#B8AAB8',lineHeight:1.5}}>Clique em um atendimento para ver detalhes.</p>
       </div>
     )
     return(
-      <div style={{background:'radial-gradient(circle at top left,rgba(139,92,246,.08),transparent 50%),linear-gradient(145deg,rgba(24,16,27,.98),rgba(18,10,20,.99))',border:'1px solid rgba(139,92,246,.20)',borderRadius:16,padding:18,maxHeight:'calc(100vh - 160px)',overflowY:'auto'}}>
+      <div style={{background:'radial-gradient(circle at top left,rgba(201,250,69,.06),transparent 50%),linear-gradient(145deg,rgba(24,16,27,.98),rgba(18,10,20,.99))',border:'1px solid rgba(201,250,69,.14)',borderRadius:16,padding:18,maxHeight:'calc(100vh - 160px)',overflowY:'auto'}}>
         <p style={{...secT,marginBottom:12}}>Detalhes do agendamento</p>
         <div style={{width:44,height:44,borderRadius:'50%',background:G,display:'flex',alignItems:'center',justifyContent:'center',fontSize:18,fontWeight:800,color:'#fff',margin:'0 auto 10px'}}>{(sel.cliente_nome||'C').charAt(0).toUpperCase()}</div>
         <p style={{fontSize:15,fontWeight:800,color:'#F8F4F7',textAlign:'center',marginBottom:3}}>{sel.cliente_nome||'Cliente sem nome'}</p>
@@ -474,7 +474,7 @@ export default function Agendamentos(){
         </div>
         <div style={sec}>
           <p style={secT}>Atendimento</p>
-          {[{l:'Serviço',v:sel.servicos?.nome||'Não informado',c:'#F8F4F7'},{l:'Profissional',v:sel.profissionais?.nome||'Não informado',c:'#F8F4F7'},{l:'Data',v:fDF(sel.data_hora),c:'#B8AAB8',fs:10},{l:'Horário',v:fH(sel.data_hora),c:'#EC4899'},...(valorDoAgendamento(sel)?[{l:valorDoAgendamento(sel)!.estimado?'Valor estimado':'Valor',v:'R$ '+valorDoAgendamento(sel)!.texto,c:'#22C55E'}]:[])].map(({l,v,c,fs}:any)=>(
+          {[{l:'Serviço',v:sel.servicos?.nome||'Não informado',c:'#F8F4F7'},{l:'Profissional',v:sel.profissionais?.nome||'Não informado',c:'#F8F4F7'},{l:'Data',v:fDF(sel.data_hora),c:'#B8AAB8',fs:10},{l:'Horário',v:fH(sel.data_hora),c:'#C9FA45'},...(valorDoAgendamento(sel)?[{l:valorDoAgendamento(sel)!.estimado?'Valor estimado':'Valor',v:'R$ '+valorDoAgendamento(sel)!.texto,c:'#22C55E'}]:[])].map(({l,v,c,fs}:any)=>(
             <div key={l} style={row}><span style={{fontSize:11,color:'#B8AAB8'}}>{l}</span><span style={{fontSize:fs||11,fontWeight:700,color:c,textAlign:'right' as const,maxWidth:'58%'}}>{v}</span></div>
           ))}
         </div>
@@ -483,10 +483,10 @@ export default function Agendamentos(){
           <div style={g2}>
             {wC&&(sel.status==='pendente'||!sel.status||sel.status==='retorno')&&<a href={wC} target="_blank" rel="noreferrer" style={dBtn({background:'rgba(34,197,94,.12)',borderColor:'rgba(34,197,94,.25)',color:'#22C55E'})}>✓ Confirmar</a>}
             {wL&&<a href={wL} target="_blank" rel="noreferrer" style={dBtn({background:'rgba(250,204,21,.10)',borderColor:'rgba(250,204,21,.22)',color:'#FCD34D'})}>Lembrete</a>}
-            {sel.status==='realizado'&&<button onClick={()=>{if(window.confirm('Desfazer realizado e voltar o atendimento para pendente?'))updSt(sel.id,'pendente')}} style={dBtn({background:'rgba(139,92,246,.10)',borderColor:'rgba(139,92,246,.25)',color:'#C4B5FD'})}>↩ Desfazer realizado</button>}
+            {sel.status==='realizado'&&<button onClick={()=>{if(window.confirm('Desfazer realizado e voltar o atendimento para pendente?'))updSt(sel.id,'pendente')}} style={dBtn({background:'rgba(201,250,69,.08)',borderColor:'rgba(201,250,69,.16)',color:'#C9FA45'})}>↩ Desfazer realizado</button>}
             {sel.status!=='realizado'&&<button onClick={()=>marcarRealizado(sel.id)} style={dBtn({background:'rgba(34,197,94,.10)',borderColor:'rgba(34,197,94,.20)',color:'#22C55E'})}>✓ Realizado</button>}
             {sel.status!=='faltou'&&<button onClick={()=>updSt(sel.id,'faltou')} style={dBtn({background:'rgba(239,68,68,.08)',borderColor:'rgba(239,68,68,.18)',color:'#EF4444'})}>✗ Faltou</button>}
-            {sel.status!=='retorno'&&<button onClick={()=>updSt(sel.id,'retorno')} style={dBtn({background:'rgba(139,92,246,.10)',borderColor:'rgba(139,92,246,.22)',color:'#C4B5FD'})}>↩ Retorno</button>}
+            {sel.status!=='retorno'&&<button onClick={()=>updSt(sel.id,'retorno')} style={dBtn({background:'rgba(201,250,69,.08)',borderColor:'rgba(201,250,69,.16)',color:'#C9FA45'})}>↩ Retorno</button>}
             {sel.status!=='cancelado'&&<button onClick={()=>updSt(sel.id,'cancelado')} style={dBtn({background:'rgba(239,68,68,.06)',borderColor:'rgba(239,68,68,.14)',color:'#EF4444'})}>✕ Cancelar</button>}
           </div>
         </div>
@@ -511,20 +511,20 @@ export default function Agendamentos(){
     setSalvandoBloqueio(false)
   }
 
-  if(loading)return(<div style={{minHeight:'100vh',background:'#08060A',display:'flex',alignItems:'center',justifyContent:'center',fontFamily:'system-ui'}}><p style={{color:'#B8AAB8',fontSize:'14px'}}>Carregando...</p></div>)
+  if(loading)return(<div style={{minHeight:'100vh',background:'#0B0A10',display:'flex',alignItems:'center',justifyContent:'center',fontFamily:'system-ui'}}><p style={{color:'#B8AAB8',fontSize:'14px'}}>Carregando...</p></div>)
 
   if (!verificandoPlanoMiniPage && bloqueadoMiniPage) {
     return (
-      <div style={{display:'flex',minHeight:'100vh',background:'#08060A'}}>
+      <div style={{display:'flex',minHeight:'100vh',background:'#0B0A10'}}>
         <PainelSidebar nome={perfil?.nome_negocio||''} tituloMobile="Agenda"/>
         <div className="psb-main">
           <div style={{minHeight:'60vh',display:'flex',alignItems:'center',justifyContent:'center',padding:'24px'}}>
-            <div style={{maxWidth:'460px',textAlign:'center',background:'radial-gradient(circle at top left,rgba(139,92,246,.09),transparent 60%),linear-gradient(145deg,rgba(24,16,27,.97),rgba(18,10,20,.99))',border:'1.5px solid #2A1A2F',borderRadius:'22px',padding:'44px 32px'}}>
+            <div style={{maxWidth:'460px',textAlign:'center',background:'radial-gradient(circle at top left,rgba(201,250,69,.06),transparent 60%),linear-gradient(145deg,rgba(24,16,27,.97),rgba(18,10,20,.99))',border:'1.5px solid #2A1A2F',borderRadius:'22px',padding:'44px 32px'}}>
               <p style={{fontSize:'19px',fontWeight:800,color:'#F8F4F7',marginBottom:'10px'}}>Este recurso está disponível no Plano Profissional.</p>
               <p style={{fontSize:'14px',color:'#B8AAB8',lineHeight:1.6,marginBottom:'26px'}}>Sua MiniPage está ativa, mas agenda, clientes, financeiro e relatórios fazem parte de um plano com mais recursos.</p>
               <div style={{display:'flex',gap:'10px',justifyContent:'center',flexWrap:'wrap'}}>
-                <a href="/painel/plano" style={{background:'linear-gradient(135deg,#EC4899,#D946EF,#8B5CF6)',color:'#fff',border:'1px solid rgba(255,255,255,.12)',borderRadius:'12px',padding:'12px 24px',fontSize:'14px',fontWeight:700,textDecoration:'none',display:'inline-block'}}>Ver planos</a>
-                <a href="/painel" style={{background:'rgba(24,16,27,.92)',color:'#F8F4F7',border:'1px solid rgba(229,72,184,.28)',borderRadius:'12px',padding:'12px 24px',fontSize:'14px',fontWeight:600,textDecoration:'none',display:'inline-block'}}>Voltar ao início</a>
+                <a href="/painel/plano" style={{background:'#332843',color:'#fff',border:'1px solid rgba(255,255,255,.12)',borderRadius:'12px',padding:'12px 24px',fontSize:'14px',fontWeight:700,textDecoration:'none',display:'inline-block'}}>Ver planos</a>
+                <a href="/painel" style={{background:'rgba(24,16,27,.92)',color:'#F8F4F7',border:'1px solid rgba(201,250,69,.20)',borderRadius:'12px',padding:'12px 24px',fontSize:'14px',fontWeight:600,textDecoration:'none',display:'inline-block'}}>Voltar ao início</a>
               </div>
             </div>
           </div>
@@ -534,36 +534,36 @@ export default function Agendamentos(){
   }
 
   return(
-    <div style={{display:'flex',minHeight:'100vh',background:'#08060A',fontFamily:'-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif',overflowX:'hidden',width:'100%'}}>
+    <div style={{display:'flex',minHeight:'100vh',background:'#0B0A10',fontFamily:'-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif',overflowX:'hidden',width:'100%'}}>
       <style dangerouslySetInnerHTML={{__html:CSS}}/>
       <PainelSidebar nome={perfil?.nome_negocio||''} tituloMobile="Agenda"/>
       <div className="psb-main">
         <div className="pg"><div className="bdy">
 
-          {msg&&<div style={{position:'fixed',top:72,left:'50%',transform:'translateX(-50%)',background:'rgba(24,16,27,.96)',border:'1px solid rgba(236,72,153,.35)',borderRadius:10,padding:'10px 20px',fontSize:13,fontWeight:600,color:'#F8F4F7',zIndex:99,whiteSpace:'nowrap',boxShadow:'0 8px 24px rgba(0,0,0,.5)'}}>{msg}</div>}
+          {msg&&<div style={{position:'fixed',top:72,left:'50%',transform:'translateX(-50%)',background:'rgba(24,16,27,.96)',border:'1px solid rgba(201,250,69,.24)',borderRadius:10,padding:'10px 20px',fontSize:13,fontWeight:600,color:'#F8F4F7',zIndex:99,whiteSpace:'nowrap',boxShadow:'0 8px 24px rgba(0,0,0,.5)'}}>{msg}</div>}
 
           <div style={{display:'flex',alignItems:'flex-start',justifyContent:'space-between',gap:14,marginBottom:16,flexWrap:'wrap'}}>
             <div>
               <h1 style={{fontSize:22,fontWeight:800,color:'#F8F4F7',letterSpacing:'-0.03em',marginBottom:2}}>Agenda</h1>
-              <p style={{fontSize:13,color:'#B8AAB8',lineHeight:1.4}}>Veja seus horários, confirme clientes e acompanhe os atendimentos do dia.</p>
+              <p style={{fontSize:13,color:'#B8AAB8',lineHeight:1.4}}>Controle seus horários e acompanhe os atendimentos com mais clareza.</p>
             </div>
             <div className="hdr-btns">
-              <Link href={profs.length===0&&!erroProfissionais?'/painel/profissionais':'/painel/agendamentos/novo'} style={btnP}>{profs.length===0&&!erroProfissionais?'Cadastrar profissional':'+ Novo agendamento'}</Link>
+              <Link href={profs.length===0&&!erroProfissionais?'/painel/profissionais':'/painel/agendamentos/novo'} style={btnP}>{profs.length===0&&!erroProfissionais?'Cadastrar profissional':'Novo agendamento'}</Link>
               <button className="btn-bloq" style={btnS} onClick={()=>setShowBloqueio(true)}>Bloquear horário</button>
             </div>
           </div>
 
           {/* Configuracoes centralizadas no modulo Agenda; as rotas existentes continuam as mesmas. */}
           <div style={{display:'flex',gap:8,flexWrap:'wrap',marginBottom:16}}>
-            <Link href="/painel/perfil/agenda" style={{...btnS,minHeight:40}}>Configurar dias e horários</Link>
-            <Link href="/painel/profissionais" style={{...btnS,minHeight:40}}>Gerenciar profissionais</Link>
-            <Link href="/painel/servicos" style={{...btnS,minHeight:40}}>Gerenciar serviços</Link>
+            <Link href="/painel/perfil/agenda" style={{...btnS,minHeight:40}}>Horários</Link>
+            <Link href="/painel/profissionais" style={{...btnS,minHeight:40}}>Profissionais</Link>
+            <Link href="/painel/servicos" style={{...btnS,minHeight:40}}>Serviços</Link>
           </div>
 
           {!erroProfissionais&&profs.length===0&&(
             <div role="status" style={{background:'rgba(245,158,11,.08)',border:'1px solid rgba(245,158,11,.30)',borderRadius:16,padding:'18px 20px',marginBottom:18,display:'flex',alignItems:'flex-start',gap:14,flexWrap:'wrap'}}>
               <div style={{flex:1,minWidth:230}}>
-                <p style={{fontSize:15,fontWeight:800,color:'#FCD34D',marginBottom:6}}>Configure sua agenda para começar</p>
+                <p style={{fontSize:15,fontWeight:800,color:'#FCD34D',marginBottom:6}}>Configure sua agenda</p>
                 <p style={{fontSize:13,color:'#F8F4F7',lineHeight:1.6}}>Para utilizar agendamentos automáticos ou online, cadastre pelo menos um profissional e configure seus horários de atendimento.</p>
               </div>
               <Link href="/painel/profissionais" style={{...btnP,minHeight:40}}>Cadastrar profissional</Link>
@@ -572,7 +572,7 @@ export default function Agendamentos(){
           {!erroServicos&&servicosAtivos===0&&(
             <div role="status" style={{background:'rgba(245,158,11,.08)',border:'1px solid rgba(245,158,11,.30)',borderRadius:16,padding:'18px 20px',marginBottom:18,display:'flex',alignItems:'center',gap:14,flexWrap:'wrap'}}>
               <div style={{flex:1,minWidth:230}}>
-                <p style={{fontSize:15,fontWeight:800,color:'#FCD34D',marginBottom:6}}>Cadastre um serviço para receber agendamentos</p>
+                <p style={{fontSize:15,fontWeight:800,color:'#FCD34D',marginBottom:6}}>Cadastre um serviço</p>
                 <p style={{fontSize:13,color:'#F8F4F7',lineHeight:1.6}}>O agendamento online precisa de pelo menos um serviço ativo, associado a um profissional e seus horários. Cadastre o serviço para que o cliente possa selecionar o procedimento na MiniPage.</p>
               </div>
               <Link href="/painel/servicos" style={{...btnP,minHeight:40}}>Cadastrar serviço</Link>
@@ -586,35 +586,35 @@ export default function Agendamentos(){
           )}
 
           {/* O botão de agendamento da slug é ativado aqui, não em Minha MiniPage. */}
-          <section style={{background:'radial-gradient(circle at top right,rgba(236,72,153,.09),transparent 46%),linear-gradient(145deg,rgba(24,16,27,.98),rgba(18,10,20,.99))',border:'1.5px solid rgba(236,72,153,.28)',borderRadius:18,padding:'20px',marginBottom:18}}>
+          <section style={{background:'radial-gradient(circle at top right,rgba(201,250,69,.07),transparent 46%),linear-gradient(145deg,rgba(24,16,27,.98),rgba(18,10,20,.99))',border:'1.5px solid rgba(201,250,69,.20)',borderRadius:22,padding:'18px',marginBottom:18,boxShadow:'0 18px 40px rgba(0,0,0,.24)'}}>
             <div style={{display:'flex',alignItems:'center',justifyContent:'space-between',gap:12,flexWrap:'wrap',marginBottom:14}}>
               <div>
-                <h2 style={{fontSize:16,fontWeight:800,color:'#F8F4F7',marginBottom:5}}>Agendamento online na MiniPage</h2>
-                <p style={{fontSize:12,color:'#B8AAB8',lineHeight:1.55}}>Ative o botão público e personalize a mensagem que seus visitantes verão.</p>
+                <h2 style={{fontSize:16,fontWeight:800,color:'#F8F4F7',marginBottom:5}}>Agendamento online</h2>
+                <p style={{fontSize:12,color:'#B8AAB8',lineHeight:1.55}}>Ative o botão público e edite a mensagem exibida na sua MiniPage.</p>
               </div>
               <button type="button" disabled={erroProfissionais||erroServicos||salvandoAgendaPublica||(!agendaPublicaAtiva&&(profs.filter(p=>p.ativo!==false).length===0||servicosAtivos===0))}
                 onClick={()=>{setAgendaPublicaAtiva(v=>!v);setMensagemAgendaPublica('')}}
                 aria-pressed={agendaPublicaAtiva}
                 style={{background:agendaPublicaAtiva?'rgba(34,197,94,.14)':'rgba(255,255,255,.05)',border:'1px solid '+(agendaPublicaAtiva?'rgba(34,197,94,.35)':'#2A1A2F'),borderRadius:10,padding:'10px 16px',fontSize:12,fontWeight:700,color:agendaPublicaAtiva?'#4ADE80':'#B8AAB8',cursor:'pointer',fontFamily:'inherit'}}>
-                {agendaPublicaAtiva?'✓ Exibição ativada':'Ativar agendamento online'}
+                {agendaPublicaAtiva?'✓ Agendamento visível':'Ativar agendamento'}
               </button>
             </div>
             <div style={{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(220px,1fr))',gap:12,marginBottom:12}}>
               <div>
-                <label htmlFor="agenda-cta-titulo" style={{display:'block',color:'#B8AAB8',fontSize:11,fontWeight:700,marginBottom:6}}>Título do botão</label>
+                <label htmlFor="agenda-cta-titulo" style={{display:'block',color:'#B8AAB8',fontSize:11,fontWeight:700,marginBottom:6}}>Título</label>
                 <input id="agenda-cta-titulo" type="text" maxLength={65} value={tituloAgendaPublica} onChange={e=>setTituloAgendaPublica(e.target.value)} placeholder="Agendar agora"
                   style={{width:'100%',background:'rgba(8,6,10,.55)',border:'1px solid #2A1A2F',borderRadius:10,padding:'12px',color:'#F8F4F7',fontSize:13,fontFamily:'inherit',boxSizing:'border-box'}}/>
               </div>
               <div>
-                <label htmlFor="agenda-cta-descricao" style={{display:'block',color:'#B8AAB8',fontSize:11,fontWeight:700,marginBottom:6}}>Descrição curta do botão</label>
+                <label htmlFor="agenda-cta-descricao" style={{display:'block',color:'#B8AAB8',fontSize:11,fontWeight:700,marginBottom:6}}>Descrição</label>
                 <input id="agenda-cta-descricao" type="text" maxLength={100} value={descricaoAgendaPublica} onChange={e=>setDescricaoAgendaPublica(e.target.value)} placeholder="Rápido, prático e seguro"
                   style={{width:'100%',background:'rgba(8,6,10,.55)',border:'1px solid #2A1A2F',borderRadius:10,padding:'12px',color:'#F8F4F7',fontSize:13,fontFamily:'inherit',boxSizing:'border-box'}}/>
               </div>
             </div>
             <div style={{display:'flex',alignItems:'center',gap:12,flexWrap:'wrap',justifyContent:'space-between'}}>
-              <p style={{fontSize:12,color:'#B8AAB8'}}>Para receber agendamentos, configure também os serviços e horários dos profissionais.</p>
+              <p style={{fontSize:12,color:'#B8AAB8'}}>Para receber agendamentos, mantenha serviços e horários configurados.</p>
               <button type="button" disabled={salvandoAgendaPublica||erroProfissionais} onClick={salvarAgendaPublica}
-                style={{...btnP,minHeight:42,opacity:salvandoAgendaPublica?.6:1}}>{salvandoAgendaPublica?'Salvando...':'Salvar botão de agendamento'}</button>
+                style={{...btnP,minHeight:42,opacity:salvandoAgendaPublica ? .6 : 1}}>{salvandoAgendaPublica?'Salvando...':'Salvar'}</button>
             </div>
             {mensagemAgendaPublica&&<p role="status" style={{fontSize:12,color:mensagemAgendaPublica.includes('salva!')?'#4ADE80':'#FCD34D',marginTop:12}}>{mensagemAgendaPublica}</p>}
           </section>
@@ -622,7 +622,7 @@ export default function Agendamentos(){
           {/* KPIs */}
           <div className="kpi-g">
             {[
-              {l:'Hoje',n:agsHj.length,c:'#EC4899',ibg:'rgba(236,72,153,.12)',ic:<svg width={15} height={15} viewBox='0 0 24 24' fill='none' stroke='#EC4899' strokeWidth='2' strokeLinecap='round' strokeLinejoin='round'><rect x='3' y='4' width='18' height='18' rx='2'/><line x1='16' y1='2' x2='16' y2='6'/><line x1='8' y1='2' x2='8' y2='6'/><line x1='3' y1='10' x2='21' y2='10'/></svg>},
+              {l:'Hoje',n:agsHj.length,c:'#C9FA45',ibg:'rgba(201,250,69,.09)',ic:<svg width={15} height={15} viewBox='0 0 24 24' fill='none' stroke='#C9FA45' strokeWidth='2' strokeLinecap='round' strokeLinejoin='round'><rect x='3' y='4' width='18' height='18' rx='2'/><line x1='16' y1='2' x2='16' y2='6'/><line x1='8' y1='2' x2='8' y2='6'/><line x1='3' y1='10' x2='21' y2='10'/></svg>},
               {l:'Confirmação enviada',n:conf,c:'#22C55E',ibg:'rgba(34,197,94,.10)',ic:<svg width={15} height={15} viewBox='0 0 24 24' fill='none' stroke='#22C55E' strokeWidth='2.5' strokeLinecap='round' strokeLinejoin='round'><polyline points='20 6 9 17 4 12'/></svg>},
               {l:'Realizados',n:realiz,c:'#4ADE80',ibg:'rgba(74,222,128,.10)',ic:<svg width={15} height={15} viewBox='0 0 24 24' fill='none' stroke='#4ADE80' strokeWidth='2.5' strokeLinecap='round' strokeLinejoin='round'><path d='M22 11.08V12a10 10 0 1 1-5.93-9.14'/><polyline points='22 4 12 14.01 9 11.01'/></svg>},
               {l:'Pendentes',n:pend,c:'#FACC15',ibg:'rgba(250,204,21,.10)',ic:<svg width={15} height={15} viewBox='0 0 24 24' fill='none' stroke='#FACC15' strokeWidth='2' strokeLinecap='round' strokeLinejoin='round'><circle cx='12' cy='12' r='10'/><polyline points='12 6 12 12 16 14'/></svg>},
@@ -639,13 +639,13 @@ export default function Agendamentos(){
           <div className="fil-scroll">
             {(['hoje','semana','todos'] as const).map(v=>(
               <button key={v} onClick={()=>{setView(v);setDiaSel(null);setBusca('');setLimTodos(30)}}
-                style={{height:32,padding:'0 14px',borderRadius:8,fontSize:12,fontWeight:600,cursor:'pointer',border:'1px solid '+(view===v?'rgba(236,72,153,.4)':'#2A1A2F'),background:view===v?'rgba(236,72,153,.15)':'transparent',color:view===v?'#EC4899':'#B8AAB8',fontFamily:'inherit',whiteSpace:'nowrap',flexShrink:0}}>
+                style={{height:32,padding:'0 14px',borderRadius:8,fontSize:12,fontWeight:600,cursor:'pointer',border:'1px solid '+(view===v?'rgba(201,250,69,.24)':'#2A1A2F'),background:view===v?'rgba(201,250,69,.10)':'transparent',color:view===v?'#C9FA45':'#B8AAB8',fontFamily:'inherit',whiteSpace:'nowrap',flexShrink:0}}>
                 {v==='hoje'?'Hoje':v==='semana'?'Semana':'Todos'}
               </button>
             ))}
             {(view==='hoje')&&['todos','pendente','realizado','faltou','cancelado'].map(f=>(
               <button key={f} onClick={()=>setFSt(f)}
-                style={{height:32,padding:'0 12px',borderRadius:8,fontSize:12,fontWeight:600,cursor:'pointer',border:'1px solid '+(fSt===f?'rgba(236,72,153,.35)':'#2A1A2F'),background:fSt===f?'rgba(236,72,153,.12)':'transparent',color:fSt===f?'#EC4899':'#B8AAB8',fontFamily:'inherit',whiteSpace:'nowrap',flexShrink:0}}>
+                style={{height:32,padding:'0 12px',borderRadius:8,fontSize:12,fontWeight:600,cursor:'pointer',border:'1px solid '+(fSt===f?'rgba(201,250,69,.24)':'#2A1A2F'),background:fSt===f?'rgba(201,250,69,.09)':'transparent',color:fSt===f?'#C9FA45':'#B8AAB8',fontFamily:'inherit',whiteSpace:'nowrap',flexShrink:0}}>
                 {f==='todos'?'Status':stCfg[f]?.t||f}
               </button>
             ))}
@@ -665,7 +665,7 @@ export default function Agendamentos(){
                   <div style={{background:'linear-gradient(145deg,rgba(24,16,27,.98),rgba(18,10,20,.99))',border:'1px solid #2A1A2F',borderRadius:20,padding:32,textAlign:'center'}}>
                     <p style={{fontSize:15,fontWeight:600,color:'#F8F4F7',marginBottom:6}}>Nenhum atendimento hoje</p>
                     <p style={{fontSize:13,color:'#B8AAB8',marginBottom:16}}>Sem agendamentos para hoje.</p>
-                    <Link href={profs.length===0&&!erroProfissionais?'/painel/profissionais':'/painel/agendamentos/novo'} style={{...btnP,display:'inline-flex'}}>{profs.length===0&&!erroProfissionais?'Cadastrar profissional':'+ Novo agendamento'}</Link>
+                    <Link href={profs.length===0&&!erroProfissionais?'/painel/profissionais':'/painel/agendamentos/novo'} style={{...btnP,display:'inline-flex'}}>{profs.length===0&&!erroProfissionais?'Cadastrar profissional':'Novo agendamento'}</Link>
                   </div>
                 ):agsF.map(a=><AgCard key={a.id} a={a}/>)}
                 {bloqueios.filter(b=>b.data===hoje).map(b=>(
@@ -712,11 +712,11 @@ export default function Agendamentos(){
                       }}
                       className={'sem-card'+(ehHoje?' hoje-card':'')+(isSel?' sel-card':'')}>
                       <div style={{display:'flex',justifyContent:'space-between',alignItems:'flex-start',marginBottom:5}}>
-                        <p style={{fontSize:10,fontWeight:700,color:ehHoje?'#EC4899':'#F8F4F7',textTransform:'capitalize' as const,lineHeight:1.3}}>
+                        <p style={{fontSize:10,fontWeight:700,color:ehHoje?'#C9FA45':'#F8F4F7',textTransform:'capitalize' as const,lineHeight:1.3}}>
                           {d.toLocaleDateString('pt-BR',{weekday:'short'})}<br/>
                           <span style={{fontSize:11,fontWeight:800}}>{d.toLocaleDateString('pt-BR',{day:'2-digit',month:'2-digit'})}</span>
                         </p>
-                        {it.length>0&&<span style={{fontSize:10,fontWeight:800,color:'#EC4899',background:'rgba(236,72,153,.14)',borderRadius:999,padding:'1px 6px',flexShrink:0}}>{it.length}</span>}
+                        {it.length>0&&<span style={{fontSize:10,fontWeight:800,color:'#C9FA45',background:'rgba(201,250,69,.10)',borderRadius:999,padding:'1px 6px',flexShrink:0}}>{it.length}</span>}
                       </div>
                       {it.length===0
                         ?<p style={{fontSize:10,color:'#B8AAB8'}}>Livre</p>
@@ -727,7 +727,7 @@ export default function Agendamentos(){
                             {totalPend>0&&<span style={{fontSize:9,fontWeight:700,color:'#FACC15',background:'rgba(250,204,21,.12)',borderRadius:999,padding:'1px 5px'}}>{totalPend}⏳</span>}
                             {totalReal>0&&<span style={{fontSize:9,fontWeight:700,color:'#22C55E',background:'rgba(34,197,94,.1)',borderRadius:999,padding:'1px 5px'}}>{totalReal}✔</span>}
                           </div>
-                          <p style={{fontSize:9,color:'#EC4899',marginTop:4,fontWeight:600}}>Ver ↓</p>
+                          <p style={{fontSize:9,color:'#C9FA45',marginTop:4,fontWeight:600}}>Ver ↓</p>
                         </>
                       }
                     </div>
@@ -765,13 +765,13 @@ export default function Agendamentos(){
               <div style={{display:'flex',gap:6,flexWrap:'wrap',marginBottom:10}}>
                 {([['7d','7 dias'],['30d','30 dias'],['mes','Este mês'],['ano','Este ano'],['tudo','Todo período']] as const).map(([val,lbl])=>(
                   <button key={val} onClick={()=>{setPeriodoTodos(val);setLimTodos(30)}}
-                    style={{height:30,padding:'0 12px',borderRadius:8,fontSize:11,fontWeight:600,cursor:'pointer',border:'1px solid '+(periodoTodos===val?'rgba(236,72,153,.4)':'#2A1A2F'),background:periodoTodos===val?'rgba(236,72,153,.15)':'transparent',color:periodoTodos===val?'#EC4899':'#B8AAB8',fontFamily:'inherit',whiteSpace:'nowrap' as const}}>
+                    style={{height:30,padding:'0 12px',borderRadius:8,fontSize:11,fontWeight:600,cursor:'pointer',border:'1px solid '+(periodoTodos===val?'rgba(201,250,69,.24)':'#2A1A2F'),background:periodoTodos===val?'rgba(201,250,69,.10)':'transparent',color:periodoTodos===val?'#C9FA45':'#B8AAB8',fontFamily:'inherit',whiteSpace:'nowrap' as const}}>
                     {lbl}
                   </button>
                 ))}
                 {['todos','pendente','realizado','faltou','cancelado'].map(f=>(
                   <button key={f} onClick={()=>setFSt(f)}
-                    style={{height:30,padding:'0 10px',borderRadius:8,fontSize:11,fontWeight:600,cursor:'pointer',border:'1px solid '+(fSt===f?'rgba(139,92,246,.4)':'#2A1A2F'),background:fSt===f?'rgba(139,92,246,.12)':'transparent',color:fSt===f?'#C4B5FD':'#B8AAB8',fontFamily:'inherit',whiteSpace:'nowrap' as const}}>
+                    style={{height:30,padding:'0 10px',borderRadius:8,fontSize:11,fontWeight:600,cursor:'pointer',border:'1px solid '+(fSt===f?'rgba(201,250,69,.24)':'#2A1A2F'),background:fSt===f?'rgba(201,250,69,.08)':'transparent',color:fSt===f?'#C9FA45':'#B8AAB8',fontFamily:'inherit',whiteSpace:'nowrap' as const}}>
                     {f==='todos'?'Status':stCfg[f]?.t||f}
                   </button>
                 ))}
@@ -785,7 +785,7 @@ export default function Agendamentos(){
               {agsTodos.length===0?(
                 <div style={{background:'linear-gradient(145deg,rgba(24,16,27,.98),rgba(18,10,20,.99))',border:'1px solid #2A1A2F',borderRadius:20,padding:32,textAlign:'center'}}>
                   <p style={{fontSize:15,fontWeight:600,color:'#F8F4F7',marginBottom:6}}>Nenhum agendamento encontrado</p>
-                  <p style={{fontSize:13,color:'#B8AAB8',marginBottom:16}}>Tente outro período ou limpe a busca.</p>
+                  <p style={{fontSize:13,color:'#B8AAB8',marginBottom:16}}>Ajuste os filtros ou limpe a busca para continuar.</p>
                 </div>
               ):(
                 <>
@@ -803,7 +803,7 @@ export default function Agendamentos(){
                   })}
                   {agsTodos.length>limTodos&&(
                     <button onClick={()=>setLimTodos(l=>l+30)}
-                      style={{width:'100%',background:'rgba(236,72,153,.10)',border:'1.5px solid rgba(236,72,153,.22)',borderRadius:12,padding:'14px',fontSize:13,fontWeight:700,color:'#EC4899',cursor:'pointer',fontFamily:'inherit',marginTop:4}}>
+                      style={{width:'100%',background:'rgba(201,250,69,.08)',border:'1.5px solid rgba(201,250,69,.16)',borderRadius:12,padding:'14px',fontSize:13,fontWeight:700,color:'#C9FA45',cursor:'pointer',fontFamily:'inherit',marginTop:4}}>
                       Carregar mais ({agsTodos.length-limTodos} restantes)
                     </button>
                   )}
@@ -831,7 +831,7 @@ export default function Agendamentos(){
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
           Copiar contato
         </button>
-        <button className="bs-item" style={{color:'#EC4899'}} onClick={()=>{bsAg&&resgatarCliente(bsAg);setBsAg(null)}}>
+        <button className="bs-item" style={{color:'#C9FA45'}} onClick={()=>{bsAg&&resgatarCliente(bsAg);setBsAg(null)}}>
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
           Resgatar cliente
         </button>
@@ -896,7 +896,7 @@ export default function Agendamentos(){
         <div className="bl-handle"/>
         <div style={{display:'flex',justifyContent:'space-between',alignItems:'flex-start',marginBottom:20}}>
           <div>
-            <p style={{fontSize:11,fontWeight:700,color:'#EC4899',textTransform:'uppercase' as const,letterSpacing:'.08em',marginBottom:4}}>Agenda</p>
+            <p style={{fontSize:11,fontWeight:700,color:'#C9FA45',textTransform:'uppercase' as const,letterSpacing:'.08em',marginBottom:4}}>Agenda</p>
             <p style={{fontSize:16,fontWeight:800,color:'#F8F4F7',letterSpacing:'-0.02em'}}>Bloquear horário</p>
             <p style={{fontSize:12,color:'#B8AAB8',marginTop:2}}>Reserve um período indisponível na agenda.</p>
           </div>
@@ -929,7 +929,7 @@ export default function Agendamentos(){
         </div>
         <div className="bl-actions">
           <button onClick={()=>setShowBloqueio(false)} style={{flex:1,background:'rgba(24,16,27,.85)',border:'1px solid #2A1A2F',borderRadius:16,padding:'14px',color:'#B8AAB8',fontSize:14,fontWeight:600,cursor:'pointer',fontFamily:'inherit',height:52}}>Cancelar</button>
-          <button onClick={salvarBloqueio} disabled={salvandoBloqueio} style={{flex:2,background:'linear-gradient(135deg,#EC4899,#D946EF,#8B5CF6)',border:'none',borderRadius:16,padding:'14px',color:'#fff',fontSize:14,fontWeight:700,cursor:'pointer',fontFamily:'inherit',height:52,boxShadow:'0 8px 24px rgba(236,72,153,.28)'}}>{salvandoBloqueio?'Salvando...':'Salvar bloqueio'}</button>
+          <button onClick={salvarBloqueio} disabled={salvandoBloqueio} style={{flex:2,background:'#332843',border:'none',borderRadius:16,padding:'14px',color:'#fff',fontSize:14,fontWeight:700,cursor:'pointer',fontFamily:'inherit',height:52,boxShadow:'0 8px 24px rgba(201,250,69,.20)'}}>{salvandoBloqueio?'Salvando...':'Salvar bloqueio'}</button>
         </div>
       </div>
     </div>

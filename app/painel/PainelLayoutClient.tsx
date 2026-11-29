@@ -280,7 +280,7 @@ export default function PainelLayoutClient({ children }: { children: React.React
     <BloqueioPorPlano
       permitido={false}
       titulo={precisaAgenda ? 'Recurso disponível no MiniPage Agenda' : 'Recurso disponível no MiniPage Pro'}
-      descricao={precisaAgenda ? 'Agendamentos e serviços estão incluídos nos planos Agenda, Loja e Pro.' : 'Gestão administrativa, cobranças e financeiro são recursos do MiniPage Pro.'}
+      descricao={precisaAgenda ? 'Agendamentos e serviços estão incluídos nos planos Agenda, Loja e Pro.' : 'Clientes e financeiro básico são recursos do MiniPage Pro.'}
     >
       {null}
     </BloqueioPorPlano>
@@ -291,7 +291,7 @@ export default function PainelLayoutClient({ children }: { children: React.React
       <div style={{display:'flex',justifyContent:'flex-end',padding:'5px 16px',background:'#08060A'}}><SeletorIdiomaGlobal compacto /></div>
       {nivelAtraso!==null&&<AvisoPagamentoPendente nivel={nivelAtraso}/>}
       <Suspense fallback={null}><BannerPagamentoSucesso /></Suspense>
-      {children}
+      <div className="mp30-dashboard">{children}</div>
     </>
   )
 }

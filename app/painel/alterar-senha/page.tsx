@@ -5,17 +5,17 @@ import PainelSidebar from '@/app/components/PainelSidebar'
 
 const CSS = `
 *,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
-html,body{overflow-x:hidden;width:100%;max-width:100%;background:#08060A}
-.pg{background:radial-gradient(circle at top left,rgba(139,92,246,.20),transparent 32%),radial-gradient(circle at top right,rgba(236,72,153,.14),transparent 28%),linear-gradient(135deg,#08060A 0%,#120A14 45%,#08060A 100%);min-height:100vh;overflow-x:hidden}
+html,body{overflow-x:hidden;width:100%;max-width:100%;background:#0B0A10}
+.pg{background:radial-gradient(circle at top left,rgba(139,92,246,.20),transparent 32%),radial-gradient(circle at top right,rgba(149,82,245,.14),transparent 28%),linear-gradient(135deg,#0B0A10 0%,#15111B 45%,#0B0A10 100%);min-height:100vh;overflow-x:hidden}
 .bdy{max-width:480px;margin:0 auto;padding:28px 32px 80px;width:100%;box-sizing:border-box}
 .crd{background:radial-gradient(circle at top left,rgba(139,92,246,.10),transparent 38%),linear-gradient(145deg,rgba(24,16,27,.97),rgba(18,10,20,.99));border:1.5px solid #2A1A2F;border-radius:18px;box-shadow:0 20px 48px rgba(0,0,0,.34);padding:28px}
 .lbl{font-size:11px;font-weight:700;color:#B8AAB8;text-transform:uppercase;letter-spacing:.06em;display:block;margin-bottom:6px}
 .inp{width:100%;background:rgba(24,16,27,.88);border:1px solid #2A1A2F;border-radius:12px;padding:12px 44px 12px 14px;color:#F8F4F7;font-size:14px;outline:none;font-family:inherit;transition:border-color .15s}
-.inp:focus{border-color:#EC4899}
+.inp:focus{border-color:#C4B5FD}
 .inp-wrap{position:relative;margin-bottom:16px}
 .olho-btn{position:absolute;right:0;top:0;height:100%;width:42px;display:flex;align-items:center;justify-content:center;background:none;border:none;cursor:pointer;color:#B8AAB8}
 .olho-btn:hover{color:#F8F4F7}
-.btn-p{width:100%;background:linear-gradient(135deg,#EC4899,#D946EF,#8B5CF6);color:#fff;border:none;border-radius:12px;padding:13px;font-size:14px;font-weight:700;cursor:pointer;font-family:inherit;box-shadow:0 10px 28px rgba(236,72,153,.28)}
+.btn-p{width:100%;background:#332843;color:#fff;border:none;border-radius:12px;padding:13px;font-size:14px;font-weight:700;cursor:pointer;font-family:inherit;box-shadow:0 10px 28px rgba(149,82,245,.28)}
 .btn-p:disabled{opacity:.6;cursor:not-allowed}
 .msg-ok{background:rgba(34,197,94,.10);border:1px solid rgba(34,197,94,.28);border-radius:10px;padding:10px 14px;font-size:13px;color:#22C55E;margin-bottom:16px}
 .msg-err{background:rgba(239,68,68,.10);border:1px solid rgba(239,68,68,.28);border-radius:10px;padding:10px 14px;font-size:13px;color:#EF4444;margin-bottom:16px}
@@ -31,7 +31,7 @@ type ConviteRecente = {
   email_erro: string | null
 }
 
-const botaoLinkLocal: React.CSSProperties = { background: 'none', color: '#EC4899', border: '1px solid #EC4899', padding: '6px 10px', borderRadius: '8px', marginLeft: '8px', cursor: 'pointer' }
+const botaoLinkLocal: React.CSSProperties = { background: 'none', color: '#C4B5FD', border: '1px solid #C4B5FD', padding: '6px 10px', borderRadius: '8px', marginLeft: '8px', cursor: 'pointer' }
 
 const ROTULO_CONVITE: Record<string, string> = { pendente: 'Aguardando aceite', aceito: 'Aceito', cancelado: 'Cancelado ou substituído', expirado: 'Expirado' }
 
@@ -171,7 +171,7 @@ export default function AlterarSenha() {
   }
 
   return (
-    <div style={{ display: 'flex', minHeight: '100vh', background: '#08060A', fontFamily: '-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif', overflowX: 'hidden', width: '100%', position: 'relative' }}>
+    <div style={{ display: 'flex', minHeight: '100vh', background: '#0B0A10', fontFamily: '-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif', overflowX: 'hidden', width: '100%', position: 'relative' }}>
       <style dangerouslySetInnerHTML={{ __html: CSS }} />
       <PainelSidebar tituloMobile="Alterar senha" />
       <div className="psb-main">

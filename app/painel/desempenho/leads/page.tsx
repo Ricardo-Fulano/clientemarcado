@@ -4,10 +4,13 @@ import Link from 'next/link'
 import ConfigInscricaoSlug from '../../../components/ConfigInscricaoSlug'
 import { supabase } from '../../../lib/supabase'
 import PainelSidebar from '@/app/components/PainelSidebar'
-import AlterarPlanoModal, { BotaoAlterarPlano } from '@/app/components/AlterarPlanoModal'
+import AlterarPlanoModal from '@/app/components/AlterarPlanoModal'
 import { formatarContatoAdmin, linkContatoAdmin } from '../../../lib/contato-admin'
 
-const G = '#C9FA45'
+import { useIdiomaGlobal } from '@/app/components/IdiomaProviderGlobal'
+import { leads43b, type ChaveLeads43B } from '../../../lib/i18n-global/leads-43b'
+import './leads-43b.css'
+type T = (chave: ChaveLeads43B) => string
 
 // Botao "WhatsApp" da lista de clientes: abre a conversa em wa.me. A mensagem so vem PREENCHIDA (e so para quem esta
 // aguardando_pagamento) - o envio e sempre manual. So aparece se o cliente tem um contato privado valido salvo no cadastro;
@@ -17,7 +20,7 @@ function BotaoWhatsappCliente({ c }: { c: any }) {
   if (!href) return null
   const destaque = c.status_acesso === 'aguardando_pagamento'
   return (
-    <a href={href} target="_blank" rel="noopener noreferrer" style={{ textDecoration: 'none', display: 'inline-block', background: destaque ? 'rgba(34,197,94,.22)' : 'rgba(34,197,94,.10)', border: '1px solid rgba(34,197,94,.45)', color: '#22C55E', borderRadius: '8px', padding: '5px 10px', fontSize: '11px', fontWeight: 600, fontFamily: 'inherit' }}>WhatsApp</a>
+    <a href={href} target="_blank" rel="noopener noreferrer" className="mp43b-btn" data-prioridade={destaque}>WhatsApp</a>
   )
 }
 
@@ -26,31 +29,14 @@ function BotaoWhatsappCliente({ c }: { c: any }) {
 // dentro, mesmo que alguem tente forcar a aba a aparecer via DevTools.
 const EMAIL_AUTORIZADO = 'misteriosoviaje@gmail.com'
 
-const STATUS_LABEL: Record<string, string> = {
-  ativo: 'Ativo',
-  trial: 'Trial',
-  pagante: 'Pagante',
-  inativo: 'Inativo',
-  cancelado: 'Cancelado',
-  bloqueado: 'Bloqueado',
-  aguardando_pagamento: 'Aguardando pagamento',
-  em_atraso: 'Em atraso',
-}
-function statusLabel(s?: string | null): string {
-  if (!s) return 'Status não identificado'
-  return STATUS_LABEL[s] || s
-}
-
-// Conjunto proprio de periodo pra esta pagina - valores diferentes dos ja usados em
-// /painel/desempenho (que tem 7d/30d/mes/tudo), conforme pedido explicito (Hoje/Esta
-// semana/Ultimos 30 dias/Todo periodo). So o ESTILO visual do seletor e reaproveitado.
 type PeriodoLeads = 'hoje' | 'semana' | '30d' | 'tudo'
-const OPCOES_PERIODO_LEADS: { valor: PeriodoLeads; label: string }[] = [
-  { valor: 'hoje', label: 'Hoje' },
-  { valor: 'semana', label: 'Esta semana' },
-  { valor: '30d', label: 'Últimos 30 dias' },
-  { valor: 'tudo', label: 'Todo período' },
+const OPCOES_PERIODO_LEADS: { valor: PeriodoLeads; label: ChaveLeads43B }[] = [
+  { valor: 'hoje', label: 'today' },
+  { valor: 'semana', label: 'week' },
+  { valor: '30d', label: 'month30' },
+  { valor: 'tudo', label: 'all' },
 ]
+const statusConhecidos = ['ativo','trial','pagante','inativo','cancelado','bloqueado','aguardando_pagamento','em_atraso']
 function calcularDataInicioLeads(periodo: PeriodoLeads): Date | null {
   const agora = new Date()
   if (periodo === 'hoje') { const d = new Date(agora); d.setHours(0, 0, 0, 0); return d }
@@ -59,21 +45,25 @@ function calcularDataInicioLeads(periodo: PeriodoLeads): Date | null {
   return null // 'tudo'
 }
 
-function origemLabel(l: any): string {
-  if(l.origem === 'pagina_publica') return 'Inscrição na MiniPage'
-  return l.origem === 'catalogo' && l.item_titulo ? `Catálogo: ${l.item_titulo}` : (l.origem || 'Página')
-}
-function formatarData(iso: string): string {
-  const d = new Date(iso)
-  return `${d.toLocaleDateString('pt-BR')} ${d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}`
-}
-
 // Pagina dedicada de leads - substitui o modal pequeno que existia antes em /painel/desempenho.
 // Reutiliza a MESMA query (mesmos campos, mesmo filtro explicito por user_id) e as MESMAS
 // funcoes de copiar que ja existiam no modal - nao inventa nada novo na captura/consulta,
 // so move a visualizacao pra uma pagina com espaco de verdade (busca + rolagem), essencial
 // pra contas com centenas/milhares de leads.
 export default function LeadsCapturados() {
+  const { idioma } = useIdiomaGlobal()
+  const t: T = k => leads43b(idioma, k)
+  const nf = (n:number) => new Intl.NumberFormat(idioma).format(n)
+  const formatarData = (iso:string) => {const d=new Date(iso);return Number.isFinite(d.getTime()) ? d.toLocaleString(idioma,{dateStyle:'short',timeStyle:'short'}) : '—'}
+  const origemLabel = (l:any) => l.origem === 'pagina_publica' ? t('pageSignup') : l.origem === 'catalogo' ? (l.item_titulo ? `${t('catalog')}: ${l.item_titulo}` : t('catalog')) : (l.origem || t('page'))
+  const statusLabel = (s?:string|null) => s ? (statusConhecidos.includes(s) ? t(s as ChaveLeads43B) : s) : t('unknown')
+  const [erroLeads,setErroLeads]=useState(false)
+  const [parcial,setParcial]=useState(false)
+  const [limiteLeads,setLimiteLeads]=useState(50)
+  const [limiteClientes,setLimiteClientes]=useState(30)
+  const [erroCopia,setErroCopia]=useState(false)
+  const copiarSeguro=async(texto:string, ok:()=>void)=>{setErroCopia(false);try{await navigator.clipboard.writeText(texto);ok()}catch{setErroCopia(true)}}
+
   const [carregando, setCarregando] = useState(true)
   const [leads, setLeads] = useState<any[]>([])
   const [busca, setBusca] = useState('')
@@ -101,32 +91,40 @@ export default function LeadsCapturados() {
   useEffect(() => { if (aba === 'clientes' && podeVerClientes && clientes.length === 0 && !carregandoClientes && !erroClientes) carregarClientes() }, [aba, podeVerClientes])
 
   async function carregar() {
-    setCarregando(true)
-    const { data: { user } } = await supabase.auth.getUser()
-    if (!user) { window.location.href = '/login'; return }
-    setEmailLogado(user.email || '')
-    // Mesmo filtro explicito por user_id ja usado no modal antigo (defesa em profundidade,
-    // alem do RLS que ja restringe "dono le so os proprios leads").
-    const { data } = await supabase.from('minipage_leads').select('email, item_titulo, origem, created_at').eq('user_id', user.id).order('created_at', { ascending: false })
-    setLeads(data || [])
-    setCarregando(false)
+    setCarregando(true);setErroLeads(false);setParcial(false)
+    try {
+      const {data:{user},error:authError}=await supabase.auth.getUser()
+      if(authError)throw authError
+      if(!user){window.location.href='/login';return}
+      setEmailLogado(user.email||'')
+      if((user.email||'').toLowerCase()===EMAIL_AUTORIZADO.toLowerCase() && new URLSearchParams(window.location.search).get('aba')==='clientes')setAba('clientes')
+      const rows:any[]=[];let total:number|null=null
+      for(let offset=0;offset<5000;offset+=500){
+        const {data,error,count}=await supabase.from('minipage_leads').select('email,item_titulo,origem,created_at',{count:'exact'}).eq('user_id',user.id).order('created_at',{ascending:false}).range(offset,offset+499)
+        if(error)throw error
+        total=count;rows.push(...(data||[]))
+        if(!data||data.length<500||(total!==null&&rows.length>=total))break
+      }
+      setLeads(rows);setParcial(total===null?rows.length>=5000:total>rows.length)
+    }catch{setErroLeads(true);setLeads([])}finally{setCarregando(false)}
   }
 
   // So chamada quando o dono clica na aba "Clientes cadastrados" (nunca automaticamente),
   // evitando buscar dados sensiveis sem necessidade. A API valida de novo o e-mail antes
   // de devolver qualquer dado - esse fetch so funciona de verdade pro e-mail autorizado.
   async function carregarClientes() {
+    if(!podeVerClientes)return
     setCarregandoClientes(true)
     setErroClientes('')
     const { data: { session } } = await supabase.auth.getSession()
-    if (!session) { setErroClientes('Sessão expirada. Recarregue a página.'); setCarregandoClientes(false); return }
+    if (!session) { setErroClientes('erro'); setCarregandoClientes(false); return }
     try {
       const res = await fetch('/api/admin/clientes', { headers: { Authorization: `Bearer ${session.access_token}` } })
       const dados = await res.json()
-      if (!res.ok) { setErroClientes(dados.error || 'Não foi possível carregar os clientes.'); setCarregandoClientes(false); return }
+      if (!res.ok) { setErroClientes('erro'); setCarregandoClientes(false); return }
       setClientes(dados.clientes || [])
     } catch {
-      setErroClientes('Não foi possível carregar os clientes.')
+      setErroClientes('erro')
     }
     setCarregandoClientes(false)
   }
@@ -173,40 +171,30 @@ export default function LeadsCapturados() {
   }, [clientes, buscaClientes, filtroStatus, filtroPlanoCliente, filtroPeriodoCliente])
 
   async function copiarEmailCliente(c: any, idx: number) {
-    await navigator.clipboard.writeText(c.email || '')
-    setCopiadoClienteIndividual(idx)
-    setTimeout(() => setCopiadoClienteIndividual(null), 1500)
+    await copiarSeguro(c.email || '',()=>{setCopiadoClienteIndividual(idx);setTimeout(()=>setCopiadoClienteIndividual(null),1500)})
   }
   async function copiarTodosEmailsClientes() {
     const texto = clientesFiltrados.map(c => c.email).filter(Boolean).join('\n')
-    await navigator.clipboard.writeText(texto)
-    setCopiadoClientes('E-mails copiados')
-    setTimeout(() => setCopiadoClientes(''), 2000)
+    await copiarSeguro(texto,()=>{setCopiadoClientes('ok');setTimeout(()=>setCopiadoClientes(''),2000)})
   }
 
   async function copiarSomenteEmails() {
     const texto = leadsFiltrados.map(l => l.email).join('\n')
-    await navigator.clipboard.writeText(texto)
-    setCopiado('emails')
-    setTimeout(() => setCopiado(''), 2000)
+    await copiarSeguro(texto,()=>{setCopiado('emails');setTimeout(()=>setCopiado(''),2000)})
   }
   async function copiarTodos() {
     const texto = leadsFiltrados.map(l => `${l.email} - ${origemLabel(l)} - ${formatarData(l.created_at)}`).join('\n')
-    await navigator.clipboard.writeText(texto)
-    setCopiado('todos')
-    setTimeout(() => setCopiado(''), 2000)
+    await copiarSeguro(texto,()=>{setCopiado('todos');setTimeout(()=>setCopiado(''),2000)})
   }
   async function copiarIndividual(l: any, idx: number) {
-    await navigator.clipboard.writeText(l.email)
-    setCopiadoIndividual(idx)
-    setTimeout(() => setCopiadoIndividual(null), 1500)
+    await copiarSeguro(l.email,()=>{setCopiadoIndividual(idx);setTimeout(()=>setCopiadoIndividual(null),1500)})
   }
   function exportarCSV() {
-    const cabecalho = 'email,origem,item,data\n'
+    const cabecalho = [t('email'),t('source'),t('catalog'),t('date')].join(',')+'\n'
     const linhas = leadsFiltrados.map(l => {
       const item = l.origem === 'catalogo' ? (l.item_titulo || '') : ''
       // Escapa aspas duplas e envolve em aspas campos que podem ter virgula
-      const esc = (v: string) => `"${(v || '').replace(/"/g, '""')}"`
+      const esc = (v: string) => { const raw=String(v||'');const safe=/^[\s]*[=+@-]|^[\t\r\n]/.test(raw)?"'"+raw:raw;return '"'+safe.replace(/"/g,'""')+'"' }
       return [esc(l.email), esc(l.origem || ''), esc(item), esc(formatarData(l.created_at))].join(',')
     }).join('\n')
     const blob = new Blob([cabecalho + linhas], { type: 'text/csv;charset=utf-8;' })
@@ -218,239 +206,38 @@ export default function LeadsCapturados() {
     URL.revokeObjectURL(url)
   }
 
-  return (
-    <div className="leads-pagina" style={{ display: 'flex', minHeight: '100vh', background: '#0B0A10' }}>
-      <PainelSidebar />
-      <div className="leads-conteudo" style={{ flex: 1, display: 'flex', flexDirection: 'column', height: '100vh', overflow: 'hidden', maxWidth: '1480px', minWidth: 0, margin: '0 auto', width: '100%' }}>
-        {/* Cabecalho fixo (nunca rola) - titulo, subtitulo, busca e periodo sempre visiveis */}
-        <div style={{ padding: '32px 32px 0', flexShrink: 0 }}>
-          <Link href="/painel/desempenho" style={{ fontSize: '13px', color: '#C5BCD0', textDecoration: 'none', display: 'inline-block', marginBottom: '16px' }}>← Voltar para Desempenho</Link>
-          <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: '12px', flexWrap: 'wrap', marginBottom: '4px' }}>
-            <div>
-              <h1 style={{ fontSize: '22px', fontWeight: 800, color: '#FFFFFF', margin: 0 }}>Leads capturados</h1>
-              <p style={{ fontSize: '13px', color: '#C5BCD0', marginTop: '4px' }}>Veja os contatos capturados pela sua MiniPage.</p>
-            </div>
-            {/* Mesmo estilo visual do seletor ja usado em /painel/desempenho - valores
-                proprios desta pagina (Hoje/Esta semana/Ultimos 30 dias/Todo periodo). */}
-            <select value={periodo} onChange={e => setPeriodo(e.target.value as PeriodoLeads)} style={{ background: 'rgba(33,24,45,.92)', border: '1px solid #3A2B4C', borderRadius: '10px', padding: '9px 14px', fontSize: '13px', color: '#FFFFFF', cursor: 'pointer', flexShrink: 0 }}>
-              {OPCOES_PERIODO_LEADS.map(o => <option key={o.valor} value={o.valor}>{o.label}</option>)}
-            </select>
-          </div>
-        </div>
-
-        {/* Aba "Clientes cadastrados" so aparece pro email autorizado - protecao real fica
-            na API (/api/admin/clientes), isso aqui e so conveniencia de UX. */}
-        {podeVerClientes && (
-          <div style={{ display: 'flex', gap: '8px', padding: '0 32px 14px', flexShrink: 0 }}>
-            <button onClick={() => setAba('leads')} style={{ background: aba === 'leads' ? G : 'rgba(33,24,45,.90)', border: aba === 'leads' ? 'none' : '1px solid #3A2B4C', color: aba === 'leads' ? '#151A0D' : '#FFFFFF', borderRadius: '8px', padding: '7px 14px', fontSize: '12px', fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit' }}>Leads capturados</button>
-            <button onClick={() => setAba('clientes')} style={{ background: aba === 'clientes' ? G : 'rgba(33,24,45,.90)', border: aba === 'clientes' ? 'none' : '1px solid #3A2B4C', color: aba === 'clientes' ? '#151A0D' : '#FFFFFF', borderRadius: '8px', padding: '7px 14px', fontSize: '12px', fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit' }}>Clientes cadastrados</button>
-          </div>
-        )}
-
-        <div style={{ flex: 1, minHeight: 0, overflowY: 'auto', padding: '18px 32px 32px' }}>
-        {/* Estilos da tabela/cards: ficam FORA dos ramos das abas para valerem tanto em "Leads capturados"
-            quanto em "Clientes cadastrados" (antes ficavam dentro do ramo da aba de leads e sumiam ao trocar de aba).
-            Desktop: tabela. Mobile: cards empilhados (a mesma <table> vira cards via CSS,
-            sem precisar duplicar a logica/dados - so a apresentacao muda por breakpoint). */}
-        <style>{`
-              .leads-tabela{width:100%;border-collapse:collapse}
-              .leads-tabela th{text-align:left;font-size:11px;text-transform:uppercase;letter-spacing:.05em;color:#C5BCD0;padding:10px 12px;border-bottom:1px solid #3A2B4C;position:sticky;top:0;background:#21182D;z-index:1}
-              .leads-tabela td{padding:12px;font-size:13px;color:#FFFFFF;border-bottom:1px solid #3A2B4C}
-              .leads-copiar-btn{background:rgba(255,255,255,.08);border:1px solid #3A2B4C;color:#FFFFFF;border-radius:8px;padding:5px 10px;font-size:11px;font-weight:600;cursor:pointer;font-family:inherit}
-              .leads-card-mobile{display:none}
-              /* O sidebar do painel usa posicao fixa no desktop: reservar seu espaco
-                 evita que titulos e cards fiquem escondidos sob ele. */
-              @media(min-width:769px){
-                .leads-pagina .leads-conteudo{margin-left:240px !important;width:calc(100% - 240px) !important;max-width:none !important;flex:1 1 auto}
-              }
-              /* Uma pessoa por linha, com todo o card visivel sem barra lateral. */
-              .clientes-grade{display:grid;grid-template-columns:minmax(0,1fr);gap:12px;align-items:stretch;max-width:1120px;margin:0 auto}
-              .clientes-grade .cliente-cartao{min-width:0;margin:0;padding:18px;border-radius:14px;overflow-wrap:anywhere}
-              .clientes-grade .cliente-acoes{display:flex;gap:7px;flex-wrap:wrap;margin-top:14px}
-              .clientes-grade .cliente-acoes > *{min-height:30px}
-              @media(max-width:950px){.clientes-grade{grid-template-columns:minmax(0,1fr)}}
-              @media(max-width:680px){
-                .leads-tabela-wrap{display:none}
-                .leads-card-mobile{display:block}
-                .clientes-grade{display:none}
-              }
-            `}</style>
-        {aba === 'leads' && (<>
-          <ConfigInscricaoSlug />
-        {carregando ? (
-          <p style={{ fontSize: '13px', color: '#C5BCD0' }}>Carregando...</p>
-        ) : leads.length === 0 ? (
-          <div className="crd" style={{ padding: '40px 24px', textAlign: 'center' }}>
-            <p style={{ fontSize: '15px', fontWeight: 700, color: '#FFFFFF', marginBottom: '6px' }}>Nenhum lead capturado ainda.</p>
-            <p style={{ fontSize: '13px', color: '#C5BCD0' }}>Assim que alguém informar o e-mail na sua MiniPage, ele aparece aqui.</p>
-          </div>
-        ) : (
-          <>
-            <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap', alignItems: 'center', marginBottom: '16px' }}>
-              <p style={{ fontSize: '13px', color: '#C5BCD0', margin: 0 }}>{leadsFiltrados.length} de {leads.length} leads</p>
-              <input
-                value={busca}
-                onChange={e => setBusca(e.target.value)}
-                placeholder="Buscar por e-mail, item ou origem..."
-                style={{ flex: '1 1 220px', minWidth: '200px', padding: '9px 14px', borderRadius: '10px', border: '1px solid #3A2B4C', background: 'rgba(33,24,45,.90)', color: '#FFFFFF', fontSize: '13px', fontFamily: 'inherit' }}
-              />
-            </div>
-
-            <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', marginBottom: '18px' }}>
-              <button onClick={copiarSomenteEmails} style={{ background: 'rgba(33,24,45,.90)', border: '1px solid #3A2B4C', color: '#FFFFFF', borderRadius: '10px', padding: '9px 16px', fontSize: '12px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>
-                {copiado === 'emails' ? 'Copiado!' : 'Copiar somente e-mails'}
-              </button>
-              <button onClick={copiarTodos} style={{ background: G, border: 'none', color: '#151A0D', borderRadius: '10px', padding: '9px 16px', fontSize: '12px', fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit' }}>
-                {copiado === 'todos' ? 'Copiado!' : 'Copiar todos'}
-              </button>
-              <button onClick={exportarCSV} style={{ background: 'rgba(33,24,45,.90)', border: '1px solid #3A2B4C', color: '#FFFFFF', borderRadius: '10px', padding: '9px 16px', fontSize: '12px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>Exportar CSV</button>
-            </div>
-
-            <div className="leads-tabela-wrap crd" style={{ overflowX: 'auto', padding: 0 }}>
-              <table className="leads-tabela">
-                <thead>
-                  <tr>
-                    <th>E-mail</th>
-                    <th>Origem / item</th>
-                    <th>Data</th>
-                    <th></th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {leadsFiltrados.map((l, i) => (
-                    <tr key={i}>
-                      <td style={{ fontWeight: 700 }}>{l.email}</td>
-                      <td style={{ color: '#C5BCD0' }}>{origemLabel(l)}</td>
-                      <td style={{ color: '#C5BCD0', whiteSpace: 'nowrap' }}>{formatarData(l.created_at)}</td>
-                      <td><button className="leads-copiar-btn" onClick={() => copiarIndividual(l, i)}>{copiadoIndividual === i ? 'Copiado!' : 'Copiar'}</button></td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-
-            <div className="leads-card-mobile">
-              {leadsFiltrados.map((l, i) => (
-                <div key={i} className="crd" style={{ padding: '14px', marginBottom: '10px' }}>
-                  <p style={{ fontSize: '14px', fontWeight: 700, color: '#FFFFFF', margin: '0 0 4px' }}>{l.email}</p>
-                  <p style={{ fontSize: '12px', color: '#C5BCD0', margin: '0 0 8px' }}>{origemLabel(l)} · {formatarData(l.created_at)}</p>
-                  <button className="leads-copiar-btn" onClick={() => copiarIndividual(l, i)}>{copiadoIndividual === i ? 'Copiado!' : 'Copiar e-mail'}</button>
-                </div>
-              ))}
-            </div>
-          </>
-        )}
-        </>)}
-
-        {aba === 'clientes' && podeVerClientes && (
-          <>
-            {carregandoClientes ? (
-              <p style={{ fontSize: '13px', color: '#C5BCD0' }}>Carregando clientes...</p>
-            ) : erroClientes ? (
-              <div className="crd" style={{ padding: '24px', textAlign: 'center' }}>
-                <p style={{ fontSize: '13px', color: '#EF4444' }}>{erroClientes}</p>
-              </div>
-            ) : clientes.length === 0 ? (
-              <div className="crd" style={{ padding: '40px 24px', textAlign: 'center' }}>
-                <p style={{ fontSize: '15px', fontWeight: 700, color: '#FFFFFF' }}>Nenhum cliente cadastrado ainda.</p>
-              </div>
-            ) : (
-              <>
-                <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap', alignItems: 'center', marginBottom: '12px' }}>
-                  <p style={{ fontSize: '13px', color: '#C5BCD0', margin: 0 }}>{clientesFiltrados.length} de {clientes.length} clientes</p>
-                  <input
-                    value={buscaClientes}
-                    onChange={e => setBuscaClientes(e.target.value)}
-                    placeholder="Buscar por nome, e-mail, slug ou plano..."
-                    style={{ flex: '1 1 220px', minWidth: '200px', padding: '9px 14px', borderRadius: '10px', border: '1px solid #3A2B4C', background: 'rgba(33,24,45,.90)', color: '#FFFFFF', fontSize: '13px', fontFamily: 'inherit' }}
-                  />
-                </div>
-
-                <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', marginBottom: '12px' }}>
-                  <select value={filtroStatus} onChange={e => setFiltroStatus(e.target.value as any)} style={{ background: 'rgba(33,24,45,.92)', border: '1px solid #3A2B4C', borderRadius: '10px', padding: '8px 12px', fontSize: '12px', color: '#FFFFFF', cursor: 'pointer' }}>
-                    <option value="todos">Todos os status</option>
-                    <option value="ativos">Ativos</option>
-                    <option value="inativos">Inativos</option>
-                  </select>
-                  <select value={filtroPlanoCliente} onChange={e => setFiltroPlanoCliente(e.target.value)} style={{ background: 'rgba(33,24,45,.92)', border: '1px solid #3A2B4C', borderRadius: '10px', padding: '8px 12px', fontSize: '12px', color: '#FFFFFF', cursor: 'pointer' }}>
-                    <option value="todos">Todos os planos</option>
-                    <option value="free">MiniPage Free</option>
-                    <option value="minipage">MiniPage</option>
-                    <option value="agenda">MiniPage Agenda</option>
-                    <option value="loja">MiniPage Loja</option>
-                    <option value="essencial">MiniPage Pro</option>
-                    <option value="equipe">MiniPage Equipe</option>
-                  </select>
-                  <select value={filtroPeriodoCliente} onChange={e => setFiltroPeriodoCliente(e.target.value as any)} style={{ background: 'rgba(33,24,45,.92)', border: '1px solid #3A2B4C', borderRadius: '10px', padding: '8px 12px', fontSize: '12px', color: '#FFFFFF', cursor: 'pointer' }}>
-                    <option value="hoje">Últimos 7 dias</option>
-                    <option value="30d">Últimos 30 dias</option>
-                    <option value="mes">Este mês</option>
-                    <option value="tudo">Todo período</option>
-                  </select>
-                </div>
-
-                <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', marginBottom: '18px' }}>
-                  <button onClick={copiarTodosEmailsClientes} style={{ background: G, border: 'none', color: '#151A0D', borderRadius: '10px', padding: '9px 16px', fontSize: '12px', fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit' }}>
-                    {copiadoClientes || 'Copiar todos os e-mails filtrados'}
-                  </button>
-                </div>
-
-                {/* Clientes em cartoes: desktop e mobile sem rolagem horizontal escondida. */}
-                <div className="clientes-grade">
-                  {clientesFiltrados.map((c, i) => (
-                    <div key={c.user_id || i} className="crd cliente-cartao">
-                      <div style={{ display: 'flex', justifyContent: 'space-between', gap: '12px', alignItems: 'flex-start', marginBottom: '12px' }}>
-                        <div style={{ minWidth: 0 }}>
-                          <p style={{ fontSize: '15px', fontWeight: 750, color: '#FFFFFF', margin: '0 0 5px' }}>{c.nome_pagina || c.email || '—'}</p>
-                          <p style={{ fontSize: '12px', color: '#C5BCD0', margin: 0, overflowWrap: 'anywhere' }}>{c.email || '—'}</p>
-                        </div>
-                        <span style={{ flexShrink: 0, fontSize: '11px', fontWeight: 700, padding: '5px 9px', borderRadius: '999px', background: 'rgba(139,92,246,.14)', color: '#C4B5FD', textAlign: 'center' }}>{statusLabel(c.status_acesso)}</span>
-                      </div>
-                      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2,minmax(0,1fr))', gap: '10px 14px', fontSize: '12px' }}>
-                        <div style={{ minWidth: 0 }}><span style={{ color: '#AFA2BC' }}>Plano</span><div style={{ color: '#FFFFFF', fontWeight: 600, marginTop: '3px' }}>{c.plano_nome || 'Não identificado'}</div></div>
-                        <div style={{ minWidth: 0 }}><span style={{ color: '#AFA2BC' }}>MiniPage</span><div style={{ color: '#FFFFFF', fontWeight: 600, marginTop: '3px', overflowWrap: 'anywhere' }}>{c.slug || '—'}</div></div>
-                        <div style={{ minWidth: 0 }}><span style={{ color: '#AFA2BC' }}>Cadastro</span><div style={{ color: '#C5BCD0', marginTop: '3px' }}>{c.created_at ? formatarData(c.created_at) : '—'}</div></div>
-                        <div style={{ minWidth: 0 }}><span style={{ color: '#AFA2BC' }}>Origem</span><div style={{ color: '#C5BCD0', marginTop: '3px', overflowWrap: 'anywhere' }}>{c.origem || '—'}</div></div>
-                      </div>
-                      {formatarContatoAdmin(c.whatsapp) && <p style={{ fontSize: '12px', color: '#C5BCD0', margin: '12px 0 0' }}>WhatsApp: {formatarContatoAdmin(c.whatsapp)}</p>}
-                      <div className="cliente-acoes">
-                        <BotaoWhatsappCliente c={c} />
-                        <button className="leads-copiar-btn" onClick={() => copiarEmailCliente(c, i)}>{copiadoClienteIndividual === i ? 'Copiado!' : 'Copiar e-mail'}</button>
-                        {c.slug && <a href={`https://minipage.pro/${c.slug}`} target="_blank" rel="noreferrer" className="leads-copiar-btn" style={{ textDecoration: 'none', display: 'inline-flex', alignItems: 'center' }}>Abrir MiniPage</a>}
-                        <BotaoAlterarPlano onClick={() => setClienteAlterandoPlano(c)} />
-                      </div>
-                    </div>
-                  ))}
-                </div>
-
-                <div className="leads-card-mobile">
-                  {clientesFiltrados.map((c, i) => (
-                    <div key={c.user_id || i} className="crd" style={{ padding: '14px', marginBottom: '10px' }}>
-                      <p style={{ fontSize: '14px', fontWeight: 700, color: '#FFFFFF', margin: '0 0 4px' }}>{c.nome_pagina || c.email || '—'}</p>
-                      <p style={{ fontSize: '12px', color: '#C5BCD0', margin: '0 0 4px' }}>{c.email}</p>
-                      <p style={{ fontSize: '12px', color: '#C5BCD0', margin: '0 0 4px' }}>{formatarContatoAdmin(c.whatsapp) || '—'}</p>
-                      <p style={{ fontSize: '12px', color: '#C5BCD0', margin: '0 0 8px' }}>{c.plano_nome} · {statusLabel(c.status_acesso)}</p>
-                      <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
-                        <BotaoWhatsappCliente c={c} />
-                        <button className="leads-copiar-btn" onClick={() => copiarEmailCliente(c, i)}>{copiadoClienteIndividual === i ? 'Copiado!' : 'Copiar e-mail'}</button>
-                        {c.slug && <a href={`https://minipage.pro/${c.slug}`} target="_blank" rel="noreferrer" className="leads-copiar-btn" style={{ textDecoration: 'none' }}>Abrir MiniPage</a>}
-                        <BotaoAlterarPlano onClick={() => setClienteAlterandoPlano(c)} />
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              </>
-            )}
-          </>
-        )}
-        </div>
-      </div>
-      {podeVerClientes && clienteAlterandoPlano && (
-        <AlterarPlanoModal
-          cliente={clienteAlterandoPlano}
-          onFechar={(alterou) => { setClienteAlterandoPlano(null); if (alterou) carregarClientes() }}
-        />
-      )}
-    </div>
-  )
+  useEffect(()=>{setLimiteLeads(50);setCopiadoIndividual(null)},[busca,periodo])
+  useEffect(()=>{setLimiteClientes(30);setCopiadoClienteIndividual(null)},[buscaClientes,filtroStatus,filtroPlanoCliente,filtroPeriodoCliente])
+  const statusAtivo=(c:any)=>['ativo','pagante','trial'].includes(c.status_acesso)
+  const meta=(label:string,value:any)=><div className="mp43b-id"><span className="mp43b-muted">{label}</span><strong>{value||'—'}</strong></div>
+  return <div className="mp43b-shell"><PainelSidebar tituloMobile={t('leads')}/><div className="psb-main"><main className="mp43b">
+    <Link href="/painel/desempenho" className="mp43b-back">← {t('back')}</Link>
+    <header className="mp43b-head"><div><h1>{t(aba==='leads'?'leads':'clients')}</h1><p className="mp43b-muted">{t(aba==='leads'?'leadSub':'clientSub')}</p></div></header>
+    {podeVerClientes&&<nav className="mp43b-tabs" aria-label={t('admin')}><button type="button" className="mp43b-btn" aria-pressed={aba==='leads'} onClick={()=>setAba('leads')}>{t('leads')}</button><button type="button" className="mp43b-btn" aria-pressed={aba==='clientes'} onClick={()=>setAba('clientes')}>{t('clients')}</button></nav>}
+    {erroCopia&&<p role="alert" className="mp43b-error">{t('copyError')}</p>}
+    {aba==='leads'&&<>
+      <details className="mp43b-card"><summary>{t('settings')}</summary><ConfigInscricaoSlug/></details>
+      <section className="mp43b-card"><div className="mp43b-row">{OPCOES_PERIODO_LEADS.map(o=><button type="button" className="mp43b-btn" key={o.valor} aria-pressed={periodo===o.valor} onClick={()=>setPeriodo(o.valor)}>{t(o.label)}</button>)}</div><input className="mp43b-input" type="search" aria-label={t('searchLead')} placeholder={t('searchLead')} value={busca} onChange={e=>setBusca(e.target.value)}/>
+        {!carregando&&!erroLeads&&<><p className="mp43b-muted">{t('count')}: {nf(leadsFiltrados.length)} / {nf(leads.length)}</p><div className="mp43b-tools"><button className="mp43b-btn" disabled={!leadsFiltrados.length} onClick={copiarSomenteEmails}>{copiado==='emails'?t('copied'):t('copyEmails')}</button><button className="mp43b-btn" disabled={!leadsFiltrados.length} onClick={copiarTodos}>{copiado==='todos'?t('copied'):t('copyAll')}</button><button className="mp43b-btn" disabled={!leadsFiltrados.length} onClick={exportarCSV}>{t('export')}</button></div></>}
+      </section>
+      {carregando?<p role="status" className="mp43b-muted">{t('loading')}</p>:erroLeads?<section className="mp43b-card" role="alert"><p className="mp43b-error">{t('error')}</p><button className="mp43b-btn" onClick={()=>void carregar()}>{t('retry')}</button></section>:<>
+        {parcial&&<p role="status" className="mp43b-muted">{t('partial')}</p>}
+        {leadsFiltrados.length===0?<section className="mp43b-card mp43b-empty">{t('empty')}</section>:<div className="mp43b-list">{leadsFiltrados.slice(0,limiteLeads).map((l,i)=><article key={i} className="mp43b-entry"><div className="mp43b-id"><strong>{l.email}</strong><span className="mp43b-muted">{origemLabel(l)}</span></div><div className="mp43b-meta"><span>{formatarData(l.created_at)}</span></div><div className="mp43b-actions"><button className="mp43b-btn" onClick={()=>copiarIndividual(l,i)}>{copiadoIndividual===i?t('copied'):t('copy')}</button></div></article>)}</div>}
+        {leadsFiltrados.length>limiteLeads&&<button className="mp43b-btn mp43b-more" onClick={()=>setLimiteLeads(n=>n+50)}>{t('more')}</button>}
+      </>}
+    </>}
+    {aba==='clientes'&&podeVerClientes&&<>
+      <section className="mp43b-card"><input className="mp43b-input" type="search" aria-label={t('searchClient')} placeholder={t('searchClient')} value={buscaClientes} onChange={e=>setBuscaClientes(e.target.value)}/><div className="mp43b-filters">
+        <label>{t('status')}<select className="mp43b-input" value={filtroStatus} onChange={e=>setFiltroStatus(e.target.value as typeof filtroStatus)}><option value="todos">{t('allStatus')}</option><option value="ativos">{t('active')}</option><option value="inativos">{t('inactive')}</option></select></label>
+        <label>{t('plan')}<select className="mp43b-input" value={filtroPlanoCliente} onChange={e=>setFiltroPlanoCliente(e.target.value)}><option value="todos">{t('allPlans')}</option>{[['free','MiniPage Free'],['minipage','MiniPage'],['agenda','MiniPage Agenda'],['loja','MiniPage Loja'],['essencial','MiniPage Pro'],['equipe','MiniPage Equipe']].map(([v,l])=><option key={v} value={v}>{l}</option>)}</select></label>
+        <label>{t('date')}<select className="mp43b-input" value={filtroPeriodoCliente} onChange={e=>setFiltroPeriodoCliente(e.target.value as typeof filtroPeriodoCliente)}>{([['hoje','today'],['7d','week'],['30d','month30'],['mes','month'],['tudo','all']] as const).map(([v,l])=><option key={v} value={v}>{t(l)}</option>)}</select></label>
+      </div>{!carregandoClientes&&!erroClientes&&<div className="mp43b-tools"><p className="mp43b-muted">{t('count')}: {nf(clientesFiltrados.length)} / {nf(clientes.length)}</p><button className="mp43b-btn" disabled={!clientesFiltrados.length} onClick={copiarTodosEmailsClientes}>{copiadoClientes?t('copied'):t('copyEmails')}</button></div>}</section>
+      {carregandoClientes?<p role="status" className="mp43b-muted">{t('loading')}</p>:erroClientes?<section className="mp43b-card" role="alert"><p className="mp43b-error">{t('error')}</p><button className="mp43b-btn" onClick={()=>void carregarClientes()}>{t('retry')}</button></section>:clientesFiltrados.length===0?<section className="mp43b-card mp43b-empty">{t('empty')}</section>:<div className="mp43b-list">{clientesFiltrados.slice(0,limiteClientes).map((c,i)=><article className="mp43b-entry mp43b-client" key={c.user_id||i}>
+        <div className="mp43b-id"><strong>{c.nome_pagina||c.email||'—'}</strong><span className="mp43b-muted">{c.email||'—'}</span><span className="mp43b-status" data-active={statusAtivo(c)}>{statusLabel(c.status_acesso)}</span>{formatarContatoAdmin(c.whatsapp)&&<span className="mp43b-muted">WhatsApp: {formatarContatoAdmin(c.whatsapp)}</span>}</div>
+        <div className="mp43b-client-meta">{meta(t('plan'),c.plano_nome||t('unknown'))}{meta('MiniPage',c.slug)}{meta(t('signup'),c.created_at?formatarData(c.created_at):'—')}{meta(t('source'),c.origem)}</div>
+        <div className="mp43b-actions"><BotaoWhatsappCliente c={c}/><button className="mp43b-btn" onClick={()=>copiarEmailCliente(c,i)} disabled={!c.email}>{copiadoClienteIndividual===i?t('copied'):t('copy')}</button>{c.slug&&<a className="mp43b-btn" href={`https://minipage.pro/${encodeURIComponent(c.slug)}`} target="_blank" rel="noreferrer">{t('open')}</a>}<button className="mp43b-btn" onClick={()=>setClienteAlterandoPlano(c)}>{t('change')}</button></div>
+      </article>)}</div>}
+      {!carregandoClientes&&!erroClientes&&clientesFiltrados.length>limiteClientes&&<button className="mp43b-btn mp43b-more" onClick={()=>setLimiteClientes(n=>n+30)}>{t('more')}</button>}
+    </>}
+  </main></div>{podeVerClientes&&clienteAlterandoPlano&&<AlterarPlanoModal cliente={clienteAlterandoPlano} onFechar={alterou=>{setClienteAlterandoPlano(null);if(alterou)carregarClientes()}}/>}</div>
 }

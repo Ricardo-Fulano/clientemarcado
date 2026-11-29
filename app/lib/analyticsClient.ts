@@ -1,3 +1,4 @@
+import { emPreviaInterna43 } from './preview-interna-43'
 // Utilitario pequeno e reutilizavel pra registrar eventos de analytics a partir de
 // Client Components. Centraliza a logica de sendBeacon/fetch keepalive - qualquer
 // componente novo que precise disparar um evento programaticamente (nao via
@@ -19,7 +20,7 @@ export type PayloadEvento = {
 }
 
 export function registrarEvento(payload: PayloadEvento) {
-  if (!payload?.perfil_id || !payload?.tipo_evento) return
+  if (!payload?.perfil_id || !payload?.tipo_evento || emPreviaInterna43()) return
 
   // Repassa ao Meta Pixel / GA4 (so se foram carregados apos o aceite do visitante; senao nao faz nada).
   dispararPixels(payload.tipo_evento, { titulo: payload.item_titulo, acao: payload.metadata?.acao })

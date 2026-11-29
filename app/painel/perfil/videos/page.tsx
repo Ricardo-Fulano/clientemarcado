@@ -1,4 +1,6 @@
 'use client'
+import { midia38 } from '@/app/lib/i18n-global/midia-38'
+import { useIdiomaGlobal } from '@/app/components/IdiomaProviderGlobal'
 import { useEffect, useState } from 'react'
 import { supabase } from '../../../lib/supabase'
 import EditorVideos from './EditorVideos'
@@ -6,6 +8,8 @@ import SecoesVideos from './SecoesVideos'
 
 type Acesso = 'carregando' | 'free' | 'pago' | 'erro'
 export default function PaginaVideos(){
+  const {idioma}=useIdiomaGlobal()
+  const t=(v:string)=>midia38(idioma,v)
   const [acesso,setAcesso]=useState<Acesso>('carregando')
   useEffect(()=>{
     let ativo=true
@@ -22,7 +26,7 @@ export default function PaginaVideos(){
     void carregar()
     return()=>{ativo=false}
   },[])
-  if(acesso==='carregando')return <div style={{background:'#0B0A10',color:'#C5BCD1',minHeight:'100vh',padding:32}}>Carregando...</div>
-  if(acesso==='erro')return <div style={{background:'#0B0A10',color:'#FFFFFF',minHeight:'100vh',padding:32}}>Não foi possível confirmar seu plano. Recarregue a página.</div>
+  if(acesso==='carregando')return <div style={{background:'#0B0A10',color:'#C5BCD1',minHeight:'100vh',padding:32}}>{t("Carregando...")}</div>
+  if(acesso==='erro')return <div style={{background:'#0B0A10',color:'#FFFFFF',minHeight:'100vh',padding:32}}>{t("Não foi possível confirmar seu plano. Recarregue a página.")}</div>
   return acesso==='pago'?<SecoesVideos/>:<EditorVideos/>
 }

@@ -1,0 +1,20 @@
+.mp43b-shell{display:flex;min-height:100vh;width:100%;background:#0b0a10;color:#f8f6fc}
+.mp43b{width:100%;max-width:1200px;margin:0 auto;padding:28px 24px 100px;min-width:0;display:grid;gap:16px;color-scheme:dark}
+.mp43b *{box-sizing:border-box;min-width:0}
+.mp43b h1{font-size:clamp(25px,3vw,32px);font-weight:800;margin:0;line-height:1.2;letter-spacing:-.03em;color:#fff}
+.mp43b h2{font-size:15px;font-weight:700;margin:0;color:#fff}
+.mp43b p{margin:0}.mp43b-muted{font-size:13px;color:#b9b5c4;overflow-wrap:anywhere}.mp43b-back{font-size:13px;color:#b9b5c4!important;text-decoration:none;justify-self:start}
+.mp43b-head,.mp43b-row,.mp43b-tools,.mp43b-tabs,.mp43b-actions{display:flex;align-items:center;flex-wrap:wrap;gap:8px}
+.mp43b-head{justify-content:space-between;gap:12px}.mp43b-head>div{display:grid;gap:5px}
+.mp43b-card{background:#17151e;border:1px solid #302d38;border-radius:14px;padding:16px;display:grid;gap:12px;min-width:0}
+.mp43b button.mp43b-btn,.mp43b a.mp43b-btn,.mp43b .mp43b-tabs button,.mp43b .mp43b-tools button{appearance:none;background:#211f29!important;color:#e8e4ee!important;border:1px solid #383440!important;border-radius:9px;padding:9px 13px;min-height:40px;font-family:inherit;font-size:13px;font-weight:600;line-height:1.35;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;justify-content:center;white-space:normal;overflow-wrap:anywhere;box-shadow:none!important}
+.mp43b button[aria-pressed=true].mp43b-btn,.mp43b .mp43b-tabs button[aria-pressed=true]{background:#22291a!important;color:#c9fa45!important;border-color:#536b25!important}
+.mp43b button.mp43b-btn:disabled{opacity:.45;cursor:not-allowed}.mp43b button:focus-visible,.mp43b a:focus-visible,.mp43b input:focus-visible,.mp43b select:focus-visible,.mp43b summary:focus-visible{outline:2px solid #c9fa45;outline-offset:2px}
+.mp43b input.mp43b-input,.mp43b select.mp43b-input{color:#fff!important;background:#111017!important;border:1px solid #383440!important;border-radius:9px;padding:10px 12px;font-size:14px;min-height:42px;width:100%;font-family:inherit;box-shadow:none!important;min-width:0}
+.mp43b input::placeholder{color:#aaa6b3}.mp43b-filters{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}.mp43b-filters label{display:grid;gap:5px;font-size:12px;color:#b9b5c4}
+.mp43b-list{display:grid;gap:9px}.mp43b-entry{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr) minmax(0,auto);align-items:center;gap:14px;background:#17151e;border:1px solid #302d38;border-radius:12px;padding:14px;overflow-wrap:anywhere}
+.mp43b-entry strong{font-size:14px;color:#fff}.mp43b-id{display:grid;gap:4px}.mp43b-meta{display:grid;gap:5px}.mp43b-meta span{font-size:12px;color:#b9b5c4}.mp43b-actions{justify-content:flex-end}.mp43b-client{grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:start}.mp43b-client .mp43b-actions{grid-column:1/-1;justify-content:flex-start;border-top:1px solid #302d38;padding-top:10px}.mp43b-client-meta{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}.mp43b-status{font-size:12px;color:#d7d3de}.mp43b-status[data-active=true]{color:#c9fa45}.mp43b-empty{padding:28px;text-align:center}.mp43b summary{cursor:pointer;color:#e8e4ee;font-size:14px;font-weight:600}.mp43b details[open]>summary{margin-bottom:12px}.mp43b-error{font-size:13px;color:#fca5a5}.mp43b-more{justify-self:start}
+@media(max-width:720px){.mp43b{padding:18px 14px 110px;gap:12px}.mp43b-card{padding:12px}.mp43b-entry,.mp43b-client{grid-template-columns:minmax(0,1fr);gap:10px;padding:12px}.mp43b-entry .mp43b-actions{grid-column:1/-1;justify-content:flex-start}.mp43b-filters{grid-template-columns:minmax(0,1fr)}.mp43b-tabs>button{flex:1 1 120px}.mp43b-tools>button{flex:1 1 105px}.mp43b-client-meta{grid-template-columns:repeat(2,minmax(0,1fr))}.mp43b-actions>*{max-width:100%}.mp43b button.mp43b-btn,.mp43b a.mp43b-btn{min-height:44px}.mp43b-head{align-items:flex-start}}
+@media(max-width:340px){.mp43b-client-meta{grid-template-columns:1fr}.mp43b{padding-left:10px;padding-right:10px}}
+
+.mp43b a.mp43b-btn[data-prioridade=true]{border-color:#536b25!important;color:#c9fa45!important}

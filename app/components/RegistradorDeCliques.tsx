@@ -1,4 +1,5 @@
 'use client'
+import { emPreviaInterna43 } from '../lib/preview-interna-43'
 import { useEffect } from 'react'
 import { dispararPixels } from '../lib/pixelsPublicos'
 
@@ -17,7 +18,7 @@ const TIPOS_EVENTO_PERMITIDOS = [
 
 export default function RegistradorDeCliques({ perfilId }: { perfilId: string }) {
   useEffect(() => {
-    if (!perfilId) return
+    if (!perfilId || emPreviaInterna43()) return
 
     function aoClicar(evento: MouseEvent) {
       const alvo = evento.target as HTMLElement | null

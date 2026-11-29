@@ -25,13 +25,19 @@ export function salvarConsentimento(slug: string, decisao: Decisao) {
   try { window.localStorage.setItem(chaveConsentimento(slug), decisao) } catch { /* navegacao privada: vale so nesta visita */ }
 }
 
-export type IdiomaConsentimento = 'pt' | 'en' | 'es'
-export const TEXTOS_CONSENTIMENTO: Record<IdiomaConsentimento, { aviso: string; aceitar: string; recusar: string }> = {
-  pt: { aviso: 'Esta página utiliza ferramentas de análise e marketing para medir acessos e interações. Você pode aceitar ou recusar esse rastreamento.', recusar: 'Recusar', aceitar: 'Aceitar' },
-  en: { aviso: 'This page uses analytics and marketing tools to measure visits and interactions. You can accept or decline this tracking.', recusar: 'Decline', aceitar: 'Accept' },
-  es: { aviso: 'Esta página utiliza herramientas de análisis y marketing para medir visitas e interacciones. Puedes aceptar o rechazar este rastreo.', recusar: 'Rechazar', aceitar: 'Aceptar' },
+export type IdiomaConsentimento = 'pt' | 'en' | 'es' | 'fr' | 'de' | 'it'
+export const TEXTOS_CONSENTIMENTO: Record<IdiomaConsentimento, { aviso: string; aceitar: string; recusar: string; revogar: string }> = {
+  pt: { aviso: 'Esta página utiliza ferramentas de análise e marketing para medir acessos e interações. Você pode aceitar ou recusar esse rastreamento.', recusar: 'Recusar', aceitar: 'Aceitar', revogar: 'Revogar rastreamento' },
+  en: { aviso: 'This page uses analytics and marketing tools to measure visits and interactions. You can accept or decline this tracking.', recusar: 'Decline', aceitar: 'Accept', revogar: 'Revoke tracking consent' },
+  es: { aviso: 'Esta página utiliza herramientas de análisis y marketing para medir visitas e interacciones. Puedes aceptar o rechazar este rastreo.', recusar: 'Rechazar', aceitar: 'Aceptar', revogar: 'Revocar consentimiento' },
+  fr: { aviso: 'Cette page utilise des outils d’analyse et de marketing pour mesurer les visites et les interactions. Vous pouvez accepter ou refuser ce suivi.', aceitar: 'Accepter', recusar: 'Refuser', revogar: 'Retirer le consentement au suivi' },
+  de: { aviso: 'Diese Seite nutzt Analyse- und Marketing-Tools, um Besuche und Interaktionen zu messen. Du kannst dieser Erfassung zustimmen oder sie ablehnen.', aceitar: 'Akzeptieren', recusar: 'Ablehnen', revogar: 'Tracking-Einwilligung widerrufen' },
+  it: { aviso: 'Questa pagina usa strumenti di analisi e marketing per misurare visite e interazioni. Puoi accettare o rifiutare questo tracciamento.', aceitar: 'Accetta', recusar: 'Rifiuta', revogar: 'Revoca il consenso al tracciamento' },
 }
-export const textosConsentimento = (idioma?: string | null) => TEXTOS_CONSENTIMENTO[(idioma as IdiomaConsentimento)] || TEXTOS_CONSENTIMENTO.pt
+export const textosConsentimento = (idioma?: string | null) => {
+  const raiz = (idioma || '').trim().toLowerCase().split(/[-_]/)[0]
+  return Object.prototype.hasOwnProperty.call(TEXTOS_CONSENTIMENTO, raiz) ? TEXTOS_CONSENTIMENTO[raiz as IdiomaConsentimento] : TEXTOS_CONSENTIMENTO.pt
+}
 
 // ---------------- Ponte de eventos ----------------
 // Eventos internos -> evento do Meta (standard = 'track', custom = 'trackCustom') e do GA4. `agendar_click` fica de fora de proposito.

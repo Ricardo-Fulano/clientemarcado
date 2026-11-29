@@ -6,23 +6,23 @@ import PainelSidebar from '@/app/components/PainelSidebar'
 
 const CSS = `
 *,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
-html,body{overflow-x:hidden;width:100%;max-width:100%;background:#08060A}
-.pg{background:radial-gradient(circle at top left,rgba(139,92,246,.20),transparent 32%),radial-gradient(circle at top right,rgba(236,72,153,.14),transparent 28%),linear-gradient(135deg,#08060A 0%,#120A14 45%,#08060A 100%);min-height:100vh;overflow-x:hidden}
+html,body{overflow-x:hidden;width:100%;max-width:100%;background:#0B0A10}
+.pg{background:radial-gradient(circle at top left,rgba(139,92,246,.20),transparent 32%),radial-gradient(circle at top right,rgba(149,82,245,.14),transparent 28%),linear-gradient(135deg,#0B0A10 0%,#15111B 45%,#0B0A10 100%);min-height:100vh;overflow-x:hidden}
 .bdy{max-width:800px;margin:0 auto;padding:28px 32px 80px;width:100%;box-sizing:border-box}
 .crd{background:radial-gradient(circle at top left,rgba(139,92,246,.10),transparent 38%),linear-gradient(145deg,rgba(24,16,27,.97),rgba(18,10,20,.99));border:1.5px solid #2A1A2F;border-radius:18px;box-shadow:0 20px 48px rgba(0,0,0,.34)}
-.ag-card{padding:18px 20px;margin-bottom:12px;border:2px solid rgba(236,72,153,.22);box-shadow:0 0 0 1px rgba(236,72,153,.08),0 18px 45px rgba(0,0,0,.22)}
+.ag-card{padding:18px 20px;margin-bottom:12px;border:2px solid rgba(149,82,245,.22);box-shadow:0 0 0 1px rgba(149,82,245,.08),0 18px 45px rgba(0,0,0,.22)}
 .ag-btn{border-radius:9px;padding:7px 13px;font-size:12px;font-weight:700;cursor:pointer;font-family:inherit;border:1px solid transparent;transition:all .18s;background:rgba(24,16,27,.75);color:#F8F4F7}
 .ag-btn-wpp:hover{background:rgba(34,197,94,.10)!important;border-color:rgba(34,197,94,.35)!important;color:#22C55E!important}
 .ag-btn-real:hover{background:rgba(74,222,128,.12)!important;border-color:rgba(74,222,128,.40)!important;color:#4ADE80!important}
 .ag-btn-mais:hover{background:rgba(196,181,253,.08)!important;border-color:rgba(196,181,253,.35)!important;color:#C4B5FD!important}
 .bs-ovl{position:fixed;inset:0;background:rgba(0,0,0,.65);z-index:60;opacity:0;pointer-events:none;transition:opacity .25s}
 .bs-ovl.open{opacity:1;pointer-events:auto}
-.bs{position:fixed;bottom:0;left:0;right:0;background:#120A14;border-top:1px solid rgba(255,255,255,.10);border-radius:22px 22px 0 0;padding:24px 24px 36px;z-index:61;transform:translateY(100%);transition:transform .28s ease;max-height:82vh;overflow-y:auto;box-sizing:border-box;max-width:500px;margin:0 auto}
+.bs{position:fixed;bottom:0;left:0;right:0;background:#15111B;border-top:1px solid rgba(255,255,255,.10);border-radius:22px 22px 0 0;padding:24px 24px 36px;z-index:61;transform:translateY(100%);transition:transform .28s ease;max-height:82vh;overflow-y:auto;box-sizing:border-box;max-width:500px;margin:0 auto}
 .bs.open{transform:translateY(0)}
 .bs-handle{width:40px;height:4px;background:rgba(255,255,255,.15);border-radius:2px;margin:0 auto 20px}
 .bs-item{display:flex;align-items:center;gap:12px;padding:14px 0;border-bottom:1px solid rgba(255,255,255,.06);cursor:pointer;font-size:14px;font-weight:500;background:none;border-left:none;border-right:none;border-top:none;font-family:inherit;width:100%;text-align:left;min-height:48px}
 .bs-item:last-child{border-bottom:none}
-.bs-item-desfazer:hover{color:#EC4899!important}
+.bs-item-desfazer:hover{color:#C4B5FD!important}
 .bs-label{font-size:10px;font-weight:700;color:#B8AAB8;text-transform:uppercase;letter-spacing:.08em;margin:14px 0 6px}
 .toast-msg{position:fixed;top:20px;left:50%;transform:translateX(-50%);background:rgba(139,92,246,.18);border:1px solid rgba(139,92,246,.40);border-radius:10px;padding:10px 20px;z-index:99;color:#C4B5FD;font-size:13px;font-weight:700;backdrop-filter:blur(20px);white-space:nowrap}
 @media(max-width:640px){.bdy{padding:20px 16px 60px}}
@@ -143,7 +143,7 @@ export default function MinhaAgenda() {
 
   if (!verificandoPlanoMiniPage && bloqueadoMiniPage) {
     return (
-      <div style={{display:'flex',minHeight:'100vh',background:'#08060A'}}>
+      <div style={{display:'flex',minHeight:'100vh',background:'#0B0A10'}}>
         <PainelSidebar nome={nomeProfissional} tituloMobile="Minha agenda"/>
         <div className="psb-main">
           <div style={{minHeight:'60vh',display:'flex',alignItems:'center',justifyContent:'center',padding:'24px'}}>
@@ -151,8 +151,8 @@ export default function MinhaAgenda() {
               <p style={{fontSize:'19px',fontWeight:800,color:'#F8F4F7',marginBottom:'10px'}}>Este recurso está disponível no Plano Profissional.</p>
               <p style={{fontSize:'14px',color:'#B8AAB8',lineHeight:1.6,marginBottom:'26px'}}>Sua MiniPage está ativa, mas agenda, clientes, financeiro e relatórios fazem parte de um plano com mais recursos.</p>
               <div style={{display:'flex',gap:'10px',justifyContent:'center',flexWrap:'wrap'}}>
-                <a href="/painel/plano" style={{background:'linear-gradient(135deg,#EC4899,#D946EF,#8B5CF6)',color:'#fff',border:'1px solid rgba(255,255,255,.12)',borderRadius:'12px',padding:'12px 24px',fontSize:'14px',fontWeight:700,textDecoration:'none',display:'inline-block'}}>Ver planos</a>
-                <a href="/painel" style={{background:'rgba(24,16,27,.92)',color:'#F8F4F7',border:'1px solid rgba(229,72,184,.28)',borderRadius:'12px',padding:'12px 24px',fontSize:'14px',fontWeight:600,textDecoration:'none',display:'inline-block'}}>Voltar ao início</a>
+                <a href="/painel/plano" style={{background:'#332843',color:'#fff',border:'1px solid rgba(255,255,255,.12)',borderRadius:'12px',padding:'12px 24px',fontSize:'14px',fontWeight:700,textDecoration:'none',display:'inline-block'}}>Ver planos</a>
+                <a href="/painel" style={{background:'rgba(24,16,27,.92)',color:'#F8F4F7',border:'1px solid rgba(149,82,245,.28)',borderRadius:'12px',padding:'12px 24px',fontSize:'14px',fontWeight:600,textDecoration:'none',display:'inline-block'}}>Voltar ao início</a>
               </div>
             </div>
           </div>
@@ -162,7 +162,7 @@ export default function MinhaAgenda() {
   }
 
   return (
-    <div style={{ display: 'flex', minHeight: '100vh', background: '#08060A', fontFamily: '-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif', overflowX: 'hidden', width: '100%', position: 'relative' }}>
+    <div style={{ display: 'flex', minHeight: '100vh', background: '#0B0A10', fontFamily: '-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif', overflowX: 'hidden', width: '100%', position: 'relative' }}>
       <style dangerouslySetInnerHTML={{ __html: CSS }} />
       <PainelSidebar nome={nomeProfissional} tituloMobile="Minha agenda" />
       <div className="psb-main">
@@ -178,7 +178,7 @@ export default function MinhaAgenda() {
           <div style={{ display: 'flex', gap: '8px', marginBottom: '18px' }}>
             {[{ v: 'proximos', l: 'Próximos' }, { v: 'todos', l: 'Todos' }].map(f => (
               <button key={f.v} onClick={() => setFiltro(f.v as any)}
-                style={{ background: filtro === f.v ? 'linear-gradient(135deg,#EC4899,#D946EF,#8B5CF6)' : 'rgba(24,16,27,.85)', color: filtro === f.v ? '#fff' : '#B8AAB8', border: '1px solid #2A1A2F', borderRadius: '10px', padding: '8px 16px', fontSize: '13px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>
+                style={{ background: filtro === f.v ? '#332843' : 'rgba(24,16,27,.85)', color: filtro === f.v ? '#fff' : '#B8AAB8', border: '1px solid #2A1A2F', borderRadius: '10px', padding: '8px 16px', fontSize: '13px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>
                 {f.l}
               </button>
             ))}
@@ -240,7 +240,7 @@ export default function MinhaAgenda() {
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" /><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" /></svg>
           Copiar contato
         </button>
-        <button className="bs-item" style={{ color: '#EC4899' }} onClick={() => { bsAg && resgatarCliente(bsAg); setBsAg(null) }}>
+        <button className="bs-item" style={{ color: '#C4B5FD' }} onClick={() => { bsAg && resgatarCliente(bsAg); setBsAg(null) }}>
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" /></svg>
           Resgatar cliente
         </button>

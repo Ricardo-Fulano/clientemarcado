@@ -1,256 +1,75 @@
 'use client'
-import { useEffect, useState } from 'react'
-import { supabase } from '../../lib/supabase'
-import { ehPlanoMiniPage } from '../../lib/planos'
+import { useEffect, useMemo, useState } from 'react'
 import Link from 'next/link'
-import { CreditCard, AlertTriangle, Hourglass, CircleDollarSign, Search } from 'lucide-react'
 import PainelSidebar from '@/app/components/PainelSidebar'
+import { useIdiomaGlobal } from '@/app/components/IdiomaProviderGlobal'
+import { texto42, type Chave42 } from '@/app/lib/i18n-global/financeiro-42'
+import { supabase } from '@/app/lib/supabase'
+import { ehPlanoComGestao } from '@/app/lib/planos'
+import './financeiro-42.css'
 
-const G='linear-gradient(135deg,#EC4899,#D946EF,#8B5CF6)'
-
-const CSS=`
-*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
-html,body{overflow-x:hidden;width:100%;max-width:100%;background:#08060A}
-input,select,textarea{color-scheme:dark}
-.sb{width:220px;min-height:100vh;background:radial-gradient(circle at top left,rgba(139,92,246,.14),transparent 32%),linear-gradient(180deg,#120A14,#08060A);border-right:1px solid #2A1A2F;display:flex;flex-direction:column;position:fixed;top:0;left:0;z-index:30}
-.sb-logo{padding:20px 16px 16px;border-bottom:1px solid #2A1A2F;display:flex;align-items:center;gap:8px}
-.sb-ic{width:28px;height:28px;border-radius:8px;background:${G};display:flex;align-items:center;justify-content:center;flex-shrink:0;box-shadow:0 0 22px rgba(236,72,153,.28)}
-.sb nav{flex:1;padding:10px 8px;overflow-y:auto}
-.nl{display:flex;align-items:center;gap:10px;padding:9px 12px;border-radius:8px;margin-bottom:2px;text-decoration:none;font-size:13px;font-weight:500;color:#B8AAB8;transition:all .18s;border:1px solid transparent;white-space:nowrap}
-.nl:hover{background:rgba(236,72,153,.10);color:#F8F4F7;border-color:rgba(236,72,153,.24)}
-.nl.on{background:${G};color:#fff;font-weight:700;box-shadow:0 0 26px rgba(236,72,153,.28),inset 0 1px 0 rgba(255,255,255,.10);border-color:rgba(255,255,255,.10)}
-.sb-foot{padding:10px;border-top:1px solid #2A1A2F}
-.mob-hdr{display:none;align-items:center;justify-content:space-between;padding:0 16px;height:56px;background:rgba(8,6,10,.94);backdrop-filter:blur(20px);border-bottom:1px solid #2A1A2F;position:sticky;top:0;z-index:20;width:100%}
-.drw{position:fixed;top:0;left:0;bottom:0;width:280px;max-width:85vw;background:linear-gradient(180deg,#120A14,#08060A);z-index:50;transform:translateX(-100%);transition:transform .28s ease;display:flex;flex-direction:column;border-right:1px solid #2A1A2F}
-.drw.open{transform:translateX(0)}
-.ovl{position:fixed;inset:0;background:rgba(0,0,0,.75);z-index:49;opacity:0;pointer-events:none;transition:opacity .28s}
-.ovl.open{opacity:1;pointer-events:auto}
-.main{margin-left:220px;flex:1;min-height:100vh;width:calc(100% - 220px);max-width:calc(100% - 220px)}
-.pg{background:radial-gradient(circle at top left,rgba(139,92,246,.20),transparent 32%),radial-gradient(circle at top right,rgba(236,72,153,.14),transparent 28%),linear-gradient(135deg,#08060A 0%,#120A14 45%,#08060A 100%);min-height:100vh;overflow-x:hidden}
-.bdy{max-width:1200px;margin:0 auto;padding:28px 32px 80px;width:100%;box-sizing:border-box}
-.crd{background:radial-gradient(circle at top left,rgba(139,92,246,.10),transparent 38%),linear-gradient(145deg,rgba(24,16,27,.97),rgba(18,10,20,.99));border:1.5px solid #2A1A2F;border-radius:18px;box-shadow:0 20px 48px rgba(0,0,0,.34),inset 0 1px 0 rgba(255,255,255,.04)}
-.btn-p{background:${G};color:#fff;border:1px solid rgba(255,255,255,.12);border-radius:12px;height:44px;padding:0 20px;font-size:13px;font-weight:700;display:inline-flex;align-items:center;gap:6px;white-space:nowrap;transition:all .18s;font-family:inherit;cursor:pointer;text-decoration:none}
-.btn-p:hover{transform:translateY(-1px)}
-.btn-s{background:rgba(24,16,27,.88);color:#B8AAB8;border:1px solid #2A1A2F;border-radius:10px;height:42px;padding:0 16px;font-size:13px;font-weight:600;display:inline-flex;align-items:center;gap:6px;white-space:nowrap;transition:all .18s;font-family:inherit;cursor:pointer;text-decoration:none}
-.btn-s:hover{border-color:rgba(139,92,246,.38);color:#fff}
-.kpi-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-bottom:24px}
-.pill{padding:7px 14px;border-radius:999px;font-size:12px;font-weight:600;cursor:pointer;border:1.5px solid #2A1A2F;background:rgba(24,16,27,.86);color:#B8AAB8;white-space:nowrap;transition:all .18s;font-family:inherit}.fil-cob{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:20px;width:100%}.fil-cob .pill{flex:1 1 calc(33% - 8px);text-align:center;justify-content:center;display:flex;align-items:center}@media(max-width:480px){.fil-cob .pill{flex:1 1 calc(50% - 8px)}}
-.pill:hover{background:rgba(236,72,153,.10);border-color:rgba(236,72,153,.32);color:#F8F4F7}
-.pill.on{background:${G};border-color:transparent;color:#fff;box-shadow:0 0 16px rgba(236,72,153,.28)}
-@media(max-width:1023px){
-  .sb{display:none!important}.main{margin-left:0!important;width:100%!important;max-width:100%!important}
-  .mob-hdr{display:flex!important}.bdy{padding:14px 16px 80px!important}
-  .kpi-grid{grid-template-columns:1fr 1fr!important;gap:10px!important}
-  .topo-r{flex-direction:column!important;align-items:stretch!important;gap:10px!important}
-  .topo-btns{flex-direction:row!important;gap:8px!important}
-  .topo-btns a,.topo-btns button{flex:1!important;justify-content:center!important}
+type Periodo = 'today'|'week'|'month'|'year'|'custom'
+type Linha = {id:string; data_hora:string; status:string|null; valor:unknown; servico_id:string|null; profissional_id:string|null; servicos?:{nome?:string;preco?:unknown}|null; profissionais?:{nome?:string}|null}
+type Origem = 'recorded'|'catalog'|'noValue'
+const finalizados = new Set(['realizado','concluido','concluído','finalizado','finalizada'])
+const status = (a:Linha) => String(a.status||'').trim().toLowerCase()
+const mesLocal = () => {const d=new Date();return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}`}
+function intervalo(p:Periodo, mes:string) {
+ const now=new Date(); const dia=new Date(now.getFullYear(),now.getMonth(),now.getDate()); let ini=new Date(dia), fim=new Date(dia)
+ if(p==='today') fim.setDate(fim.getDate()+1)
+ else if(p==='week'){ini.setDate(ini.getDate()-((ini.getDay()+6)%7));fim=new Date(ini);fim.setDate(fim.getDate()+7)}
+ else if(p==='year'){ini=new Date(now.getFullYear(),0,1);fim=new Date(now.getFullYear()+1,0,1)}
+ else {const [a,m]=p==='custom'?mes.split('-').map(Number):[now.getFullYear(),now.getMonth()+1];ini=new Date(a,m-1,1);fim=new Date(a,m,1)}
+ return {ini,fim}
 }
-@media(max-width:480px){.kpi-grid{grid-template-columns:1fr!important}}
-.btn-cob{transition:all .15s}
-.btn-cob:hover{border-color:rgba(236,72,153,.32)!important;background:rgba(236,72,153,.08)!important}
-`
-
-const FILTROS=['Todas','Em aberto','Vencidas','Parciais','Pagas','Canceladas']
-
-function nrm(s:any){return String(s||'').toLowerCase().trim()}
-function num(v:any){const n=Number(v??0);return Number.isFinite(n)?n:0}
-function getTotal(c:any){return num(c.total??c.valor_total??c.valor??0)}
-function getPago(c:any){return num(c.valor_pago??c.pago??c.total_pago??0)}
-function getSaldo(c:any){
-  if(c.saldo_restante!=null)return num(c.saldo_restante)
-  if(c.saldo!=null)return num(c.saldo)
-  return Math.max(getTotal(c)-getPago(c),0)
-}
-function ePaga(c:any){
-  const s=nrm(c.status)
-  const total=getTotal(c),pago=getPago(c),saldo=getSaldo(c)
-  if(s==='pago'||s==='finalizado')return true
-  if(total>0&&pago>=total)return true
-  if(total>0&&saldo<=0&&pago>0)return true
-  return false
-}
-function eCancelada(c:any){return nrm(c.status).includes('cancel')}
-function ePendente(c:any){
-  if(ePaga(c)||eCancelada(c))return false
-  const saldo=getSaldo(c)
-  if(saldo>0)return true
-  const s=nrm(c.status)
-  return s==='aberto'||s==='em aberto'||s==='parcialmente pago'||s==='pendente'
-}
-function fBRL(v:number){return 'R$ '+(v||0).toLocaleString('pt-BR',{minimumFractionDigits:2})}
-function fData(d:string){if(!d)return'';const[a,m,di]=d.split('-');return di+'/'+m+'/'+a}
-
-export default function Cobrancas(){
-  const [bloqueadoMiniPage, setBloqueadoMiniPage] = useState(false)
-  const [verificandoPlanoMiniPage, setVerificandoPlanoMiniPage] = useState(true)
-  useEffect(() => {
-    async function verificarPlanoMiniPage() {
-      const { data: { user } } = await supabase.auth.getUser()
-      if (!user) { setVerificandoPlanoMiniPage(false); return }
-      const { data: perfil } = await supabase.from('perfis').select('plano_tipo').eq('user_id', user.id).maybeSingle()
-      if (perfil && ehPlanoMiniPage(perfil.plano_tipo)) setBloqueadoMiniPage(true)
-      setVerificandoPlanoMiniPage(false)
-    }
-    verificarPlanoMiniPage()
-  }, [])
-  const [perfil,setPerfil]=useState<any>(null)
-  const [cobrancas,setCobrancas]=useState<any[]>([])
-  const [loading,setLoading]=useState(true)
-  const [busca,setBusca]=useState('')
-  const [filtro,setFiltro]=useState('Todas')
-
-  useEffect(()=>{load()},[])
-  async function load(){
-    const {data:{user}}=await supabase.auth.getUser()
-    if(!user){window.location.href='/login';return}
-    const [{data:p},{data:orcs}]=await Promise.all([
-      supabase.from('perfis').select('*').eq('user_id',user.id).single(),
-      supabase.from('orcamentos').select('*').eq('user_id',user.id).order('created_at',{ascending:false}),
-    ])
-    setPerfil(p)
-    setCobrancas(orcs||[])
-    setLoading(false)
-  }
-
-  const nome=perfil?.nome_negocio||''
-
-  const aReceber=cobrancas.filter(ePendente).reduce((a,o)=>a+getSaldo(o),0)
-  const vencidas=cobrancas.filter(o=>o.vencimento&&new Date(o.vencimento)<new Date()&&ePendente(o)).length
-  const parciais=cobrancas.filter(o=>ePendente(o)&&getPago(o)>0&&getSaldo(o)>0).length
-  const emAberto=cobrancas.filter(o=>ePendente(o)&&nrm(o.status)==='aberto').length
-
-  const filtradas=cobrancas.filter(o=>{
-    const s=nrm(o.status)
-    const pago=getPago(o),saldo=getSaldo(o)
-    const passaF=
-      filtro==='Todas'?ePendente(o):
-      filtro==='Em aberto'?(ePendente(o)&&(s==='aberto'||s==='em aberto')):
-      filtro==='Vencidas'?(ePendente(o)&&!!o.vencimento&&new Date(o.vencimento)<new Date()):
-      filtro==='Parciais'?(ePendente(o)&&pago>0&&saldo>0):
-      filtro==='Pagas'?ePaga(o):
-      filtro==='Canceladas'?eCancelada(o):
-      ePendente(o)
-    const passaB=!busca||[o.cliente_nome,o.cliente_whatsapp,o.tipo].some((v:string)=>String(v||'').toLowerCase().includes(busca.toLowerCase()))
-    return passaF&&passaB
-  })
-
-  function enviarWpp(orc:any){
-    const tel=(orc.cliente_whatsapp||'').replace(/\D/g,'')
-    if(!tel)return
-    const nome_cliente=orc.cliente_nome||''
-    const saldo=fBRL(getSaldo(orc))
-    const msg='Olá, '+nome_cliente+'! Identificamos um saldo pendente conosco no valor de '+saldo+'. Para manter seus atendimentos em dia, por favor entre em contato para regularizar. Obrigado!'
-    window.open('https://wa.me/55'+tel+'?text='+encodeURIComponent(msg),'_blank')
-  }
-
-  if(loading)return(<div style={{minHeight:'100vh',background:'#08060A',display:'flex',alignItems:'center',justifyContent:'center',fontFamily:'system-ui'}}><p style={{color:'#B8AAB8',fontSize:'14px'}}>Carregando...</p></div>)
-
-  if (!verificandoPlanoMiniPage && bloqueadoMiniPage) {
-    return (
-      <div style={{display:'flex',minHeight:'100vh',background:'#08060A'}}>
-        <PainelSidebar nome={nome} tituloMobile="Cobranças"/>
-        <div className="psb-main">
-          <div style={{minHeight:'60vh',display:'flex',alignItems:'center',justifyContent:'center',padding:'24px'}}>
-            <div style={{maxWidth:'460px',textAlign:'center',background:'radial-gradient(circle at top left,rgba(139,92,246,.09),transparent 60%),linear-gradient(145deg,rgba(24,16,27,.97),rgba(18,10,20,.99))',border:'1.5px solid #2A1A2F',borderRadius:'22px',padding:'44px 32px'}}>
-              <p style={{fontSize:'19px',fontWeight:800,color:'#F8F4F7',marginBottom:'10px'}}>Este recurso está disponível no Plano Profissional.</p>
-              <p style={{fontSize:'14px',color:'#B8AAB8',lineHeight:1.6,marginBottom:'26px'}}>Sua MiniPage está ativa, mas agenda, clientes, financeiro e relatórios fazem parte de um plano com mais recursos.</p>
-              <div style={{display:'flex',gap:'10px',justifyContent:'center',flexWrap:'wrap'}}>
-                <a href="/painel/plano" style={{background:'linear-gradient(135deg,#EC4899,#D946EF,#8B5CF6)',color:'#fff',border:'1px solid rgba(255,255,255,.12)',borderRadius:'12px',padding:'12px 24px',fontSize:'14px',fontWeight:700,textDecoration:'none',display:'inline-block'}}>Ver planos</a>
-                <a href="/painel" style={{background:'rgba(24,16,27,.92)',color:'#F8F4F7',border:'1px solid rgba(229,72,184,.28)',borderRadius:'12px',padding:'12px 24px',fontSize:'14px',fontWeight:600,textDecoration:'none',display:'inline-block'}}>Voltar ao início</a>
-              </div>
-            </div>
-          </div>
-        </div>
-      </div>
-    )
-  }
-
-  return(
-    <div style={{display:'flex',minHeight:'100vh',background:'#08060A',fontFamily:'-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif',overflowX:'hidden',width:'100%'}}>
-      <style dangerouslySetInnerHTML={{__html:CSS}}/>
-      <PainelSidebar nome={nome} tituloMobile="Cobranças"/>
-      <div className="psb-main">
-        <div className="pg"><div className="bdy">
-
-          <div className="topo-r" style={{display:'flex',alignItems:'flex-start',justifyContent:'space-between',gap:'16px',flexWrap:'wrap',marginBottom:'24px'}}>
-            <div>
-              <h1 style={{fontSize:'22px',fontWeight:800,color:'#F8F4F7',letterSpacing:'-0.04em',marginBottom:'5px'}}>Cobranças</h1>
-              <p style={{fontSize:'13px',color:'#B8AAB8'}}>Veja quem ainda precisa pagar e envie cobranças com rapidez.</p>
-            </div>
-          </div>
-
-          <div className="kpi-grid">
-            {[
-              {l:'A RECEBER',sub:'Total pendente',v:fBRL(aReceber),c:'#F8F4F7',bg:'#2A1A2F',bd:'#2A1A2F',I:CreditCard},
-              {l:'VENCIDAS',sub:'Cobranças em atraso',v:String(vencidas),c:'#EF4444',bg:'rgba(239,68,68,.08)',bd:'rgba(239,68,68,.18)',I:AlertTriangle},
-              {l:'PARCIAIS',sub:'Pagas em parte',v:String(parciais),c:'#8B5CF6',bg:'rgba(139,92,246,.08)',bd:'rgba(139,92,246,.18)',I:CircleDollarSign},
-              {l:'EM ABERTO',sub:'Aguardando pagamento',v:String(emAberto),c:'#FACC15',bg:'rgba(250,204,21,.08)',bd:'rgba(250,204,21,.18)',I:Hourglass},
-            ].map(k=>(
-              <div key={k.l} className="crd" style={{padding:'18px 16px',background:'radial-gradient(circle at top left,'+k.bg+',transparent 60%),linear-gradient(145deg,rgba(24,16,27,.97),rgba(18,10,20,.99))',border:'1.5px solid '+k.bd}}>
-                <div style={{width:'36px',height:'36px',borderRadius:'10px',background:k.bg,display:'flex',alignItems:'center',justifyContent:'center',marginBottom:'10px'}}><k.I size={18} color={k.c}/></div>
-                <p style={{fontSize:'10px',fontWeight:700,color:'#B8AAB8',textTransform:'uppercase',letterSpacing:'.08em',marginBottom:'3px'}}>{k.l}</p>
-                <p style={{fontSize:'11px',color:'#B8AAB8',marginBottom:'6px'}}>{k.sub}</p>
-                <p style={{fontSize:'22px',fontWeight:800,color:k.c,lineHeight:1}}>{k.v}</p>
-              </div>
-            ))}
-          </div>
-
-          <div style={{position:'relative',marginBottom:'12px'}}>
-            <Search size={15} color="#B8AAB8" style={{position:'absolute',left:'14px',top:'50%',transform:'translateY(-50%)',pointerEvents:'none'}}/>
-            <input type="text" placeholder="Buscar cliente, serviço, WhatsApp ou cobrança..." value={busca} onChange={e=>setBusca(e.target.value)}
-              style={{width:'100%',background:'rgba(24,16,27,.88)',border:'1.5px solid #2A1A2F',borderRadius:'12px',padding:'11px 16px 11px 42px',fontSize:'13px',color:'#F8F4F7',outline:'none',fontFamily:'inherit',boxSizing:'border-box'}}/>
-          </div>
-
-          <div className="fil-cob">
-            {FILTROS.map(f=>(<button key={f} onClick={()=>setFiltro(f)} className={'pill'+(filtro===f?' on':'')}>{f}</button>))}
-          </div>
-
-          {filtradas.length===0?(
-            <div className="crd" style={{padding:'56px 24px',textAlign:'center'}}>
-              <div style={{width:'56px',height:'56px',borderRadius:'16px',background:'rgba(236,72,153,.14)',border:'1px solid rgba(236,72,153,.28)',display:'flex',alignItems:'center',justifyContent:'center',margin:'0 auto 16px'}}><CreditCard size={24} color="#EC4899"/></div>
-              <p style={{fontSize:'16px',fontWeight:700,color:'#F8F4F7',marginBottom:'8px'}}>
-                {filtro==='Todas'?'Nenhuma cobrança pendente':filtro==='Pagas'?'Nenhuma cobrança paga':filtro==='Canceladas'?'Nenhuma cobrança cancelada':'Nenhuma cobrança encontrada'}
-              </p>
-              <p style={{fontSize:'13px',color:'#B8AAB8',lineHeight:1.6,marginBottom:'6px'}}>
-                {filtro==='Todas'?'Quando houver orçamento pendente ou saldo restante, aparecerá aqui.':'Tente outro filtro ou limpe a busca.'}
-              </p>
-              {filtro==='Todas'&&<Link href="/painel/orcamentos/novo" className="btn-p" style={{display:'inline-flex',marginTop:'12px'}}>+ Nova cobrança</Link>}
-            </div>
-          ):(
-            <div style={{display:'flex',flexDirection:'column',gap:'10px'}}>
-              {filtradas.map(orc=>{
-                const saldoVal=getSaldo(orc)
-                const saldoC=saldoVal>0?'#F9A8D4':'#22C55E'
-                const statusC=ePaga(orc)?{bg:'rgba(34,197,94,.08)',c:'#22C55E',bd:'rgba(34,197,94,.22)'}:orc.status==='Parcialmente pago'?{bg:'rgba(250,204,21,.08)',c:'#FACC15',bd:'rgba(250,204,21,.20)'}:eCancelada(orc)?{bg:'rgba(239,68,68,.10)',c:'#EF4444',bd:'rgba(239,68,68,.22)'}:{bg:'rgba(250,204,21,.08)',c:'#FACC15',bd:'rgba(250,204,21,.20)'}
-                return(
-                  <div key={orc.id} className="crd" style={{padding:'18px 20px'}}>
-                    <div style={{display:'flex',alignItems:'flex-start',justifyContent:'space-between',gap:'12px',marginBottom:'14px',flexWrap:'wrap'}}>
-                      <div>
-                        <p style={{fontSize:'15px',fontWeight:700,color:'#F8F4F7',marginBottom:'3px'}}>{orc.cliente_nome}</p>
-                        <p style={{fontSize:'12px',color:'#B8AAB8'}}>{orc.tipo||'Orçamento'} · {fData(orc.data||orc.created_at||'')}{orc.cliente_whatsapp?' · '+orc.cliente_whatsapp:''}</p>
-                      </div>
-                      <span style={{fontSize:'11px',fontWeight:700,padding:'4px 12px',borderRadius:'999px',background:statusC.bg,color:statusC.c,border:'1px solid '+statusC.bd,flexShrink:0,whiteSpace:'nowrap'}}>{orc.status}</span>
-                    </div>
-                    <div style={{display:'grid',gridTemplateColumns:'repeat(3,1fr)',gap:'10px',marginBottom:'14px'}}>
-                      {[{l:'Total',v:fBRL(getTotal(orc)),c:'#F8F4F7'},{l:'Pago',v:fBRL(getPago(orc)),c:'#22C55E'},{l:'Saldo',v:fBRL(saldoVal),c:saldoC}].map(f=>(
-                        <div key={f.l} style={{background:'rgba(24,16,27,.6)',borderRadius:'10px',padding:'10px 12px',border:'1px solid #2A1A2F'}}>
-                          <p style={{fontSize:'10px',fontWeight:700,color:'#B8AAB8',textTransform:'uppercase',letterSpacing:'.05em',marginBottom:'3px'}}>{f.l}</p>
-                          <p style={{fontSize:'14px',fontWeight:800,color:f.c}}>{f.v}</p>
-                        </div>
-                      ))}
-                    </div>
-                    <div style={{display:'flex',gap:'8px',flexWrap:'wrap'}}>
-                      {orc.cliente_whatsapp&&ePendente(orc)&&<button onClick={()=>enviarWpp(orc)} className="btn-cob" style={{flex:1,minWidth:'100px',background:'rgba(24,16,27,.85)',border:'1px solid #2A1A2F',borderRadius:'8px',height:'38px',fontSize:'12px',fontWeight:600,color:'#F8F4F7',cursor:'pointer',fontFamily:'inherit',display:'flex',alignItems:'center',justifyContent:'center',gap:'5px'}}>Cobrar no WhatsApp</button>}
-                      <Link href="/painel/orcamentos" className="btn-cob" style={{flex:1,minWidth:'100px',background:'rgba(24,16,27,.85)',border:'1px solid #2A1A2F',borderRadius:'8px',height:'38px',fontSize:'12px',fontWeight:600,color:'#F8F4F7',display:'flex',alignItems:'center',justifyContent:'center',gap:'5px',textDecoration:'none'}}>Ver detalhes</Link>
-                    </div>
-                  </div>
-                )
-              })}
-            </div>
-          )}
-
-        </div></div>
-      </div>
-    </div>
-  )
+function numero(v:unknown):number|null {if((typeof v!=='number'&&typeof v!=='string')||String(v).trim()==='')return null;const n=Number(v);return Number.isFinite(n)&&n>=0?n:null}
+function valor(a:Linha):{n:number|null;origem:Origem}{const v=numero(a.valor);if(v!==null)return {n:v,origem:'recorded'};const c=numero(a.servicos?.preco);return {n:c,origem:c===null?'noValue':'catalog'}}
+function csvCell(v:unknown){let s=String(v??'');if(/^[\s]*[=+\-@\t\r\n]/.test(s))s="'"+s;return '"'+s.replace(/"/g,'""')+'"'}
+function chave(a:Linha,tipo:'service'|'professional'){return (tipo==='service'?a.servico_id:a.profissional_id)||'__unknown__'}
+export default function Financeiro(){
+ const {idioma}=useIdiomaGlobal();const t=(k:Chave42)=>texto42(idioma,k)
+ const [periodo,setPeriodo]=useState<Periodo>('month'),[mes,setMes]=useState(mesLocal),[retry,setRetry]=useState(0)
+ const [servico,setServico]=useState(''),[prof,setProf]=useState(''),[limite,setLimite]=useState(12)
+ const [resultado,setResultado]=useState<{key:string;estado:'loading'|'erro'|'ok'|'access';linhas:Linha[]}>({key:'',estado:'loading',linhas:[]})
+ const datas=useMemo(()=>intervalo(periodo,mes),[periodo,mes,retry]);const key=`${datas.ini.toISOString()}|${datas.fim.toISOString()}|${retry}`
+ const estado=resultado.key===key?resultado.estado:'loading';const linhas=resultado.key===key&&estado==='ok'?resultado.linhas:[]
+ useEffect(()=>{let alive=true;setResultado({key,estado:'loading',linhas:[]});setServico('');setProf('');setLimite(12)
+  async function load(){try{
+   const {data:{user},error:ae}=await supabase.auth.getUser();if(ae||!user)throw Error()
+   const {data:p,error:pe}=await supabase.from('perfis').select('plano_tipo').eq('user_id',user.id).maybeSingle();if(pe||!p)throw Error()
+   if(!ehPlanoComGestao(p.plano_tipo)){if(alive)setResultado({key,estado:'access',linhas:[]});return}
+   const todos:Linha[]=[];const lote=500
+   for(let offset=0;;offset+=lote){
+    const {data,error}=await supabase.from('agendamentos').select('id,data_hora,status,valor,servico_id,profissional_id,servicos(nome,preco),profissionais(nome)').eq('user_id',user.id).gte('data_hora',datas.ini.toISOString()).lt('data_hora',datas.fim.toISOString()).order('id').range(offset,offset+lote-1)
+    if(error)throw Error();if(!alive)return;const rows=(data||[]) as unknown as Linha[];todos.push(...rows);if(rows.length<lote)break
+   }
+   if(alive)setResultado({key,estado:'ok',linhas:todos})
+  }catch{if(alive)setResultado({key,estado:'erro',linhas:[]})}}void load();return()=>{alive=false}
+ },[key,datas])
+ const moeda=(v:number)=>new Intl.NumberFormat(idioma,{style:'currency',currency:'BRL'}).format(v)
+ const fmt=(d:Date,opts:Intl.DateTimeFormatOptions)=>new Intl.DateTimeFormat(idioma,opts).format(d)
+ const nome=(a:Linha,tipo:'service'|'professional')=>(tipo==='service'?a.servicos?.nome:a.profissionais?.nome)||t('unknown')
+ const opcoes=(tipo:'service'|'professional')=>Array.from(new Map(linhas.map(a=>[chave(a,tipo),nome(a,tipo)])).entries()).sort((a,b)=>a[1].localeCompare(b[1],idioma))
+ const filtradas=linhas.filter(a=>(!servico||chave(a,'service')===servico)&&(!prof||chave(a,'professional')===prof))
+ const concluidas=filtradas.filter(a=>finalizados.has(status(a))).sort((a,b)=>Date.parse(b.data_hora)-Date.parse(a.data_hora)||a.id.localeCompare(b.id))
+ const itens=concluidas.map(a=>({a,...valor(a)}));const conhecidos=itens.filter(a=>a.n!==null).length;const total=itens.reduce((s,a)=>s+(a.n??0),0)
+ const estimados=itens.filter(a=>a.origem==='catalog').length, faltantes=itens.length-conhecidos, compareceram=filtradas.filter(a=>status(a)==='compareceu').length
+ const parcial=estimados>0||faltantes>0
+ const grupos=(tipo:'service'|'professional')=>{const m=new Map<string,{nome:string;qtd:number;total:number;conhecidos:number}>();for(const i of itens){const k=chave(i.a,tipo);const g=m.get(k)||{nome:nome(i.a,tipo),qtd:0,total:0,conhecidos:0};g.qtd++;g.total+=i.n??0;if(i.n!==null)g.conhecidos++;m.set(k,g)}return Array.from(m.entries()).sort((a,b)=>b[1].qtd-a[1].qtd||b[1].total-a[1].total)}
+ const barras=Array.from({length:periodo==='today'?4:periodo==='week'?7:periodo==='year'?12:Math.ceil((new Date(datas.ini.getFullYear(),datas.ini.getMonth()+1,0).getDate())/7)},(_,i)=>{const d=new Date(datas.ini);if(periodo==='year')d.setMonth(i);else if(periodo==='today')d.setHours(i*6);else d.setDate(d.getDate()+i*(periodo==='week'?1:7));return {rotulo:fmt(d,periodo==='today'?{hour:'2-digit',minute:'2-digit'}:periodo==='year'?{month:'short'}:periodo==='week'?{weekday:'short'}:{day:'numeric',month:'numeric'}),n:0,known:0}})
+ for(const i of itens){const d=new Date(i.a.data_hora);const idx=periodo==='today'?Math.floor(d.getHours()/6):periodo==='year'?d.getMonth():periodo==='week'?(d.getDay()+6)%7:Math.floor((d.getDate()-1)/7);if(barras[idx]&&i.n!==null){barras[idx].n+=i.n;barras[idx].known++}}
+ const max=Math.max(1,...barras.map(b=>b.n));const fimIncl=new Date(datas.fim);fimIncl.setDate(fimIncl.getDate()-1);const periodoTexto=fmt(datas.ini,{dateStyle:'medium'})+(periodo==='today'?'':' – '+fmt(fimIncl,{dateStyle:'medium'}))
+ function exportar(){if(estado!=='ok'||!itens.length)return;const rows=[[t('date'),t('service'),t('professional'),t('value')+' (BRL)',t('source')],...itens.map(i=>[fmt(new Date(i.a.data_hora),{dateStyle:'short',timeStyle:'short'}),nome(i.a,'service'),nome(i.a,'professional'),i.n===null?'':i.n.toFixed(2).replace('.',idioma==='en-US'?'.':','),t(i.origem)])];const blob=new Blob(['\ufeff'+rows.map(r=>r.map(csvCell).join(';')).join('\r\n')],{type:'text/csv;charset=utf-8'});const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download='minipage-financeiro-'+mesLocal()+'.csv';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000)}
+ const resumo=(tipo:'service'|'professional')=><section className="mp42-card"><h2>{t(tipo==='service'?'byservice':'byprofessional')}</h2>{!itens.length?<p className="mp42-muted">{t('empty')}</p>:<div className="mp42-rank">{grupos(tipo).map(([k,g])=><div className="mp42-rank-item" key={k}><div><strong>{g.nome}</strong><small>{g.qtd} · {t('count')}</small></div><strong>{g.conhecidos?moeda(g.total):'—'}</strong><div className="mp42-track"><span style={{width:`${100*g.qtd/Math.max(1,itens.length)}%`}}/></div></div>)}</div>}</section>
+ return <div className="mp42"><PainelSidebar tituloMobile={t('title')}/><main className="psb-main"><div className="mp42-wrap">
+ <header className="mp42-header"><div><Link href="/painel/agendamentos" className="mp42-back">← {t('back')}</Link><h1>{t('title')}</h1><p>{t('subtitle')}</p></div><button className="mp42-button" disabled={estado!=='ok'||!itens.length} onClick={exportar}>{t('export')}</button></header>
+ <div className="mp42-toolbar"><div className="mp42-period" role="group" aria-label={t('filters')}>{(['today','week','month','year','custom'] as Periodo[]).map(p=><button key={p} type="button" aria-pressed={periodo===p} onClick={()=>{setPeriodo(p);setLimite(12)}}>{t(p)}</button>)}</div>{periodo==='custom'&&<label className="mp42-field">{t('custom')}<input type="month" value={mes} onChange={e=>{if(/^\d{4}-(0[1-9]|1[0-2])$/.test(e.target.value)&&Number(e.target.value.slice(0,4))>=1000)setMes(e.target.value)}}/></label>}<p className="mp42-muted">{periodoTexto}</p></div>
+ {estado==='loading'?<p role="status" className="mp42-card">{t('loading')}</p>:estado==='access'?<div className="mp42-card"><p>{t('access')}</p><Link className="mp42-back" href="/painel/plano">{t('plans')}</Link></div>:estado==='erro'?<div className="mp42-card" role="alert"><p>{t('error')}</p><button className="mp42-button" onClick={()=>setRetry(x=>x+1)}>{t('retry')}</button></div>:<>
+ <details className="mp42-filters"><summary>{t('filters')}{(servico||prof)?' •':''}</summary><div className="mp42-filter-grid"><label className="mp42-field">{t('service')}<select value={servico} onChange={e=>{setServico(e.target.value);setLimite(12)}}><option value="">{t('all')}</option>{opcoes('service').map(([k,n])=><option key={k} value={k}>{n}</option>)}</select></label><label className="mp42-field">{t('professional')}<select value={prof} onChange={e=>{setProf(e.target.value);setLimite(12)}}><option value="">{t('all')}</option>{opcoes('professional').map(([k,n])=><option key={k} value={k}>{n}</option>)}</select></label><button className="mp42-button" onClick={()=>{setServico('');setProf('');setLimite(12)}}>{t('clear')}</button></div></details>
+ <section className="mp42-card mp42-hero"><p className="mp42-muted">{t('revenue')}</p><strong className="mp42-total">{conhecidos||!itens.length?moeda(total):'—'}</strong>{parcial&&<span className="mp42-warning">{t('partial')}</span>}<p className="mp42-muted">{t('known')}</p><div className="mp42-kpis"><div><small>{t('completed')}</small><strong>{itens.length}</strong></div><div><small>{t('average')}</small><strong>{conhecidos?moeda(total/conhecidos):'—'}</strong></div></div>{(parcial||compareceram>0)&&<div className="mp42-notes">{estimados>0&&<p>{estimados} · {t('estimated')}</p>}{faltantes>0&&<p>{faltantes} · {t('missing')}</p>}{compareceram>0&&<p>{compareceram} · {t('attendance')}</p>}</div>}</section>
+ {!!itens.length&&<section className="mp42-card"><h2>{t('trend')}</h2><div className="mp42-chart">{barras.map((b,i)=><div className="mp42-chart-col" key={i}><small>{b.known?moeda(b.n):'—'}</small><div className="mp42-bar-space"><span style={{height:`${b.n/max*100}%`}}/></div><small>{b.rotulo}</small></div>)}</div></section>}
+ <div className="mp42-summary-grid">{resumo('service')}{resumo('professional')}</div>
+ <section className="mp42-card"><h2>{t('history')}</h2>{!itens.length?<p className="mp42-muted">{t('empty')}</p>:<><div className="mp42-history">{itens.slice(0,limite).map(i=><div className="mp42-history-row" key={i.a.id}><div><strong>{nome(i.a,'service')}</strong><small>{nome(i.a,'professional')} · {fmt(new Date(i.a.data_hora),{dateStyle:'short',timeStyle:'short'})}</small></div><div><strong>{i.n===null?'—':moeda(i.n)}</strong><small className={i.origem==='recorded'?'':'mp42-warning'}>{t(i.origem)}</small></div></div>)}</div>{itens.length>limite&&<button className="mp42-button mp42-more" onClick={()=>setLimite(n=>n+12)}>{t('more')} ({itens.length-limite})</button>}</>}</section><p className="mp42-muted">{t('currency')}</p>
+ </>}
+ </div></main></div>
 }

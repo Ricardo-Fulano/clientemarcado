@@ -81,7 +81,7 @@ export default function PixelsPublicos({ slug, metaPixelId, ga4Id, idioma }: { s
         onClick={revogarConsentimento}
         style={{ position: 'fixed', right: '12px', bottom: '12px', zIndex: 9998, padding: '8px 12px', borderRadius: '10px', background: 'rgba(18,12,20,.95)', color: '#fff', border: '1px solid rgba(255,255,255,.3)', fontSize: '11px', cursor: 'pointer' }}
       >
-        {idioma === 'en' ? 'Revoke tracking consent' : idioma === 'es' ? 'Revocar consentimiento' : 'Revogar rastreamento'}
+        {textosConsentimento(idioma).revogar}
       </button>
     </>
   )

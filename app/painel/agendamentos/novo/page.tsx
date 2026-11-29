@@ -5,38 +5,38 @@ import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import PainelSidebar from '@/app/components/PainelSidebar'
 
-const G='linear-gradient(135deg,#EC4899,#D946EF,#8B5CF6)'
-const AV='linear-gradient(135deg,rgba(236,72,153,.95),rgba(139,92,246,.95))'
+const G='#332843'
+const AV='linear-gradient(135deg,rgba(149,82,245,.95),rgba(139,92,246,.95))'
 const CSS=`
 *,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
-html,body{overflow-x:hidden;width:100%;max-width:100%;background:#08060A}
+html,body{overflow-x:hidden;width:100%;max-width:100%;background:#0B0A10}
 input,select,textarea{color-scheme:dark}
-select option{background:#120A14;color:#F8F4F7}
-.sb{width:240px;min-height:100vh;background:radial-gradient(circle at top left,rgba(139,92,246,.14),transparent 32%),linear-gradient(180deg,#120A14,#08060A);border-right:1px solid #2A1A2F;display:flex;flex-direction:column;position:fixed;top:0;left:0;z-index:30}
+select option{background:#15111B;color:#F8F4F7}
+.sb{width:240px;min-height:100vh;background:radial-gradient(circle at top left,rgba(139,92,246,.14),transparent 32%),linear-gradient(180deg,#15111B,#0B0A10);border-right:1px solid #2A1A2F;display:flex;flex-direction:column;position:fixed;top:0;left:0;z-index:30}
 .sb-logo{padding:22px 18px 16px;border-bottom:1px solid #2A1A2F;display:flex;align-items:center;gap:10px}
-.sb-ic{width:30px;height:30px;border-radius:8px;background:${G};display:flex;align-items:center;justify-content:center;flex-shrink:0;box-shadow:0 0 20px rgba(236,72,153,.28)}
+.sb-ic{width:30px;height:30px;border-radius:8px;background:${G};display:flex;align-items:center;justify-content:center;flex-shrink:0;box-shadow:0 0 20px rgba(149,82,245,.28)}
 .sb nav{flex:1;padding:10px 8px;overflow-y:auto}
 .nl{display:flex;align-items:center;gap:10px;padding:10px 14px;border-radius:10px;margin-bottom:2px;text-decoration:none;font-size:13px;font-weight:500;color:#B8AAB8;transition:all .15s;border:1px solid transparent}
-.nl:hover{background:rgba(236,72,153,.10);border-color:rgba(236,72,153,.24);color:#F8F4F7}
-.nl.on{background:${G};color:#fff;font-weight:700;border-color:rgba(255,255,255,.10);box-shadow:0 0 26px rgba(236,72,153,.28)}
+.nl:hover{background:rgba(149,82,245,.10);border-color:rgba(149,82,245,.24);color:#F8F4F7}
+.nl.on{background:${G};color:#fff;font-weight:700;border-color:rgba(255,255,255,.10);box-shadow:0 0 26px rgba(149,82,245,.28)}
 .sb-foot{padding:12px 10px;border-top:1px solid #2A1A2F}
 .mhdr{display:none;align-items:center;justify-content:space-between;padding:0 16px;height:56px;background:rgba(8,6,10,.96);backdrop-filter:blur(20px);border-bottom:1px solid #2A1A2F;position:sticky;top:0;z-index:20;width:100%;max-width:100%}
-.drw{position:fixed;top:0;left:0;bottom:0;width:280px;max-width:85vw;background:radial-gradient(circle at top left,rgba(139,92,246,.14),transparent 32%),linear-gradient(180deg,#120A14,#08060A);z-index:50;transform:translateX(-100%);transition:transform .28s ease;display:flex;flex-direction:column;border-right:1px solid #2A1A2F}
+.drw{position:fixed;top:0;left:0;bottom:0;width:280px;max-width:85vw;background:radial-gradient(circle at top left,rgba(139,92,246,.14),transparent 32%),linear-gradient(180deg,#15111B,#0B0A10);z-index:50;transform:translateX(-100%);transition:transform .28s ease;display:flex;flex-direction:column;border-right:1px solid #2A1A2F}
 .drw.open{transform:translateX(0)}
 .ovl{position:fixed;inset:0;background:rgba(0,0,0,.75);z-index:49;opacity:0;pointer-events:none;transition:opacity .28s}
 .ovl.open{opacity:1;pointer-events:auto}
 .main{margin-left:240px;flex:1;min-height:100vh;width:calc(100% - 240px);max-width:calc(100% - 240px)}
-.pg{background:radial-gradient(circle at top left,rgba(139,92,246,.20),transparent 32%),radial-gradient(circle at top right,rgba(236,72,153,.14),transparent 28%),linear-gradient(135deg,#08060A 0%,#120A14 45%,#08060A 100%);min-height:100vh;overflow-x:hidden}
+.pg{background:radial-gradient(circle at top left,rgba(139,92,246,.20),transparent 32%),radial-gradient(circle at top right,rgba(149,82,245,.14),transparent 28%),linear-gradient(135deg,#0B0A10 0%,#15111B 45%,#0B0A10 100%);min-height:100vh;overflow-x:hidden}
 .bdy{max-width:1080px;margin:0 auto;padding:28px 32px 80px;width:100%;box-sizing:border-box}
 .crd{background:radial-gradient(circle at top left,rgba(139,92,246,.10),transparent 38%),linear-gradient(145deg,rgba(24,16,27,.97),rgba(18,10,20,.99));border:1.5px solid #2A1A2F;border-radius:18px;box-shadow:0 20px 48px rgba(0,0,0,.34)}
 .inp{width:100%;background:rgba(24,16,27,.88);border:1px solid #2A1A2F;border-radius:14px;padding:0 14px;height:48px;font-size:14px;color:#F8F4F7;outline:none;font-family:inherit;transition:border-color .2s,box-shadow .2s;display:block;box-sizing:border-box}
-.inp:focus{border-color:rgba(236,72,153,.35);box-shadow:0 0 0 3px rgba(236,72,153,.14)}
+.inp:focus{border-color:rgba(149,82,245,.35);box-shadow:0 0 0 3px rgba(149,82,245,.14)}
 .lbl{font-size:11px;font-weight:700;color:#B8AAB8;text-transform:uppercase;letter-spacing:.08em;display:block;margin-bottom:7px}
-.blk-h{font-size:13px;font-weight:700;color:'#EC4899';margin-bottom:14px;display:flex;align-items:center;gap:7px}
-.btn-p{background:${G};color:#fff;border:1px solid rgba(255,255,255,.12);border-radius:14px;height:46px;padding:0 20px;font-size:13px;font-weight:700;box-shadow:0 12px 32px rgba(236,72,153,.28);display:inline-flex;align-items:center;gap:6px;white-space:nowrap;transition:all .18s;font-family:inherit;cursor:pointer;text-decoration:none}
+.blk-h{font-size:13px;font-weight:700;color:'#C4B5FD';margin-bottom:14px;display:flex;align-items:center;gap:7px}
+.btn-p{background:${G};color:#fff;border:1px solid rgba(255,255,255,.12);border-radius:14px;height:46px;padding:0 20px;font-size:13px;font-weight:700;box-shadow:0 12px 32px rgba(149,82,245,.28);display:inline-flex;align-items:center;gap:6px;white-space:nowrap;transition:all .18s;font-family:inherit;cursor:pointer;text-decoration:none}
 .btn-p:hover{transform:translateY(-1px)}
 .btn-s{background:rgba(24,16,27,.88);color:#B8AAB8;border:1px solid #2A1A2F;border-radius:12px;height:44px;padding:0 16px;font-size:13px;font-weight:600;display:inline-flex;align-items:center;gap:6px;white-space:nowrap;transition:all .18s;font-family:inherit;cursor:pointer;text-decoration:none}
-.btn-s:hover{border-color:rgba(236,72,153,.38);color:#fff}
+.btn-s:hover{border-color:rgba(149,82,245,.38);color:#fff}
 .fg2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
 @media(max-width:1023px){
   .sb{display:none!important}
@@ -162,9 +162,9 @@ export default function NovoAgendamento(){
   const servSel=servs.find(s=>s.id===servId)
   const profSel=profs.find(p=>p.id===profId)
 
-  if(loading)return(<div style={{minHeight:'100vh',background:'#08060A',display:'flex',alignItems:'center',justifyContent:'center',fontFamily:'system-ui'}}><p style={{color:'#B8AAB8',fontSize:'14px'}}>Carregando...</p></div>)
+  if(loading)return(<div style={{minHeight:'100vh',background:'#0B0A10',display:'flex',alignItems:'center',justifyContent:'center',fontFamily:'system-ui'}}><p style={{color:'#B8AAB8',fontSize:'14px'}}>Carregando...</p></div>)
   return(
-    <div style={{display:'flex',minHeight:'100vh',background:'#08060A',fontFamily:'-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif',overflowX:'hidden',width:'100%',position:'relative'}}>
+    <div style={{display:'flex',minHeight:'100vh',background:'#0B0A10',fontFamily:'-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif',overflowX:'hidden',width:'100%',position:'relative'}}>
       <style dangerouslySetInnerHTML={{__html:CSS}}/>
       <PainelSidebar nome={nome} tituloMobile="Novo agendamento"/>
       <div className="psb-main">
@@ -185,8 +185,8 @@ export default function NovoAgendamento(){
             <div style={{width:'100%'}}>
               {/* Bloco 1 */}
               <div className="crd" style={{padding:'22px',marginBottom:'14px'}}>
-                <p style={{fontSize:'13px',fontWeight:700,color:'#EC4899',marginBottom:'14px',display:'flex',alignItems:'center',gap:'7px'}}>
-                  <span style={{background:'rgba(236,72,153,.18)',borderRadius:'6px',padding:'2px 9px',fontSize:'11px'}}>1</span>Cliente / Paciente
+                <p style={{fontSize:'13px',fontWeight:700,color:'#C4B5FD',marginBottom:'14px',display:'flex',alignItems:'center',gap:'7px'}}>
+                  <span style={{background:'rgba(149,82,245,.18)',borderRadius:'6px',padding:'2px 9px',fontSize:'11px'}}>1</span>Cliente / Paciente
                 </p>
                 <div style={{position:'relative',marginBottom:'12px'}}>
                   <label className="lbl">Nome *</label>
@@ -195,11 +195,11 @@ export default function NovoAgendamento(){
                     onFocus={()=>busca.length>1&&setShowSug(true)}
                     onBlur={()=>setTimeout(()=>setShowSug(false),150)}/>
                   {showSug&&sug.length>0&&(
-                    <div style={{position:'absolute',top:'calc(100% + 4px)',left:0,right:0,background:'rgba(24,16,27,.98)',border:'1.5px solid rgba(236,72,153,.28)',borderRadius:'12px',zIndex:50,overflow:'hidden',boxShadow:'0 16px 40px rgba(0,0,0,.55)'}}>
+                    <div style={{position:'absolute',top:'calc(100% + 4px)',left:0,right:0,background:'rgba(24,16,27,.98)',border:'1.5px solid rgba(149,82,245,.28)',borderRadius:'12px',zIndex:50,overflow:'hidden',boxShadow:'0 16px 40px rgba(0,0,0,.55)'}}>
                       {sug.map((c:any)=>(
                         <div key={c.id} onMouseDown={()=>selCli(c)}
                           style={{padding:'10px 14px',fontSize:'13px',color:'#B8AAB8',cursor:'pointer',borderBottom:'1px solid rgba(255,255,255,.05)',display:'flex',alignItems:'center',gap:'10px'}}
-                          onMouseEnter={e=>(e.currentTarget.style.background='rgba(236,72,153,.12)')}
+                          onMouseEnter={e=>(e.currentTarget.style.background='rgba(149,82,245,.12)')}
                           onMouseLeave={e=>(e.currentTarget.style.background='transparent')}>
                           <div style={{width:'28px',height:'28px',borderRadius:'50%',background:AV,display:'flex',alignItems:'center',justifyContent:'center',fontSize:'12px',fontWeight:700,color:'#fff',flexShrink:0}}>{c.nome.charAt(0).toUpperCase()}</div>
                           <div><p style={{fontWeight:600,color:'#F8F4F7',fontSize:'13px'}}>{c.nome}</p>{c.whatsapp&&<p style={{fontSize:'11px',color:'#B8AAB8'}}>{c.whatsapp}</p>}</div>
@@ -215,8 +215,8 @@ export default function NovoAgendamento(){
               </div>
               {/* Bloco 2 */}
               <div className="crd" style={{padding:'22px',marginBottom:'14px'}}>
-                <p style={{fontSize:'13px',fontWeight:700,color:'#EC4899',marginBottom:'14px',display:'flex',alignItems:'center',gap:'7px'}}>
-                  <span style={{background:'rgba(236,72,153,.18)',borderRadius:'6px',padding:'2px 9px',fontSize:'11px'}}>2</span>Serviço e profissional
+                <p style={{fontSize:'13px',fontWeight:700,color:'#C4B5FD',marginBottom:'14px',display:'flex',alignItems:'center',gap:'7px'}}>
+                  <span style={{background:'rgba(149,82,245,.18)',borderRadius:'6px',padding:'2px 9px',fontSize:'11px'}}>2</span>Serviço e profissional
                 </p>
                 <div className="fg2" style={{marginBottom:'12px'}}>
                   <div><label className="lbl">Serviço / Procedimento</label>
@@ -242,12 +242,12 @@ export default function NovoAgendamento(){
               </div>
               {/* Bloco 3 */}
               <div className="crd" style={{padding:'22px',marginBottom:'14px'}}>
-                <p style={{fontSize:'13px',fontWeight:700,color:'#EC4899',marginBottom:'14px',display:'flex',alignItems:'center',gap:'7px'}}>
-                  <span style={{background:'rgba(236,72,153,.18)',borderRadius:'6px',padding:'2px 9px',fontSize:'11px'}}>3</span>Data e horário
+                <p style={{fontSize:'13px',fontWeight:700,color:'#C4B5FD',marginBottom:'14px',display:'flex',alignItems:'center',gap:'7px'}}>
+                  <span style={{background:'rgba(149,82,245,.18)',borderRadius:'6px',padding:'2px 9px',fontSize:'11px'}}>3</span>Data e horário
                 </p>
                 <div className="fg2" style={{marginBottom:'14px'}}>
                   <div><label className="lbl">Data *</label><input className="inp" type="date" value={data} onChange={e=>setData(e.target.value)}/></div>
-                  <div><label className="lbl">Horário *</label>{loadHoras?<p style={{fontSize:12,color:'#B8AAB8',marginTop:4}}>Carregando horarios...</p>:<div style={{display:'grid',gridTemplateColumns:'repeat(3,1fr)',gap:8,marginTop:4}}>{(['08:00','08:30','09:00','09:30','10:00','10:30','11:00','11:30','12:00','12:30','13:00','13:30','14:00','14:30','15:00','15:30','16:00','16:30','17:00','17:30','18:00']).map((h:string)=>{const ocup=horasOcupadas.includes(h);const sel=hora===h;return <button key={h} type="button" disabled={ocup} onClick={()=>!ocup&&setHora(h)} style={{padding:'10px 4px',borderRadius:10,fontSize:12,fontWeight:600,cursor:ocup?'not-allowed':'pointer',fontFamily:'inherit',minHeight:40,border:'1px solid '+(sel?'rgba(255,255,255,.12)':ocup?'#2A1A2F':'rgba(236,72,153,.25)'),background:sel?'linear-gradient(135deg,#EC4899,#D946EF,#8B5CF6)':ocup?'rgba(24,16,27,.45)':'rgba(24,16,27,.85)',color:sel?'#fff':ocup?'#B8AAB8':'#B8AAB8',opacity:ocup?.55:1}}>{h}{ocup&&<span style={{display:'block',fontSize:9,color:'#EF4444'}}>ocupado</span>}</button>})}</div>}</div>
+                  <div><label className="lbl">Horário *</label>{loadHoras?<p style={{fontSize:12,color:'#B8AAB8',marginTop:4}}>Carregando horarios...</p>:<div style={{display:'grid',gridTemplateColumns:'repeat(3,1fr)',gap:8,marginTop:4}}>{(['08:00','08:30','09:00','09:30','10:00','10:30','11:00','11:30','12:00','12:30','13:00','13:30','14:00','14:30','15:00','15:30','16:00','16:30','17:00','17:30','18:00']).map((h:string)=>{const ocup=horasOcupadas.includes(h);const sel=hora===h;return <button key={h} type="button" disabled={ocup} onClick={()=>!ocup&&setHora(h)} style={{padding:'10px 4px',borderRadius:10,fontSize:12,fontWeight:600,cursor:ocup?'not-allowed':'pointer',fontFamily:'inherit',minHeight:40,border:'1px solid '+(sel?'rgba(255,255,255,.12)':ocup?'#2A1A2F':'rgba(149,82,245,.25)'),background:sel?'#332843':ocup?'rgba(24,16,27,.45)':'rgba(24,16,27,.85)',color:sel?'#fff':ocup?'#B8AAB8':'#B8AAB8',opacity:ocup?.55:1}}>{h}{ocup&&<span style={{display:'block',fontSize:9,color:'#EF4444'}}>ocupado</span>}</button>})}</div>}</div>
                 </div>
                 <label className="lbl">Status inicial</label>
                 <div style={{display:'flex',gap:'6px',flexWrap:'wrap'}}>
@@ -261,8 +261,8 @@ export default function NovoAgendamento(){
               </div>
               {/* Bloco 4 */}
               <div className="crd" style={{padding:'22px'}}>
-                <p style={{fontSize:'13px',fontWeight:700,color:'#EC4899',marginBottom:'14px',display:'flex',alignItems:'center',gap:'7px'}}>
-                  <span style={{background:'rgba(236,72,153,.18)',borderRadius:'6px',padding:'2px 9px',fontSize:'11px'}}>4</span>Observações
+                <p style={{fontSize:'13px',fontWeight:700,color:'#C4B5FD',marginBottom:'14px',display:'flex',alignItems:'center',gap:'7px'}}>
+                  <span style={{background:'rgba(149,82,245,.18)',borderRadius:'6px',padding:'2px 9px',fontSize:'11px'}}>4</span>Observações
                 </p>
                 <textarea className="inp" rows={3} placeholder="Informações adicionais sobre o atendimento..." value={obs} onChange={e=>setObs(e.target.value)} style={{height:'auto',padding:'12px 14px',resize:'none',lineHeight:1.6}}/>
               </div>

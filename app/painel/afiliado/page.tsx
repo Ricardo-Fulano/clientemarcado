@@ -1,17 +1,21 @@
 'use client'
-import { useEffect, useState } from 'react'
-import Link from 'next/link'
+import { useEffect, useState, type ReactNode } from 'react'
+import PainelSidebar from '../../components/PainelSidebar'
+import InicioIcon from '../../components/InicioIcon'
+import { useIdiomaGlobal } from '../../components/IdiomaProviderGlobal'
+import { texto45, competencia45, moeda45 } from '../../lib/i18n-global/parceiros-45'
+import '../parceiros-premium-45.css'
+import './afiliado-premium-45a1.css'
 import { supabase } from '../../lib/supabase'
 import { normalizarPlano, obterNomePlano } from '../../lib/planos'
 
-const fBRL = (v: number) => `R$ ${(v || 0).toLocaleString('pt-BR', { minimumFractionDigits: 2 })}`
-const fData = (iso: string | null) => iso ? new Date(iso).toLocaleDateString('pt-BR') : '—'
+export default function PainelAfiliado() {
+  const { idioma } = useIdiomaGlobal()
+  const tr = (text: string) => texto45(idioma, text)
+const fBRL = (v: number) => moeda45(idioma, v)
+const fData = (iso: string | null) => iso ? new Date(iso).toLocaleDateString(idioma) : '—'
 
-function labelCompetencia(competencia: string) {
-  const [ano, mes] = competencia.split('-')
-  const nomes = ['Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho', 'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro']
-  return `${nomes[parseInt(mes, 10) - 1]}/${ano}`
-}
+function labelCompetencia(competencia: string) { return competencia45(idioma, competencia) }
 
 function labelStatusAcesso(s: string | null) {
   if (s === 'ativo') return { texto: 'Ativo', cor: '#22C55E', bg: 'rgba(34,197,94,.12)', borda: 'rgba(34,197,94,.24)' }
@@ -39,22 +43,22 @@ function textoProgresso(ind: any): { principal: string; secundario: string | nul
   if (ind.cicloCobranca === 'mensal') {
     const restantes = Math.max(12 - qtd, 0)
     return {
-      principal: `${qtd} de 12 pagamentos elegíveis`,
-      secundario: `Até ${restantes} pagamento${restantes !== 1 ? 's' : ''} ${restantes !== 1 ? 'adicionais' : 'adicional'} enquanto o cliente permanecer elegível.`,
+      principal: tr('{n} de 12 pagamentos elegíveis').replace('{n}', String(qtd)),
+      secundario: tr('Pagamentos adicionais possíveis: {n}, se elegível.').replace('{n}', String(restantes)),
     }
   }
   if (ind.cicloCobranca === 'anual') {
     return {
-      principal: `${qtd} pagamento${qtd !== 1 ? 's' : ''} anual${qtd !== 1 ? 'is' : ''}`,
-      secundario: ind.elegivelAteExclusivo ? `Elegível até ${fData(ind.elegivelAteExclusivo)}` : null,
+      principal: tr('Pagamentos anuais: {n}').replace('{n}', String(qtd)),
+      secundario: ind.elegivelAteExclusivo ? tr('Elegível até {n}').replace('{n}', fData(ind.elegivelAteExclusivo)) : null,
     }
   }
   // Ciclo desconhecido (registros antigos/teste, ou billing_cycle ainda nao preenchido no
   // momento do pagamento) - contagem generica, nunca nomeada como "mensalidades".
-  return { principal: qtd === 1 ? '1 comissão gerada' : `${qtd} comissões geradas`, secundario: null }
+  return { principal: tr('Comissões geradas: {n}').replace('{n}', String(qtd)), secundario: null }
 }
 
-export default function PainelAfiliado() {
+
   const [carregando, setCarregando] = useState(true)
   const [erro, setErro] = useState('')
   const [dados, setDados] = useState<any>(null)
@@ -99,33 +103,43 @@ export default function PainelAfiliado() {
     setCarregando(false)
   }
 
-  function copiar(texto: string, msg: string) {
-    navigator.clipboard.writeText(texto)
-    setMsgCopiado(msg)
+  async function copiar(texto: string, msg: string) {
+    try { await navigator.clipboard.writeText(texto); setMsgCopiado(msg) } catch { setMsgCopiado('Não foi possível copiar.') }
     setTimeout(() => setMsgCopiado(''), 2500)
   }
 
-  if (carregando) {
-    return (
-      <div style={{ padding: '28px 32px', maxWidth: '1200px' }}>
+  // Afiliados sem MiniPage mantêm a experiência independente: /painel pode redirecionar para cá.
+  // Para contas com perfil próprio, reutiliza exatamente a navegação do restante do Dashboard.
+  function shell(content: ReactNode) {
+    return <div className="mp45a-shell">
+      {temMiniPage === true && <PainelSidebar tituloMobile={tr("Meu painel de afiliado")} />}
+      <div className={temMiniPage === true ? 'psb-main' : 'mp45a-standalone'}>
+        <main className="mp45-aff mp45a-content">{content}</main>
+      </div>
+    </div>
+  }
+
+  if (carregando || temMiniPage === null) {
+    return shell(
+      <div aria-busy="true">
         <div style={{ height: '26px', width: '220px', background: 'rgba(255,255,255,.05)', borderRadius: '8px', marginBottom: '28px' }} />
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(150px,1fr))', gap: '12px' }}>
-          {[0, 1, 2, 3, 4].map(i => <div key={i} style={{ height: '84px', background: 'rgba(24,16,27,.6)', border: '1.5px solid rgba(236,72,153,.16)', borderRadius: '16px' }} />)}
+          {[0, 1, 2, 3, 4].map(i => <div key={i} style={{ height: '84px', background: 'rgba(23,21,30,.6)', border: '1.5px solid rgba(201,250,69,.16)', borderRadius: '16px' }} />)}
         </div>
       </div>
     )
   }
 
   if (erro) {
-    return (
-      <div style={{ padding: '28px 32px', maxWidth: '600px' }}>
-        <p style={{ fontSize: '18px', fontWeight: 800, color: '#F8F4F7', marginBottom: '10px' }}>Meu painel de afiliado</p>
-        <p style={{ fontSize: '14px', color: '#F87171' }}>{erro}</p>
+    return shell(
+      <div role="alert" className="mp45a-error">
+        <p style={{ fontSize: '18px', fontWeight: 800, color: '#F8F4F7', marginBottom: '10px' }}>{tr("Meu painel de afiliado")}</p>
+        <p style={{ fontSize: '14px', color: '#F87171' }}>{tr(erro)}</p>
       </div>
     )
   }
 
-  if (!dados) return null
+  if (!dados) return shell(null)
 
   const { parceiro, resumo, indicacoes, comissoes, repasses } = dados
 
@@ -149,46 +163,53 @@ export default function PainelAfiliado() {
   const comissoesFiltradas = filtroPlano === 'all' ? comissoes : comissoes.filter((c: any) => normalizarPlano(c.planoTipo) === filtroPlano)
   const linkIndicacao = `${typeof window !== 'undefined' ? window.location.origin : ''}/?cupom=${encodeURIComponent(parceiro.cupom)}`
 
-  return (
-    <div style={{ padding: '28px 32px', maxWidth: '1200px' }}>
-      {temMiniPage === true && (
-        <Link href="/painel" style={{ display: 'inline-block', fontSize: '12.5px', color: '#B8AAB8', marginBottom: '10px', textDecoration: 'none' }}>← Voltar ao painel</Link>
-      )}
-      <p style={{ fontSize: '20px', fontWeight: 800, color: '#F8F4F7', marginBottom: '4px' }}>Meu painel de afiliado</p>
-      <p style={{ fontSize: '13px', color: '#B8AAB8', marginBottom: '18px' }}>Acompanhe suas indicações, comissões e repasses.</p>
+  return shell(
+    <>
+      <header className="mp45a-heading">
+        <div><h1 className="mp45-title">{tr("Meu painel de afiliado")}</h1>
+        <p>{tr("Acompanhe suas indicações, comissões e repasses.")}</p></div>
+      </header>
 
       {!parceiro.ativo && (
         <div style={{ background: 'rgba(250,204,21,.08)', border: '1px solid rgba(250,204,21,.28)', borderRadius: '12px', padding: '12px 16px', marginBottom: '18px' }}>
-          <p style={{ fontSize: '13px', fontWeight: 700, color: '#FACC15', marginBottom: '2px' }}>Parceria inativa</p>
-          <p style={{ fontSize: '12.5px', color: '#B8AAB8' }}>Novas indicações estão desabilitadas, mas seu histórico e repasses continuam disponíveis.</p>
+          <p style={{ fontSize: '13px', fontWeight: 700, color: '#FACC15', marginBottom: '2px' }}>{tr("Parceria inativa")}</p>
+          <p style={{ fontSize: '12.5px', color: '#BDB9C5' }}>{tr("Novas indicações estão desabilitadas, mas seu histórico e repasses continuam disponíveis.")}</p>
         </div>
       )}
 
-      <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap', alignItems: 'center', marginBottom: '20px' }}>
-        <span style={{ fontSize: '12px', fontWeight: 800, color: '#EC4899', background: 'rgba(236,72,153,.12)', border: '1px solid rgba(236,72,153,.28)', padding: '5px 12px', borderRadius: '8px' }}>Cupom: {parceiro.cupom}</span>
-        {parceiro.ativo && <button className="btn-s" onClick={() => copiar(parceiro.cupom, 'Cupom copiado!')}>Copiar cupom</button>}
-        {parceiro.ativo && <button className="btn-s" onClick={() => copiar(linkIndicacao, 'Link copiado!')}>Copiar link de indicação</button>}
-        {msgCopiado && <span style={{ fontSize: '12px', color: '#22C55E' }}>{msgCopiado}</span>}
+      <div className="mp45a-overview">
+      <section className="mp45-linkbox mp45a-referral">
+        <div className="mp45a-cardheading"><span className="mp45a-icon"><InicioIcon name="link" /></span><h2>{parceiro.ativo ? tr("Seu link de indicação") : tr("Cupom:").replace(/:$/, '')}</h2></div>
+        {parceiro.ativo && <code className="mp45-url">{linkIndicacao}</code>}
+        <div className="mp45-actions">
+        <span className="mp45a-coupon">{parceiro.ativo && <span>{tr("Cupom:")}{' '}</span>}{parceiro.cupom}</span>
+        {parceiro.ativo && <button className="btn-s" onClick={() => copiar(parceiro.cupom, "Cupom copiado!")}><InicioIcon name="copy" size={15}/>{tr("Copiar cupom")}</button>}
+        {parceiro.ativo && <button className="mp45-primary" onClick={() => copiar(linkIndicacao, "Link copiado!")}><InicioIcon name="copy" size={16}/>{tr("Copiar link de indicação")}</button>}
+        </div>
+        {msgCopiado && <span role="status" style={{ fontSize: '12px', color: msgCopiado === 'Não foi possível copiar.' ? '#F87171' : '#22C55E' }}>{tr(msgCopiado)}</span>}
         {/* Somente leitura. percentualComissao ja vem resolvido pela rota (exatamente 0.2, 0.3 ou null).
             Qualquer outro valor (inclusive null) nao exibe nada - sem fallback para 20% ou 30%. */}
         {(parceiro.percentualComissao === 0.2 || parceiro.percentualComissao === 0.3) && (
-          <span style={{ fontSize: '12px', color: '#C4B5FD' }}>Comissão: {parceiro.percentualComissao === 0.3 ? '30%' : '20%'} sobre pagamentos elegíveis recebidos</span>
+          <p className="mp45a-rate">{tr("Comissão:")}{' '}{parceiro.percentualComissao === 0.3 ? '30%' : '20%'} {tr("sobre pagamentos elegíveis recebidos")}</p>
         )}
+      </section>
+      <section className="mp45a-balance">
+        <div className="mp45a-cardheading"><span className="mp45a-icon"><InicioIcon name="card" /></span><h2>{tr("A receber")}</h2></div>
+        <strong>{fBRL(resumo.aReceber)}</strong>
+        <div className="mp45a-balance-foot"><span>{tr("Total recebido")}</span><b>{fBRL(resumo.totalRecebido)}</b></div>
+      </section>
       </div>
 
-      {/* Cards principais */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(150px,1fr))', gap: '10px', marginBottom: '14px' }}>
+      <div className="mp45a-kpis">
         {[
-          { l: 'Clientes indicados', v: String(resumo.totalIndicados), c: '#B8AAB8' },
-          { l: 'Pagantes', v: String(resumo.pagantes), c: '#22C55E' },
-          { l: 'Comissão deste mês', v: fBRL(resumo.comissaoDesteMes), c: '#EC4899' },
-          { l: 'A receber', v: fBRL(resumo.aReceber), c: '#FACC15' },
-          { l: 'Total recebido', v: fBRL(resumo.totalRecebido), c: '#22C55E' },
+          { l: tr("Clientes indicados"), v: String(resumo.totalIndicados), i: 'users' },
+          { l: tr("Pagantes"), v: String(resumo.pagantes), i: 'user' },
+          { l: tr("Comissão deste mês"), v: fBRL(resumo.comissaoDesteMes), i: 'calendar' },
         ].map(k => (
-          <div key={k.l} style={{ background: '#18101B', border: '1.5px solid #2A1A2F', borderRadius: '14px', padding: '14px' }}>
-            <p style={{ fontSize: '10px', fontWeight: 700, color: '#B8AAB8', textTransform: 'uppercase' as const, letterSpacing: '.05em', marginBottom: '4px' }}>{k.l}</p>
-            <p style={{ fontSize: '17px', fontWeight: 800, color: k.c }}>{k.v}</p>
-          </div>
+          <section key={k.l} className="mp45a-kpi">
+            <div className="mp45a-cardheading"><span className="mp45a-icon"><InicioIcon name={k.i} size={18}/></span><span>{k.l}</span></div>
+            <strong>{k.v}</strong>
+          </section>
         ))}
       </div>
 
@@ -196,73 +217,75 @@ export default function PainelAfiliado() {
 
       {/* Desempenho por plano - compacto, nao compete visualmente com os cards principais */}
       {desempenhoPorPlano.length > 0 && (
-        <div style={{ marginBottom: '18px' }}>
-          <p style={{ fontSize: '11px', fontWeight: 700, color: '#B8AAB8', textTransform: 'uppercase' as const, letterSpacing: '.05em', marginBottom: '8px' }}>Desempenho por plano</p>
-          <div style={{ display: 'flex', gap: '8px', overflowX: 'auto' as const, paddingBottom: '4px' }}>
+        <details className="mp45-details"><summary>{tr("Desempenho por plano")}</summary>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(min(100%,155px),1fr))', gap: '8px', paddingTop: '12px' }}>
             {desempenhoPorPlano.map(p => (
-              <div key={p.chave} style={{ flexShrink: 0, minWidth: '160px', background: 'rgba(24,16,27,.5)', border: '1px solid #2A1A2F', borderRadius: '10px', padding: '10px 12px' }}>
+              <div key={p.chave} style={{ minWidth: 0, background: 'rgba(23,21,30,.5)', border: '1px solid #302D38', borderRadius: '10px', padding: '10px 12px' }}>
                 <p style={{ fontSize: '12px', fontWeight: 700, color: '#F8F4F7', marginBottom: '4px' }}>{p.nome}</p>
-                <p style={{ fontSize: '11px', color: '#B8AAB8' }}>{p.indicados} indicado{p.indicados !== 1 ? 's' : ''} · {p.pagantes} pagante{p.pagantes !== 1 ? 's' : ''}</p>
-                <p style={{ fontSize: '12px', color: '#EC4899', fontWeight: 700 }}>{fBRL(p.comissao)}</p>
+                <p style={{ fontSize: '11px', color: '#BDB9C5' }}>{tr('Indicações')}: {p.indicados} · {tr('Pagantes')}: {p.pagantes}</p>
+                <p style={{ fontSize: '12px', color: '#C9FA45', fontWeight: 700 }}>{fBRL(p.comissao)}</p>
               </div>
             ))}
           </div>
-        </div>
+        </details>
       )}
 
-      {/* Filtro por plano - compartilhado entre Clientes e Comissoes, nunca aplicado a Repasses */}
+      {/* Abas */}
+      <div className="mp45a-history">
+      <div className="mp45a-tabs">
+        {(['clientes', 'comissoes', 'repasses'] as const).map(a => (
+          <button key={a} onClick={() => setAba(a)}
+            className="mp45-tab" aria-pressed={aba === a}
+            style={{ padding: '8px 18px', borderRadius: '10px', border: '1px solid ' + (aba === a ? '#536B25' : '#302D38'), cursor: 'pointer', fontFamily: 'inherit', fontSize: '13px', fontWeight: 600, background: aba === a ? '#22291A' : '#17151E', color: aba === a ? '#C9FA45' : '#BDB9C5' }}>
+            <InicioIcon name={a === 'clientes' ? 'users' : a === 'comissoes' ? 'chart' : 'card'} size={17}/>
+            {a === 'clientes' ? tr("Clientes") : a === 'comissoes' ? tr("Comissões") : tr("Repasses")}
+          </button>
+        ))}
+      </div>
+
+      {aba !== 'repasses' && (
       <div style={{ marginBottom: '14px' }}>
-        <label style={{ display: 'block', fontSize: '10px', fontWeight: 700, color: '#B8AAB8', textTransform: 'uppercase' as const, letterSpacing: '.05em', marginBottom: '5px' }}>Plano</label>
-        <select value={filtroPlano} onChange={e => setFiltroPlano(e.target.value as any)}
-          style={{ background: 'rgba(24,16,27,.92)', border: '1px solid #2A1A2F', borderRadius: '10px', padding: '8px 12px', color: '#F8F4F7', fontSize: '13px', fontFamily: 'inherit' }}>
-          <option value="all">Todos os planos</option>
+        <label htmlFor="mp45a-plan" style={{ display: 'block', fontSize: '10px', fontWeight: 700, color: '#BDB9C5', textTransform: 'uppercase' as const, letterSpacing: '.05em', marginBottom: '5px' }}>{tr("Plano")}</label>
+        <select id="mp45a-plan" value={filtroPlano} onChange={e => setFiltroPlano(e.target.value as any)}
+          style={{ background: 'rgba(23,21,30,.92)', border: '1px solid #302D38', borderRadius: '10px', padding: '8px 12px', color: '#F8F4F7', fontSize: '13px', fontFamily: 'inherit' }}>
+          <option value="all">{tr("Todos os planos")}</option>
           {(['minipage', 'agenda', 'loja', 'essencial', 'equipe'] as const).map(chave => (
             <option key={chave} value={chave}>{obterNomePlano(chave)}</option>
           ))}
         </select>
       </div>
-
-      {/* Abas */}
-      <div style={{ display: 'flex', gap: '8px', marginBottom: '20px' }}>
-        {(['clientes', 'comissoes', 'repasses'] as const).map(a => (
-          <button key={a} onClick={() => setAba(a)}
-            className={aba === a ? '' : 'btn-s'}
-            style={{ padding: '8px 18px', borderRadius: '10px', border: aba === a ? 'none' : undefined, cursor: 'pointer', fontFamily: 'inherit', fontSize: '13px', fontWeight: 600, background: aba === a ? 'linear-gradient(135deg,#EC4899,#D946EF,#8B5CF6)' : undefined, color: aba === a ? '#fff' : undefined }}>
-            {a === 'clientes' ? 'Clientes' : a === 'comissoes' ? 'Comissões' : 'Repasses'}
-          </button>
-        ))}
-      </div>
+      )}
 
       {aba === 'clientes' && (
         indicacoesFiltradas.length === 0 ? (
-          <p style={{ fontSize: '13px', color: '#B8AAB8', padding: '20px 0', textAlign: 'center' as const }}>Nenhum cliente indicado ainda.</p>
+          <p style={{ fontSize: '13px', color: '#BDB9C5', padding: '20px 0', textAlign: 'center' as const }}>{tr("Nenhum cliente indicado ainda.")}</p>
         ) : (
           <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
             {indicacoesFiltradas.map((ind: any) => {
               const st = labelStatusAcesso(ind.statusAcesso)
               return (
-                <div key={ind.id} style={{ border: '1px solid #2A1A2F', borderRadius: '14px', padding: '14px 16px', background: 'rgba(24,16,27,.5)' }}>
+                <div key={ind.id} className="mp45a-record" style={{ border: '1px solid #302D38', borderRadius: '14px', padding: '14px 16px', background: 'rgba(23,21,30,.5)' }}>
                   <div style={{ display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: '10px' }}>
                     <div>
                       <p style={{ fontSize: '14px', fontWeight: 700, color: '#F8F4F7' }}>{ind.nomeNegocio || ind.nomeResponsavel || '—'}</p>
                       <div style={{ display: 'flex', gap: '6px', marginTop: '4px', flexWrap: 'wrap' }}>
-                        <span className="badge" style={{ background: 'rgba(139,92,246,.12)', border: '1px solid rgba(139,92,246,.26)', color: '#C4B5FD' }}>Plano escolhido: {ind.planoTipo ? obterNomePlano(normalizarPlano(ind.planoTipo)) : '—'}</span>
-                        {ind.primeiroPagamento ? <span className="badge" style={{ background: 'rgba(34,197,94,.12)', color: '#22C55E' }}>Pagamento registrado</span> : <span className="badge" style={{ background: 'rgba(250,204,21,.12)', color: '#FACC15' }}>Sem pagamento confirmado para comissão</span>}
-                        {st && <span className="badge" style={{ background: st.bg, border: `1px solid ${st.borda}`, color: st.cor }}>{st.texto}</span>}
+                        <span className="badge" style={{ background: 'rgba(201,250,69,.12)', border: '1px solid rgba(201,250,69,.26)', color: '#C9FA45' }}>{tr("Plano escolhido:")}{' '}{ind.planoTipo ? obterNomePlano(normalizarPlano(ind.planoTipo)) : '—'}</span>
+                        {ind.primeiroPagamento ? <span className="badge" style={{ background: 'rgba(34,197,94,.12)', color: '#22C55E' }}>{tr("Pagamento registrado")}</span> : <span className="badge" style={{ background: 'rgba(250,204,21,.12)', color: '#FACC15' }}>{tr("Sem pagamento confirmado para comissão")}</span>}
+                        {st && <span className="badge" style={{ background: st.bg, border: `1px solid ${st.borda}`, color: st.cor }}>{tr(st.texto)}</span>}
                       </div>
-                      <p style={{ fontSize: '11px', color: '#B8AAB8', marginTop: '6px' }}>Cadastro: {fData(ind.createdAt)} · 1º pagamento: {fData(ind.primeiroPagamento)} · Último: {fData(ind.ultimoPagamento)}</p>
+                      <p style={{ fontSize: '11px', color: '#BDB9C5', marginTop: '6px' }}>{tr("Cadastro:")}{' '}{fData(ind.createdAt)} {tr("· 1º pagamento:")}{' '}{fData(ind.primeiroPagamento)} {tr("· Último:")}{' '}{fData(ind.ultimoPagamento)}</p>
                     </div>
-                    <div style={{ textAlign: 'right' as const, maxWidth: '220px' }}>
+                    <div className="mp45-aff-amount" style={{ textAlign: 'right' as const, maxWidth: '220px' }}>
                       {(() => {
                         const prog = textoProgresso(ind)
                         return (
                           <>
-                            <p style={{ fontSize: '11px', color: '#B8AAB8' }}>{prog.principal}</p>
-                            {prog.secundario && <p style={{ fontSize: '10px', color: '#8a7c8a', marginTop: '1px' }}>{prog.secundario}</p>}
+                            <p style={{ fontSize: '11px', color: '#BDB9C5' }}>{prog.principal}</p>
+                            {prog.secundario && <p style={{ fontSize: '10px', color: '#A39EAC', marginTop: '1px' }}>{prog.secundario}</p>}
                           </>
                         )
                       })()}
-                      <p style={{ fontSize: '14px', color: '#EC4899', fontWeight: 800, marginTop: '2px' }}>{fBRL(ind.comissaoAcumulada)}</p>
+                      <p style={{ fontSize: '14px', color: '#C9FA45', fontWeight: 800, marginTop: '2px' }}>{fBRL(ind.comissaoAcumulada)}</p>
                     </div>
                   </div>
                 </div>
@@ -274,20 +297,20 @@ export default function PainelAfiliado() {
 
       {aba === 'comissoes' && (
         comissoesFiltradas.length === 0 ? (
-          <p style={{ fontSize: '13px', color: '#B8AAB8', padding: '20px 0', textAlign: 'center' as const }}>Nenhuma comissão gerada ainda.</p>
+          <p style={{ fontSize: '13px', color: '#BDB9C5', padding: '20px 0', textAlign: 'center' as const }}>{tr("Nenhuma comissão gerada ainda.")}</p>
         ) : (
           <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
             {comissoesFiltradas.map((c: any) => {
               const st = labelStatusComissao(c.status)
               return (
-                <div key={c.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '10px', padding: '12px 14px', border: '1px solid #2A1A2F', borderRadius: '12px', background: 'rgba(24,16,27,.4)', flexWrap: 'wrap' }}>
+                <div key={c.id} className="mp45a-record" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '10px', padding: '12px 14px', border: '1px solid #302D38', borderRadius: '12px', background: 'rgba(23,21,30,.4)', flexWrap: 'wrap' }}>
                   <div>
                     <p style={{ fontSize: '12px', color: '#F8F4F7', fontWeight: 600 }}>{fData(c.dataPagamentoCliente)} · {obterNomePlano(normalizarPlano(c.planoTipo))}</p>
-                    <p style={{ fontSize: '11px', color: '#B8AAB8' }}>{labelCompetencia(c.competencia)} · Pago: {fBRL(Number(c.valorPago))} · Ciclo: {labelCiclo(c.cicloCobranca)}</p>
+                    <p style={{ fontSize: '11px', color: '#BDB9C5' }}>{labelCompetencia(c.competencia)} {tr("· Pago:")}{' '}{fBRL(Number(c.valorPago))} {tr("· Ciclo:")}{' '}{tr(labelCiclo(c.cicloCobranca))}</p>
                   </div>
                   <div style={{ textAlign: 'right' as const }}>
-                    <p style={{ fontSize: '13px', color: '#EC4899', fontWeight: 700 }}>{fBRL(Number(c.valorComissao))}</p>
-                    <p style={{ fontSize: '11px', color: st.cor }}>{st.texto}</p>
+                    <p style={{ fontSize: '13px', color: '#C9FA45', fontWeight: 700 }}>{fBRL(Number(c.valorComissao))}</p>
+                    <p style={{ fontSize: '11px', color: st.cor }}>{tr(st.texto)}</p>
                   </div>
                 </div>
               )
@@ -298,14 +321,14 @@ export default function PainelAfiliado() {
 
       {aba === 'repasses' && (
         repasses.length === 0 ? (
-          <p style={{ fontSize: '13px', color: '#B8AAB8', padding: '20px 0', textAlign: 'center' as const }}>Nenhum repasse registrado ainda.</p>
+          <p style={{ fontSize: '13px', color: '#BDB9C5', padding: '20px 0', textAlign: 'center' as const }}>{tr("Nenhum repasse registrado ainda.")}</p>
         ) : (
           <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
             {repasses.map((r: any) => (
-              <div key={r.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '10px', padding: '12px 14px', border: '1px solid #2A1A2F', borderRadius: '12px', background: 'rgba(24,16,27,.4)', flexWrap: 'wrap' }}>
+              <div key={r.id} className="mp45a-record" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '10px', padding: '12px 14px', border: '1px solid #302D38', borderRadius: '12px', background: 'rgba(23,21,30,.4)', flexWrap: 'wrap' }}>
                 <div>
                   <p style={{ fontSize: '13px', fontWeight: 700, color: '#F8F4F7' }}>{labelCompetencia(r.competencia)}</p>
-                  <p style={{ fontSize: '11px', color: '#B8AAB8' }}>{r.qtdComissoes} comissõe{r.qtdComissoes !== 1 ? 's' : ''} · Pago em {fData(r.dataRepasse)}</p>
+                  <p style={{ fontSize: '11px', color: '#BDB9C5' }}>{tr('Comissões')}: {r.qtdComissoes} {tr("· Pago em")}{' '}{fData(r.dataRepasse)}</p>
                 </div>
                 <p style={{ fontSize: '14px', color: '#22C55E', fontWeight: 800 }}>{fBRL(Number(r.valorTotal))}</p>
               </div>
@@ -313,6 +336,7 @@ export default function PainelAfiliado() {
           </div>
         )
       )}
-    </div>
+      </div>
+    </>
   )
 }

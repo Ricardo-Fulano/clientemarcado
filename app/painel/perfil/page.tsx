@@ -1,867 +1,134 @@
 'use client'
-import { useEffect, useState, useRef } from 'react'
+import { useEffect, useRef, useState, type MouseEvent } from 'react'
+import Link from 'next/link'
+import { ArrowUp, ArrowDown, Camera, Check, ChevronRight, Copy, ExternalLink, Image, Link2, Lock, Music, Palette, Play, ShoppingBag, Star, Calendar, Images, LayoutGrid, UserRound } from 'lucide-react'
 import { supabase } from '../../lib/supabase'
 import { garantirPerfilNoServidor } from '../../lib/garantir-perfil-cliente'
-import { permiteDestaques, permiteVideos, permiteAgendaEventos, obterLimiteLinksRapidos, obterLimiteCatalogos, permiteSpotify, permiteAlbuns, permiteCardsVisuais, podeUsarCatalogo } from '../../lib/planos'
-import { ORDEM_PADRAO_SECOES, resolverOrdemPagina } from '../../lib/ordemPagina'
-import Link from 'next/link'
-import { Copy, Check, ExternalLink, UploadCloud, ArrowUp, ArrowDown } from 'lucide-react'
+import { permiteDestaques, permiteVideos, permiteAgendaEventos, obterLimiteCatalogos, podeUsarCatalogo, permiteSpotify, permiteAlbuns, permiteCardsVisuais, ehPlanoFree } from '../../lib/planos'
+import { resolverOrdemPagina } from '../../lib/ordemPagina'
 import PainelSidebar from '@/app/components/PainelSidebar'
+import { useIdiomaGlobal } from '@/app/components/IdiomaProviderGlobal'
+import { editorTexto } from '../../lib/i18n-global/editor-33'
+import './editor-33.css'
 
-const G='#C9FA45'
-const AV='linear-gradient(135deg,#6D43B8,#8B5CF6)'
-
-const DIAS=['Dom','Seg','Ter','Qua','Qui','Sex','Sáb']
-
-// Compatibilidade com valores antigos salvos no banco (nao apaga dados, so traduz visualmente)
-const TEMA_LEGADO: Record<string,string> = {padrao:'modelo1', beleza:'modelo2', barbearia:'modelo3', minimal:'modelo4', saude:'modelo5'}
-function resolverTema(id:string){ return TEMA_LEGADO[id] || id }
-
-const TEMA_CORES: Record<string, {primary:string;secondary:string;accent:string;border:string;bg:string;text:string;btnText:string}> = {
-  modelo1: {primary:'#FF4FA3',secondary:'#D946EF',accent:'#EC4899',border:'rgba(255,79,163,.38)', bg:'rgba(255,79,163,.10)', text:'#FF8FC4', btnText:'#fff'},
-  modelo2: {primary:'#EDEDF0',secondary:'#A1A1AA',accent:'#D4D4D8',border:'rgba(237,237,240,.30)', bg:'rgba(237,237,240,.10)', text:'#EDEDF0', btnText:'#0A0A0B'},
-  modelo3: {primary:'#E8A672',secondary:'#B87D4E',accent:'#F0C29A',border:'rgba(232,166,114,.34)', bg:'rgba(232,166,114,.10)', text:'#F0C29A', btnText:'#1A0F06'},
-  modelo4: {primary:'#D4AF37',secondary:'#9C7A2F',accent:'#F0D98A',border:'rgba(212,175,55,.38)', bg:'rgba(212,175,55,.10)', text:'#F0D98A', btnText:'#1A140A'},
-  modelo5: {primary:'#C97B93',secondary:'#8B5D73',accent:'#DDA0B3',border:'rgba(201,123,147,.38)',bg:'rgba(201,123,147,.10)',text:'#DDA0B3', btnText:'#fff'},
-  modelo6: {primary:'#5FA8A0',secondary:'#3D7871',accent:'#84C2BB',border:'rgba(95,168,160,.38)', bg:'rgba(95,168,160,.10)', text:'#84C2BB', btnText:'#fff'},
-  modelo7: {primary:'#E83E8C',secondary:'#C23F6C',accent:'#F06BA8',border:'rgba(232,62,140,.38)', bg:'rgba(232,62,140,.10)', text:'#F06BA8', btnText:'#fff'},
-  modelo8: {primary:'#C2185B',secondary:'#9D174D',accent:'#E83E8C',border:'rgba(194,24,91,.42)',bg:'rgba(194,24,91,.12)',text:'#E83E8C', btnText:'#fff'},
-  modelo9: {primary:'#B69AF0',secondary:'#8B6FD9',accent:'#D4C2FF',border:'rgba(182,154,240,.38)',bg:'rgba(182,154,240,.10)',text:'#D4C2FF', btnText:'#fff'},
-  modelo10:{primary:'#A67C52',secondary:'#7A5A3A',accent:'#C9A578',border:'rgba(166,124,82,.38)', bg:'rgba(166,124,82,.10)', text:'#C9A578', btnText:'#fff'},
-  modelo11:{primary:'#D4A574',secondary:'#A67849',accent:'#E8C39E',border:'rgba(212,165,116,.38)',bg:'rgba(212,165,116,.10)',text:'#E8C39E', btnText:'#2A1408'},
-  modelo12:{primary:'#3B82F6',secondary:'#2563EB',accent:'#60A5FA',border:'rgba(59,130,246,.38)',bg:'rgba(59,130,246,.10)',text:'#60A5FA', btnText:'#fff'},
-  modelo13:{primary:'#FF1744',secondary:'#D6001C',accent:'#FF6B85',border:'rgba(255,23,68,.42)',bg:'rgba(255,23,68,.14)',text:'#FF6B85', btnText:'#fff'},
-  modelo14:{primary:'#00FF85',secondary:'#00C46B',accent:'#6FFFB0',border:'rgba(0,255,133,.40)',bg:'rgba(0,255,133,.14)',text:'#6FFFB0', btnText:'#042A16'},
-  modelo15:{primary:'#00BFFF',secondary:'#0096D6',accent:'#66D9FF',border:'rgba(0,191,255,.40)',bg:'rgba(0,191,255,.14)',text:'#66D9FF', btnText:'#02202E'},
-  modelo16:{primary:'#FF2DAA',secondary:'#D6008C',accent:'#FF7ACB',border:'rgba(255,45,170,.42)',bg:'rgba(255,45,170,.14)',text:'#FF7ACB', btnText:'#fff'},
-  modelo17:{primary:'#FF7A00',secondary:'#E86200',accent:'#FFB066',border:'rgba(255,122,0,.42)',bg:'rgba(255,122,0,.14)',text:'#FFB066', btnText:'#2E1400'},
-  modelo18:{primary:'#FFD700',secondary:'#E6BE00',accent:'#FFEB80',border:'rgba(255,215,0,.40)',bg:'rgba(255,215,0,.14)',text:'#FFEB80', btnText:'#2E2600'},
-}
-
-const CSS=`
-*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
-html,body{overflow-x:hidden;width:100%;max-width:100%;background:#0B0A10}
-input,select,textarea{color-scheme:dark}
-.banner-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:10px}
-.banner-thumb{position:relative;border-radius:10px;overflow:hidden;border:1.5px solid #40344B;cursor:pointer;aspect-ratio:16/9;background:#21182D;transition:all .18s;padding:0}
-.banner-thumb:hover{border-color:rgba(201,250,69,.45);transform:translateY(-2px);box-shadow:0 8px 20px rgba(0,0,0,.35)}
-.banner-thumb img{width:100%;height:100%;object-fit:cover;display:block}
-.banner-thumb.sel{border-color:#C9FA45;box-shadow:0 0 0 2px rgba(201,250,69,.28),0 8px 20px rgba(201,250,69,.18)}
-.banner-sel-badge{position:absolute;top:5px;right:5px;background:#C9FA45;color:#0B0A10;font-size:9px;font-weight:700;padding:2px 7px;border-radius:999px;letter-spacing:.02em;box-shadow:0 2px 8px rgba(201,250,69,.4)}
-select option{background:#0B0A10;color:#FFFFFF}
-.sb{width:220px;min-height:100vh;background:radial-gradient(circle at top left,rgba(139,92,246,.14),transparent 32%),linear-gradient(180deg,#070F1D,#0B0A10);border-right:1px solid #40344B;display:flex;flex-direction:column;position:fixed;top:0;left:0;z-index:30}
-.sb-logo{padding:20px 16px 16px;border-bottom:1px solid #40344B;display:flex;align-items:center;gap:8px}
-.sb-ic{width:28px;height:28px;border-radius:8px;background:#C9FA45;display:flex;align-items:center;justify-content:center;flex-shrink:0;box-shadow:0 0 22px rgba(201,250,69,.28)}
-.sb nav{flex:1;padding:10px 8px;overflow-y:auto}
-.nl{display:flex;align-items:center;gap:10px;padding:9px 12px;border-radius:8px;margin-bottom:2px;text-decoration:none;font-size:13px;font-weight:500;color:#C5BCD1;transition:all .18s;border:1px solid transparent;white-space:nowrap}
-.nl:hover{background:rgba(201,250,69,.10);color:#FFFFFF;border-color:rgba(201,250,69,.24)}
-.nl.on{background:#C9FA45;color:#0B0A10;font-weight:700;box-shadow:0 0 26px rgba(201,250,69,.28),inset 0 1px 0 rgba(255,255,255,.10);border-color:rgba(255,255,255,.10)}
-.sb-foot{padding:10px;border-top:1px solid #40344B}
-.mob-hdr{display:none;align-items:center;justify-content:space-between;padding:0 16px;height:56px;background:rgba(5,11,22,.94);backdrop-filter:blur(20px);border-bottom:1px solid #40344B;position:sticky;top:0;z-index:20;width:100%}
-.drw{position:fixed;top:0;left:0;bottom:0;width:280px;max-width:85vw;background:linear-gradient(180deg,#070F1D,#0B0A10);z-index:50;transform:translateX(-100%);transition:transform .28s ease;display:flex;flex-direction:column;border-right:1px solid #40344B}
-.drw.open{transform:translateX(0)}
-.ovl{position:fixed;inset:0;background:rgba(0,0,0,.75);z-index:49;opacity:0;pointer-events:none;transition:opacity .28s}
-.ovl.open{opacity:1;pointer-events:auto}
-.main{margin-left:220px;flex:1;min-height:100vh;width:calc(100% - 220px);max-width:calc(100% - 220px)}
-.pg{background:radial-gradient(circle at top left,rgba(149,82,245,.12),transparent 32%),#0B0A10;min-height:100vh;overflow-x:hidden}
-.bdy{max-width:1060px;margin:0 auto;padding:28px 32px 80px;width:100%;box-sizing:border-box}
-.crd{background:radial-gradient(circle at top left,rgba(139,92,246,.08),transparent 38%),linear-gradient(145deg,#21182D,#21182D);border:1.5px solid #40344B;border-radius:18px;padding:24px;margin-bottom:16px;box-shadow:0 20px 48px rgba(0,0,0,.34),inset 0 1px 0 rgba(255,255,255,.04)}
-.inp{width:100%;background:rgba(33,24,45,.88);border:1.5px solid #40344B;border-radius:12px;padding:0 14px;height:48px;font-size:14px;color:#FFFFFF;outline:none;font-family:inherit;transition:border-color .2s,box-shadow .2s;display:block;box-sizing:border-box}
-.inp:focus{border-color:rgba(201,250,69,.55);box-shadow:0 0 0 3px rgba(201,250,69,.12)}
-.lbl{font-size:11px;font-weight:700;color:#C5BCD1;text-transform:uppercase;letter-spacing:.08em;display:block;margin-bottom:7px}
-.fg2{display:grid;grid-template-columns:1fr 1fr;gap:16px}
-.dia-btn{border-radius:8px;padding:8px 12px;font-size:12px;font-weight:700;cursor:pointer;transition:all .18s;font-family:inherit;border:1.5px solid #40344B;background:rgba(33,24,45,.72);color:#C5BCD1}
-.dia-btn.on{background:#C9FA45;color:#0B0A10;border-color:transparent;box-shadow:0 0 14px rgba(201,250,69,.28)}
-.tema-card{background:rgba(33,24,45,.72);border:1.5px solid #40344B;border-radius:14px;padding:14px;cursor:pointer;transition:all .18s;text-align:left;font-family:inherit;width:100%}
-.tema-card.on{border-color:rgba(139,92,246,.55);background:rgba(139,92,246,.10);box-shadow:0 0 18px rgba(139,92,246,.18)}
-.btn-verpag:hover{border-color:rgba(201,250,69,.32)!important;color:#FFFFFF!important}
-@media(max-width:1023px){
-  .sb{display:none!important}.main{margin-left:0!important;width:100%!important;max-width:100%!important}
-  .mob-hdr{display:flex!important}.bdy{padding:14px 16px 80px!important}
-  .fg2{grid-template-columns:1fr!important}
-  .topo-r{flex-direction:column!important;gap:8px!important}
-  .link-btns{flex-direction:column!important}
-  .link-btns a,.link-btns button{width:100%!important;justify-content:center!important}
-  .temas-grid{grid-template-columns:1fr 1fr!important}
-}
-@media(max-width:480px){.temas-grid{grid-template-columns:1fr!important}}
-`
-
+type Dados = { nome:string; slug:string; bio:string; endereco:string; cidade:string; whatsapp:string; instagram:string }
+const vazio:Dados={nome:'',slug:'',bio:'',endereco:'',cidade:'',whatsapp:'',instagram:''}
+type Secao={id:string;titulo?:string;ativo?:boolean;formato?:string}
+type Grupos={destaques:Secao[];cards:Secao[];videos:Secao[]}
+const gruposVazios:Grupos={destaques:[],cards:[],videos:[]}
+type Contagens=Record<string,Record<string,number>|null>
+const tiposVideo=['minipage','agenda','loja','essencial','equipe']
+const slugLimpo=(s:string)=>s.toLowerCase().replace(/\s+/g,'-').replace(/[^a-z0-9-]/g,'')
+const texto=(v:unknown)=>typeof v==='string'?v:''
 export default function Perfil(){
-  const [userId,setUserId]=useState('')
-  const [semPerfil,setSemPerfil]=useState(false)
-  const [planoTipo,setPlanoTipo]=useState('essencial')
-  const [salvando,setSalvando]=useState(false)
-  const [promoAtiva,setPromoAtiva]=useState(false)
-  // A UI de "Promoção em destaque" foi substituída por Destaques + Links Rápidos.
-  // Mantemos todo o estado/lógica (nada é apagado do banco), apenas ocultamos a seção antiga.
-  const MOSTRAR_PROMOCAO_ANTIGA = false as boolean
-  // Destaques comeca aberto (primeira coisa que a pessoa costuma preencher), Links comeca fechado
-  // pra reduzir a sensacao de pagina infinita. Pode expandir/recolher a qualquer momento.
-  const [promoTitulo,setPromoTitulo]=useState('')
-  const [promoDesc,setPromoDesc]=useState('')
-  const [promoPrecoAnt,setPromoPrecoAnt]=useState('')
-  const [promoPrecoNovo,setPromoPrecoNovo]=useState('')
-  const [promoBotao,setPromoBotao]=useState('Agendar promoção')
-  const [promoObs,setPromoObs]=useState('')
-  const [promoInicio,setPromoInicio]=useState('')
-  const [promoFim,setPromoFim]=useState('')
-  const [msg,setMsg]=useState('')
-  const [copied,setCopied]=useState(false)
-
-  const [nome,setNome]=useState('')
-  const [slug,setSlug]=useState('')
-  const [end,setEnd]=useState('')
-  const [wpp,setWpp]=useState('')
-  const [insta,setInsta]=useState('')
-  const [cidade,setCidade]=useState('')
-  const [desc,setDesc]=useState('')
-  const [capUrl,setCapUrl]=useState('')
-  const [bannerMobilePosicao,setBannerMobilePosicao]=useState('padrao')
-  const [bannerMobileZoom,setBannerMobileZoom]=useState('normal')
-  const [publicTheme,setPublicTheme]=useState('modelo2')
-
-  const [diasAtivos,setDiasAtivos]=useState([false,true,true,true,true,true,true])
-  const [horarios,setHorarios]=useState(DIAS.map(()=>({abertura:'08:00',fechamento:'18:00'})))
-  const [intervalo,setIntervalo]=useState('30 min')
-  const [abertura,setAbertura]=useState('08:00')
-  const [fechamento,setFechamento]=useState('18:00')
-  const [antecedencia,setAntecedencia]=useState('Sem restrição')
-
-  const [mostrarServicos,setMostrarServicos]=useState(true)
-  const [mostrarEquipe,setMostrarEquipe]=useState(true)
-  const [mostrarPorQueAgendar,setMostrarPorQueAgendar]=useState(true)
-  const [mostrarContato,setMostrarContato]=useState(true)
-
-  const [destaques,setDestaques]=useState<any[]>([])
-  const [links,setLinks]=useState<any[]>([])
-  const [videos,setVideos]=useState<any[]>([])
-  const [eventos,setEventos]=useState<any[]>([])
-  const [catalogos,setCatalogos]=useState<any[]>([])
-  const [ordemSecoes,setOrdemSecoes]=useState<string[]>([...ORDEM_PADRAO_SECOES])
-  // Fase 1B - Ordem da pagina publica: Destaques e Links visuais aparecem como linhas INDIVIDUAIS (uma por secao).
-  const [secoesDestaques,setSecoesDestaques]=useState<any[]>([])
-  const [secoesCards,setSecoesCards]=useState<any[]>([])
-  const [secoesVideos,setSecoesVideos]=useState<any[]>([])
-  // Itens ativos por secao - SO para a etiqueta "sem itens ativos" (UX); null = nao foi possivel contar.
-  const [ativosPorSecao,setAtivosPorSecao]=useState<{destaques:Record<string,number>|null;cards:Record<string,number>|null;videos:Record<string,number>|null}>({destaques:null,cards:null,videos:null})
-  const [ordemPronta,setOrdemPronta]=useState(false)
-  const [ordemIndisponivel,setOrdemIndisponivel]=useState(false)
-  const [ordemAlterada,setOrdemAlterada]=useState(false)
-  const ordemAtualRef=useRef<string[]>(ordemSecoes)
-  ordemAtualRef.current=ordemSecoes
-  const tc = TEMA_CORES[publicTheme] ?? TEMA_CORES.modelo2
-
-  // Guarda o ultimo user_id conhecido fora do state, pra comparar dentro do listener
-  // sem sofrer de closure desatualizada (o listener e registrado uma vez so, no mount).
-  const ultimoUserIdRef=useRef<string|null>(null)
-
-  // Reset TOTAL do estado do perfil. Chamado sempre antes de um novo load() e sempre
-  // que a sessao muda (troca de conta, logout/login em outra aba etc). Garante que
-  // a tela nunca continue mostrando dados de uma sessao anterior.
-  function resetPerfilState(){
-    setUserId('')
-    setSemPerfil(false)
-    setNome('')
-    setSlug('')
-    setEnd('')
-    setWpp('')
-    setInsta('')
-    setCidade('')
-    setDesc('')
-    setCapUrl('')
-    setBannerMobilePosicao('padrao')
-    setBannerMobileZoom('normal')
-    setDiasAtivos([false,true,true,true,true,true,true])
-    setHorarios(DIAS.map(()=>({abertura:'08:00',fechamento:'18:00'})))
-    setIntervalo('30 min')
-    setAbertura('08:00')
-    setFechamento('18:00')
-    setAntecedencia('Sem restrição')
-    setPublicTheme('modelo2')
-    setPromoAtiva(false)
-    setPromoTitulo('')
-    setPromoDesc('')
-    setPromoPrecoAnt('')
-    setPromoPrecoNovo('')
-    setPromoBotao('Agendar promoção')
-    setPromoObs('')
-    setPromoInicio('')
-    setPromoFim('')
-    setMostrarServicos(true)
-    setMostrarEquipe(true)
-    setMostrarPorQueAgendar(true)
-    setMostrarContato(true)
-    setDestaques([])
-    setLinks([])
-    setVideos([])
-    setOrdemSecoes([...ORDEM_PADRAO_SECOES])
-    setSecoesDestaques([])
-    setSecoesCards([])
-    setAtivosPorSecao({destaques:null,cards:null,videos:null})
-    setOrdemPronta(false)
-    setOrdemIndisponivel(false)
-    setOrdemAlterada(false)
-    setMsg('')
-  }
-
-  useEffect(()=>{
-    load()
-    // Detecta troca de sessao (login/logout em outra aba, token trocado, usuario mudou)
-    // e reseta/recarrega tudo do zero pra nunca deixar dado antigo na tela.
-    const {data:listener}=supabase.auth.onAuthStateChange((event,session)=>{
-      const novoId=session?.user?.id||null
-      if(event==='SIGNED_OUT'||!novoId){
-        ultimoUserIdRef.current=null
-        resetPerfilState()
-        window.location.href='/login'
-        return
-      }
-      if(novoId!==ultimoUserIdRef.current){
-        // Sessao mudou de verdade (troca de conta) - reseta tudo e recarrega do zero
-        ultimoUserIdRef.current=novoId
-        resetPerfilState()
-        load()
-      }
-      // Se for so TOKEN_REFRESHED do mesmo usuario, nao faz nada (evita recarregar
-      // a pagina toda enquanto a pessoa esta digitando, por exemplo)
-    })
-    return ()=>{listener.subscription.unsubscribe()}
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  },[])
-
+  const {idioma}=useIdiomaGlobal(); const t=(s:string)=>editorTexto(idioma,s)
+  const [dados,setDados]=useState<Dados>(vazio), [base,setBase]=useState<Dados>(vazio)
+  const [plano,setPlano]=useState('free'), [foto,setFoto]=useState(''), [capa,setCapa]=useState('')
+  const [status,setStatus]=useState<'loading'|'ready'|'empty'|'error'>('loading')
+  const [aba,setAba]=useState<'perfil'|'conteudo'|'ordem'>('perfil'), [mobile,setMobile]=useState<'editar'|'previa'>('editar')
+  const [ordem,setOrdem]=useState<string[]>([]), [ordemBase,setOrdemBase]=useState<string[]>([]), [ordemOk,setOrdemOk]=useState(false)
+  const [grupos,setGrupos]=useState<Grupos>(gruposVazios), [contagens,setContagens]=useState<Contagens>({})
+  const [salvando,setSalvando]=useState(false), [msg,setMsg]=useState<{key:string;erro?:boolean;detail?:string}|null>(null), [copiado,setCopiado]=useState(false)
+  const usuario=useRef(''), geracao=useRef(0), ocupado=useRef(false)
+  const dirty=JSON.stringify(dados)!==JSON.stringify(base)||JSON.stringify(ordem)!==JSON.stringify(ordemBase)
+  const mudar=(k:keyof Dados,v:string)=>setDados(d=>({...d,[k]:v}))
   async function load(){
-    resetPerfilState()
-    const {data:{user}}=await supabase.auth.getUser()
-    if(!user){resetPerfilState();window.location.href='/login';return}
-    ultimoUserIdRef.current=user.id
-    setUserId(user.id)
-
-    const {data:p,error}=await supabase.from('perfis').select('*').eq('user_id',user.id).maybeSingle()
-    if(error){console.error('Erro ao carregar perfil:',error)}
-
-    if(!p){
-      // Nenhum perfil pra esse user_id: NUNCA reaproveitar dado antigo, tela fica limpa/segura
-      setSemPerfil(true)
-      return
-    }
-    setSemPerfil(false)
-    setPlanoTipo(p.plano_tipo||'essencial')
-
-    setNome(p.nome_negocio||'')
-      setSlug(p.slug||'')
-      setEnd(p.endereco||'')
-      setWpp(p.whatsapp||'')
-      setInsta(p.instagram||'')
-      setCidade(p.cidade||p.cidade_estado||'')
-      setDesc(p.descricao||'')
-      setCapUrl(p.capa_url||p.imagem_capa||'')
-      setBannerMobilePosicao(p.banner_mobile_position||'padrao')
-      setBannerMobileZoom(p.banner_mobile_zoom||'normal')
-      if(p.dias_ativos) setDiasAtivos(p.dias_ativos)
-      if(p.horarios) setHorarios(p.horarios)
-      if(p.intervalo||p.intervalo_agenda) setIntervalo(p.intervalo||p.intervalo_agenda||'30 min')
-      if(p.abertura_geral) setAbertura(p.abertura_geral)
-      if(p.fechamento_geral) setFechamento(p.fechamento_geral)
-      if(p.antecedencia||p.antecedencia_minima) setAntecedencia(p.antecedencia||p.antecedencia_minima||'Sem restrição')
-      if(p.public_theme||p.tema_publico||p.tema_cor) setPublicTheme(resolverTema(p.public_theme||p.tema_publico||p.tema_cor||'modelo2'))
-      if(p.promocao_ativa!==undefined&&p.promocao_ativa!==null) setPromoAtiva(p.promocao_ativa)
-      if(p.promocao_titulo) setPromoTitulo(p.promocao_titulo)
-      if(p.promocao_descricao) setPromoDesc(p.promocao_descricao)
-      if(p.promocao_preco_antigo) setPromoPrecoAnt(String(p.promocao_preco_antigo))
-      if(p.promocao_preco_novo) setPromoPrecoNovo(String(p.promocao_preco_novo))
-      if(p.promocao_botao_texto) setPromoBotao(p.promocao_botao_texto)
-      if(p.promocao_observacao) setPromoObs(p.promocao_observacao)
-      if(p.promocao_data_inicio) setPromoInicio(p.promocao_data_inicio)
-      if(p.promocao_data_fim) setPromoFim(p.promocao_data_fim)
-
-      const ordemSalva=p.ordem_secoes_publicas   // a ordem so e montada depois de carregar as secoes (mais abaixo)
-      setMostrarServicos(p.pagina_mostrar_servicos!==false)
-      setMostrarEquipe(p.pagina_mostrar_equipe!==false)
-      setMostrarPorQueAgendar(p.pagina_mostrar_por_que_agendar!==false)
-      setMostrarContato(p.pagina_mostrar_contato!==false)
-
-    const [{data:dst,error:errDst},{data:lnk},{data:vid},{data:evt},{data:cat},{data:secD,error:errSecD},{data:secC,error:errSecC},{data:itensC,error:errItensC},{data:secV,error:errSecV}]=await Promise.all([
-      supabase.from('pagina_destaques').select('*').eq('user_id',user.id).order('ordem'),
-      supabase.from('pagina_links').select('*').eq('user_id',user.id).order('ordem'),
-      supabase.from('pagina_videos').select('*').eq('user_id',user.id).order('ordem'),
-      supabase.from('pagina_eventos').select('*').eq('user_id',user.id).order('ordem'),
-      supabase.from('pagina_catalogos').select('*').eq('user_id',user.id).order('ordem'),
-      // Fase 1B: secoes (para montar a ordem) e itens de cards (so para a etiqueta "sem itens ativos")
-      supabase.from('pagina_destaques_secoes').select('id,titulo,formato,ativo,ordem').eq('user_id',user.id).order('ordem'),
-      supabase.from('pagina_cards_secoes').select('id,titulo,ativo,ordem').eq('user_id',user.id).order('ordem'),
-      supabase.from('pagina_cards').select('id,secao_id,ativo').eq('user_id',user.id),
-      supabase.from('pagina_videos_secoes').select('id,titulo,ativo,ordem').eq('user_id',user.id).order('ordem'),
-    ])
-    if(dst) setDestaques(dst)
-    if(lnk) setLinks(lnk)
-    if(vid) setVideos(vid)
-    if(evt) setEventos(evt)
-    if(cat) setCatalogos(cat)
-
-    // Ordem da pagina publica (Fase 1B). So e montada se AS DUAS consultas de secoes deram certo; se qualquer uma falhar a
-    // reordenacao fica BLOQUEADA - nunca cai no normalizador antigo, que apagaria as instancias 'destaques:<id>' / 'cards:<id>'.
-    if(errSecD||errSecC||errSecV||!secD||!secC||!secV){
-      setOrdemIndisponivel(true)
-    }else{
-      setSecoesDestaques(secD)
-      setSecoesCards(secC)
-      setSecoesVideos(secV)
-      // Contagem de itens ativos: SO para a etiqueta "sem itens ativos" (UX). Se a consulta falhar, a etiqueta simplesmente nao aparece.
-      const contarAtivos=(itens:any[]|null|undefined,falhou:any)=>{
-        if(falhou||!itens)return null
-        const mapa:Record<string,number>={}
-        for(const it of itens){if(it&&it.ativo===true&&it.secao_id)mapa[it.secao_id]=(mapa[it.secao_id]||0)+1}
-        return mapa
-      }
-      setAtivosPorSecao({destaques:contarAtivos(dst,errDst),cards:contarAtivos(itensC,errItensC),videos:contarAtivos(vid,null)})
-      setOrdemSecoes(resolverOrdemPagina(ordemSalva,{destaques:secD.map((s:any)=>s.id),cards:secC.map((s:any)=>s.id),videos:secV.filter((s:any)=>["minipage","agenda","loja","essencial","equipe"].includes(String(p.plano_tipo||"").trim().toLowerCase())).map((s:any)=>s.id)},{incluirGrupoVazio:true}).map(b=>b.chave))
-    }
-    setOrdemPronta(true)
-  }
-
-  // Cria um perfil novo e limpo pro usuario logado (usado no botao "Criar meu perfil",
-  // quando o usuario ainda nao tem nenhum perfil vinculado ao seu user_id)
-  async function criarPerfilNovo(){
-    if(!userId)return
-    // Confirma que a sessao ainda e a mesma antes de criar - nunca cria perfil pra
-    // um user_id que nao seja o da sessao ativa agora.
-    const {data:{user}}=await supabase.auth.getUser()
-    if(!user){window.location.href='/login';return}
-    if(user.id!==userId){setMsg('A sessão mudou. Recarregue a página antes de continuar.');return}
-
-    // Reconfere que ainda nao existe (evita duplicar se outra aba/tela ja criou nesse meio-tempo)
-    const {data:jaExiste}=await supabase.from('perfis').select('id').eq('user_id',userId).maybeSingle()
-    if(jaExiste){await load();return}
-
-    // SEGURANCA (P1): a criacao do perfil acontece SO no servidor (sempre Free, nunca para profissional de equipe, sem plano
-    // nem nome vindos do navegador). Esta tela nao faz mais INSERT em "perfis".
-    const r=await garantirPerfilNoServidor()
-    if(!r.ok){setMsg('Erro ao criar perfil: '+r.erro);return}
-    if(!r.criado&&r.motivo==='PROFISSIONAL_DE_EQUIPE'){setMsg('Esta conta é de profissional de equipe e não tem página própria.');return}
-    await load()
-  }
-
-  // Confirma que a sessao REAL e ativa agora e a mesma que a tela esta mostrando,
-  // antes de qualquer escrita no banco. Evita salvar/excluir dados da conta errada
-  // se a sessao mudou por baixo da pagina (outra aba, logout/login etc).
-  async function validarSessaoAtual(){
-    const {data:{user}}=await supabase.auth.getUser()
-    if(!user){
-      resetPerfilState()
-      window.location.href='/login'
-      return false
-    }
-    if(user.id!==userId){
-      resetPerfilState()
-      setMsg('A sessão mudou. Recarregue a página antes de salvar.')
-      return false
-    }
-    return true
-  }
-
-  async function salvar(){
-    if(!(await validarSessaoAtual()))return
-    if(!nome.trim()||!slug.trim()){setMsg('Nome e link são obrigatórios.');return}
-    setSalvando(true)
-    const slugFmt=slug.toLowerCase().replace(/\s+/g,'-').replace(/[^a-z0-9-]/g,'')
-
-    const payloadSeguro:any={
-      nome_negocio:nome.trim(),
-      slug:slugFmt,
-      public_theme:publicTheme,
-    }
-    if(end!==undefined) payloadSeguro.endereco=end.trim()||null
-    if(wpp!==undefined) payloadSeguro.whatsapp=wpp.replace(/\D/g,'')||null
-    if(insta!==undefined) payloadSeguro.instagram=insta.trim()||null
-    if(cidade!==undefined) payloadSeguro.cidade=cidade.trim()||null
-    if(desc!==undefined) payloadSeguro.descricao=desc.trim()||null
-    if(capUrl!==undefined) payloadSeguro.capa_url=capUrl||null
-    payloadSeguro.banner_mobile_position=bannerMobilePosicao
-    payloadSeguro.banner_mobile_zoom=bannerMobileZoom
-
-    payloadSeguro.pagina_mostrar_servicos=mostrarServicos
-    payloadSeguro.pagina_mostrar_equipe=mostrarEquipe
-    payloadSeguro.pagina_mostrar_por_que_agendar=mostrarPorQueAgendar
-    payloadSeguro.pagina_mostrar_contato=mostrarContato
-    // Fase 1B: a ordem so e enviada quando o cliente realmente mexeu nela (e a carga das secoes deu certo).
-    // Sem movimentacao o campo NAO entra no envio: conta antiga nao e regravada e um formato novo nunca e reescrito.
-    const enviarOrdem=ordemAlterada&&ordemPronta&&!ordemIndisponivel
-    const ordemEnviada=ordemSecoes
-    if(enviarOrdem) payloadSeguro.ordem_secoes_publicas=ordemEnviada
-
-    payloadSeguro.promocao_ativa=promoAtiva
-    payloadSeguro.promocao_titulo=promoTitulo.trim()||null
-    payloadSeguro.promocao_descricao=promoDesc.trim()||null
-    payloadSeguro.promocao_preco_antigo=promoPrecoAnt?parseFloat(promoPrecoAnt.replace(',','.'))||null:null
-    payloadSeguro.promocao_preco_novo=promoPrecoNovo?parseFloat(promoPrecoNovo.replace(',','.'))||null:null
-    payloadSeguro.promocao_botao_texto=promoBotao.trim()||'Agendar promoção'
-    payloadSeguro.promocao_observacao=promoObs.trim()||null
-    payloadSeguro.promocao_data_inicio=promoInicio||null
-    payloadSeguro.promocao_data_fim=promoFim||null
-
+    const g=++geracao.current; usuario.current=''; setStatus('loading'); setDados(vazio);setBase(vazio);setFoto('');setCapa('');setPlano('free');setOrdem([]);setOrdemBase([]);setOrdemOk(false);setGrupos(gruposVazios);setContagens({});setMsg(null);setCopiado(false)
     try{
-      payloadSeguro.dias_ativos=diasAtivos
-      payloadSeguro.horarios=horarios
-      payloadSeguro.intervalo=intervalo
-      payloadSeguro.abertura_geral=abertura
-      payloadSeguro.fechamento_geral=fechamento
-      payloadSeguro.antecedencia=antecedencia
-    }catch(_){}
-
-    console.log('PAYLOAD enviado:', payloadSeguro)
-
-    // ✅ CORRIGIDO: também usando maybeSingle() aqui
-    const {data:existente}=await supabase.from('perfis').select('id').eq('user_id',userId).maybeSingle()
-
-    let saveError:any=null
-    if(existente){
-      const {error,data:upd}=await supabase.from('perfis').update(payloadSeguro).eq('user_id',userId).select()
-      console.log('UPDATE resultado:', upd, 'erro:', error)
-      saveError=error
-    } else {
-      // SEGURANCA (P1): sem perfil, o SERVIDOR cria um perfil Free (nunca para profissional de equipe) e o salvamento segue
-      // pelo UPDATE normal. Esta tela nao faz mais INSERT em "perfis".
-      const g=await garantirPerfilNoServidor()
-      if(!g.ok){saveError={message:g.erro}}
-      else if(!g.criado&&g.motivo==='PROFISSIONAL_DE_EQUIPE'){saveError={message:'Esta conta é de profissional de equipe e não tem página própria.'}}
-      else{
-        const {error}=await supabase.from('perfis').update(payloadSeguro).eq('user_id',userId)
-        saveError=error
+      const {data:{user},error:authError}=await supabase.auth.getUser();if(g!==geracao.current)return
+      if(authError&&!user){setStatus('error');return} if(!user){window.location.href='/login';return}
+      usuario.current=user.id
+      const {data:p,error}=await supabase.from('perfis').select('*').eq('user_id',user.id).maybeSingle();if(g!==geracao.current)return
+      if(error){setStatus('error');return} if(!p){setStatus('empty');return}
+      const d={nome:texto(p.nome_negocio),slug:texto(p.slug),bio:texto(p.pagina_descricao_curta||p.descricao),endereco:texto(p.endereco),cidade:texto(p.cidade||p.cidade_estado),whatsapp:texto(p.whatsapp),instagram:texto(p.instagram)}
+      setDados(d);setBase(d);setPlano(p.plano_tipo||'free');setFoto(texto(p.foto_perfil_url));setCapa(texto(p.capa_url||p.imagem_capa||p.banner_url))
+      const [sd,sc,sv,id,ic,iv]=await Promise.all([
+        supabase.from('pagina_destaques_secoes').select('id,titulo,formato,ativo,ordem').eq('user_id',user.id).order('ordem'),
+        supabase.from('pagina_cards_secoes').select('id,titulo,ativo,ordem').eq('user_id',user.id).order('ordem'),
+        supabase.from('pagina_videos_secoes').select('id,titulo,ativo,ordem').eq('user_id',user.id).order('ordem'),
+        supabase.from('pagina_destaques').select('secao_id,ativo').eq('user_id',user.id),
+        supabase.from('pagina_cards').select('secao_id,ativo').eq('user_id',user.id),
+        supabase.from('pagina_videos').select('secao_id,ativo').eq('user_id',user.id),
+      ]);if(g!==geracao.current)return
+      if(!sd.error&&!sc.error&&!sv.error&&sd.data&&sc.data&&sv.data){
+        setGrupos({destaques:sd.data,cards:sc.data,videos:sv.data})
+        const contar=(r:{error:unknown;data:any[]|null})=>{if(r.error||!r.data)return null;const m:Record<string,number>={};for(const x of r.data)if(x.ativo===true&&x.secao_id)m[x.secao_id]=(m[x.secao_id]||0)+1;return m}
+        setContagens({destaques:contar(id),cards:contar(ic),videos:contar(iv)})
+        const nova=resolverOrdemPagina(p.ordem_secoes_publicas,{destaques:sd.data.map((s:Secao)=>s.id),cards:sc.data.map((s:Secao)=>s.id),videos:sv.data.filter(()=>tiposVideo.includes(String(p.plano_tipo||'').trim().toLowerCase())).map((s:Secao)=>s.id)},{incluirGrupoVazio:true}).map(b=>b.chave)
+        setOrdem(nova);setOrdemBase(nova);setOrdemOk(true)
       }
-    }
-
-    if(saveError){
-      console.error('Erro ao salvar:', saveError)
-      setMsg('Erro ao salvar: '+saveError.message)
-      setSalvando(false)
-      return
-    }
-
-    setSalvando(false)
-    // Gravou a ordem com sucesso -> deixa de estar "alterada" (se o cliente mexeu de novo durante o salvamento, continua).
-    if(enviarOrdem&&ordemAtualRef.current===ordemEnviada) setOrdemAlterada(false)
-    setMsg('Perfil salvo com sucesso!')
-    setTimeout(()=>setMsg(''),3000)
+      setStatus('ready')
+    }catch{if(g===geracao.current)setStatus('error')}
   }
-
-  function moverSecao(indice:number,direcao:'up'|'down'){
-    if(!ordemPronta||ordemIndisponivel)return   // sem secoes carregadas nunca se reordena
-    const novoIndice=direcao==='up'?indice-1:indice+1
-    if(novoIndice<0||novoIndice>=ordemSecoes.length)return
-    setOrdemSecoes(prev=>{
-      const copia=[...prev]
-      ;[copia[indice],copia[novoIndice]]=[copia[novoIndice],copia[indice]]
-      return copia
+  useEffect(()=>{
+    void load();let timer:ReturnType<typeof setTimeout>|undefined
+    const {data:l}=supabase.auth.onAuthStateChange((event,session)=>{
+      if(event==='SIGNED_OUT'){++geracao.current;usuario.current='';setStatus('loading');window.location.href='/login';return}
+      if(event!=='INITIAL_SESSION'&&session?.user?.id&&session.user.id!==usuario.current){++geracao.current;setStatus('loading');clearTimeout(timer);timer=setTimeout(()=>void load(),0)}
     })
-    setOrdemAlterada(true)
+    return()=>{++geracao.current;clearTimeout(timer);l.subscription.unsubscribe()}
+  },[])
+  useEffect(()=>{if(!dirty)return;const f=(e:BeforeUnloadEvent)=>{e.preventDefault();e.returnValue=''};window.addEventListener('beforeunload',f);return()=>window.removeEventListener('beforeunload',f)},[dirty])
+  function sair(e:MouseEvent<HTMLDivElement>){const a=e.target instanceof Element?e.target.closest('a[href]'):null;if(!a||a.getAttribute('target')==='_blank')return;const url=new URL(a.getAttribute('href')||'',window.location.href);if(url.origin!==window.location.origin||url.pathname===window.location.pathname)return;if(salvando||(dirty&&!window.confirm(t('Descartar alterações não salvas?')))){e.preventDefault();e.stopPropagation()}}
+  async function sessao(){const id=usuario.current;const {data:{user}}=await supabase.auth.getUser();return id&&user?.id===id&&usuario.current===id?id:''}
+  async function criar(){if(ocupado.current)return;ocupado.current=true;setSalvando(true);try{const id=await sessao();if(!id){setMsg({key:'Sessão alterada. Recarregue a página.',erro:true});return}const r=await garantirPerfilNoServidor();if(!r.ok){setMsg({key:'Não foi possível criar o perfil.',erro:true,detail:r.erro});return}if(!r.criado&&r.motivo==='PROFISSIONAL_DE_EQUIPE'){setMsg({key:'Esta conta não possui página própria.',erro:true});return}await load()}catch{setMsg({key:'Não foi possível criar o perfil.',erro:true})}finally{ocupado.current=false;setSalvando(false)}}
+  async function salvar(){
+    if(ocupado.current||status!=='ready'||!dirty)return
+    if(!dados.nome.trim()||!slugLimpo(dados.slug)){setMsg({key:'Nome e endereço da página são obrigatórios.',erro:true});return}
+    ocupado.current=true;setSalvando(true);setMsg(null);const g=geracao.current;const d={...dados,nome:dados.nome.trim(),slug:slugLimpo(dados.slug),bio:dados.bio.trim(),endereco:dados.endereco.trim(),cidade:dados.cidade.trim(),instagram:dados.instagram.trim(),whatsapp:dados.whatsapp.replace(/\D/g,'')};const o=ordem
+    try{
+      const id=await sessao();if(!id||g!==geracao.current){if(g===geracao.current)setMsg({key:'Sessão alterada. Recarregue a página.',erro:true});return}
+      // Só escreve campos realmente editados; não regrava tema, agenda, mídia, promoções ou plano.
+      const payload:Record<string,unknown>={}
+      const mapa={nome:'nome_negocio',slug:'slug',endereco:'endereco',cidade:'cidade',whatsapp:'whatsapp',instagram:'instagram'} as const
+      for(const k of Object.keys(mapa) as (keyof typeof mapa)[])if(dados[k]!==base[k])payload[mapa[k]]=d[k]||null
+      if(dados.bio!==base.bio){payload.pagina_descricao_curta=d.bio||null;if(!d.bio)payload.descricao=null}
+      const mudouOrdem=ordemOk&&JSON.stringify(o)!==JSON.stringify(ordemBase);if(mudouOrdem)payload.ordem_secoes_publicas=o
+      if(Object.keys(payload).length){const {data,error}=await supabase.from('perfis').update(payload).eq('user_id',id).select('id').maybeSingle();if(g!==geracao.current)return;if(error||!data){setMsg({key:'Não foi possível salvar.',erro:true,detail:error?.message});return}}
+      if(g!==geracao.current)return
+      const novaBase={...base};for(const k of Object.keys(d) as (keyof Dados)[])if(dados[k]!==base[k])novaBase[k]=d[k]
+      setBase(novaBase);setDados(novaBase);if(mudouOrdem)setOrdemBase(o);setMsg({key:'Alterações salvas.'})
+    }catch{if(g===geracao.current)setMsg({key:'Não foi possível salvar.',erro:true})}finally{ocupado.current=false;setSalvando(false)}
   }
-
-  // Ordem da pagina publica - rotulos e descricao de cada linha. As secoes de Destaques e de Links visuais sao linhas
-  // INDIVIDUAIS ('destaques:<id>' / 'cards:<id>'); os demais tipos continuam sendo um bloco unico.
-  const ROTULOS_ORDEM:Record<string,string>={destaques:'Destaques da página',albuns:'Álbuns / Fotos',links:'Links',agenda:'Agenda / Eventos',catalogo:'Catálogo',videos:'Vídeos da página',cards:'Links visuais',spotify:'Spotify'}
-  // Mesmo mapeamento da tela da secao de Destaques: grade -> Grade; carrossel/horizontal (nome antigo) -> Carrossel; resto -> Vertical
-  function rotuloFormato(f:any){return f==='grade'?'Grade':(f==='horizontal'||f==='carrossel')?'Carrossel':'Vertical'}
-  function descreverLinha(chave:string):{titulo:string;sub?:string;etiqueta?:string;esmaecida:boolean;href?:string}{
-    const i=chave.indexOf(':')
-    // Linha de RESERVA: o tipo nao tem nenhuma secao. So guarda a posicao do tipo na ordem - nao e conteudo publico.
-    if(i<=0&&(chave==='destaques'||chave==='cards')){
-      return {titulo:`${ROTULOS_ORDEM[chave]} — nenhuma seção criada`,esmaecida:true,href:chave==='destaques'?'/painel/perfil/destaques':'/painel/perfil/cards'}
-    }
-    const tipo=i>0?chave.slice(0,i):chave
-    const id=i>0?chave.slice(i+1):''
-    if(tipo==='videos'&&id){
-      const secao=secoesVideos.find((s:any)=>s.id===id)
-      const titulo=String(secao?.titulo||'').trim()||'Seção sem título'
-      const ativos=ativosPorSecao.videos
-      let etiqueta:string|undefined
-
-      if(!secao||secao.ativo!==true){
-        etiqueta='oculta na página'
-      }else if(!['minipage','agenda','loja','essencial','equipe'].includes(String(planoTipo||'').trim().toLowerCase())){
-        etiqueta='indisponível no seu plano'
-      }else if(ativos&&(ativos[id]||0)===0){
-        etiqueta='sem vídeos ativos, oculta'
-      }
-
-      return {
-        titulo,
-        sub:'Vídeos',
-        etiqueta,
-        esmaecida:!!etiqueta,
-        href:'/painel/perfil/videos/'+id
-      }
-    }
-    if(tipo==='destaques'||tipo==='cards'){
-      const secao=(tipo==='destaques'?secoesDestaques:secoesCards).find((s:any)=>s.id===id)
-      const titulo=(secao?.titulo||'').trim()||'Seção sem título'
-      const sub=tipo==='destaques'?`Destaques · ${rotuloFormato(secao?.formato)}`:'Links visuais'
-      const ativos=tipo==='destaques'?ativosPorSecao.destaques:ativosPorSecao.cards   // so UX: null = nao foi possivel contar
-      // Mesmos criterios da pagina publica (ativo=true na secao e nos itens; Destaques bloqueados no Free). Uma etiqueta por linha.
-      let etiqueta:string|undefined
-      if(!secao||secao.ativo!==true) etiqueta='oculta na página'
-      else if((tipo==='destaques'&&!permiteDestaques(planoTipo))||(tipo==='cards'&&!permiteCardsVisuais(planoTipo))) etiqueta='indisponível no seu plano'
-      else if(ativos&&!((ativos[id]||0)>0)) etiqueta='sem itens ativos, oculta'
-      return {titulo,sub,etiqueta,esmaecida:!!etiqueta,href:`/painel/perfil/${tipo}/${id}`}
-    }
-    // Blocos unicos que o plano atual nao tem: a pagina publica nao os exibe (so aviso na lista)
-    const bloqueada=(chave==='albuns'&&!permiteAlbuns(planoTipo))||(chave==='spotify'&&!permiteSpotify(planoTipo))||(chave==='videos'&&!permiteVideos(planoTipo))||(chave==='agenda'&&!permiteAgendaEventos(planoTipo))||(chave==='catalogo'&&!podeUsarCatalogo(planoTipo))
-    return {titulo:ROTULOS_ORDEM[chave]||chave,etiqueta:bloqueada?'indisponível no seu plano':undefined,esmaecida:bloqueada}
+  const pub=base.slug?`https://minipage.pro/${base.slug}`:''
+  async function copiar(){try{await navigator.clipboard.writeText(pub);setCopiado(true);setTimeout(()=>setCopiado(false),1800)}catch{setMsg({key:'Não foi possível copiar o link.',erro:true})}}
+  const modulos=[
+    {nome:'Aparência',href:'aparencia',icon:Palette,ok:true}, {nome:'Links',href:'links',icon:Link2,ok:true},
+    {nome:'Destaques',href:'destaques',icon:Star,ok:permiteDestaques(plano)}, {nome:'Álbuns e fotos',href:'albuns',icon:Images,ok:permiteAlbuns(plano)},
+    {nome:'Links visuais',href:'cards',icon:LayoutGrid,ok:permiteCardsVisuais(plano)}, {nome:'Vídeos',href:'videos',icon:Play,ok:permiteVideos(plano)},
+    {nome:'Spotify',href:'spotify',icon:Music,ok:permiteSpotify(plano)}, {nome:'Agenda / Eventos',href:'eventos',icon:Calendar,ok:permiteAgendaEventos(plano)},
+    {nome:'Catálogo',href:'catalogo',icon:ShoppingBag,ok:obterLimiteCatalogos(plano)>0},
+  ]
+  const nomes:Record<string,string>={destaques:'Destaques',albuns:'Álbuns e fotos',links:'Links',agenda:'Agenda / Eventos',catalogo:'Catálogo',videos:'Vídeos',cards:'Links visuais',spotify:'Spotify'}
+  function linha(chave:string){
+    const [tipo,id]=chave.split(':');const m=modulos.find(x=>x.nome===nomes[tipo]);let titulo=t(nomes[tipo]||tipo), aviso=(m&&!m.ok||tipo==='catalogo'&&!podeUsarCatalogo(plano))?t('Indisponível no plano'):'';let href=m?.href
+    if(id&&['destaques','cards','videos'].includes(tipo)){const s=grupos[tipo as keyof Grupos].find(x=>x.id===id);titulo=s?.titulo?.trim()||t('Seção sem título');href=tipo+'/'+id;const c=contagens[tipo];if(!s||s.ativo!==true)aviso=t('Oculta na página');else if(!aviso&&c&&!(c[id]>0))aviso=t('Sem itens ativos')}
+    else if(!id&&['destaques','cards'].includes(tipo))aviso=t('Nenhuma seção criada')
+    return {titulo,aviso,href,ok:m?.ok!==false}
   }
-
-  function copiarLink(){navigator.clipboard.writeText(pubUrl);setCopied(true);setTimeout(()=>setCopied(false),2000)}
-
-  const ini=(nome||'C').charAt(0).toUpperCase()
-  // Link principal da página pública agora é o domínio curto minipage.pro/@slug
-  // (clientemarcado.com.br/slug continua funcionando normalmente, só não é mais o link sugerido).
-  // Link principal da página pública: https://minipage.pro/slug (sem @, padrão oficial mais simples).
-  // /@slug continua funcionando por compatibilidade, mas deixou de ser o link divulgado.
-  const pubUrl=`https://minipage.pro/${slug}`
-
-  return(
-    <div style={{display:'flex',minHeight:'100vh',background:'#0B0A10',fontFamily:'-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif',overflowX:'hidden',width:'100%'}}>
-      <style dangerouslySetInnerHTML={{__html:CSS}}/>
-      <PainelSidebar nome={nome} tituloMobile="Configurações"/>
-      <div className="psb-main">
-        <div className="pg"><div className="bdy">
-
-          {msg&&(
-            <div style={{position:'fixed',top:'20px',left:'50%',transform:'translateX(-50%)',background:msg.includes('rro')?'rgba(239,68,68,.16)':'rgba(34,197,94,.16)',border:`1px solid ${msg.includes('rro')?'rgba(239,68,68,.36)':'rgba(34,197,94,.36)'}`,borderRadius:'10px',padding:'10px 20px',zIndex:99,color:msg.includes('rro')?'#EF4444':'#22C55E',fontSize:'13px',fontWeight:700,backdropFilter:'blur(20px)',whiteSpace:'nowrap'}}>
-              {msg}
-            </div>
-          )}
-
-          {semPerfil ? (
-            <div className="crd" style={{textAlign:'center',padding:'48px 24px',maxWidth:'480px',margin:'40px auto'}}>
-              <p style={{fontSize:'19px',fontWeight:800,color:'#FFFFFF',marginBottom:'10px'}}>Nenhum perfil encontrado para esta conta</p>
-              <p style={{fontSize:'14px',color:'#C5BCD1',lineHeight:1.6,marginBottom:'24px'}}>Esta conta ainda não possui uma página profissional. Crie um novo perfil para começar.</p>
-              <button type="button" onClick={criarPerfilNovo} style={{background:G,color:'#0B0A10',border:'1px solid rgba(255,255,255,.12)',borderRadius:'12px',padding:'13px 28px',fontSize:'14px',fontWeight:700,cursor:'pointer',fontFamily:'inherit'}}>
-                Criar meu perfil
-              </button>
-            </div>
-          ) : (
-          <>
-
-          <div className="topo-r" style={{display:'flex',alignItems:'flex-start',justifyContent:'space-between',gap:'12px',flexWrap:'wrap',marginBottom:'24px'}}>
-            <div>
-              <h1 style={{fontSize:'22px',fontWeight:800,color:'#FFFFFF',letterSpacing:'-0.04em',marginBottom:'5px'}}>Minha MiniPage</h1>
-              <p style={{fontSize:'13px',color:'#C5BCD1'}}>Personalize sua página e organize o que seus visitantes vão encontrar.</p>
-            </div>
-            <Link href="/painel" prefetch={false} className="btn-verpag" style={{fontSize:'13px',color:'#C5BCD1',textDecoration:'none',display:'flex',alignItems:'center',gap:'4px',flexShrink:0,padding:'8px 12px',background:'rgba(33,24,45,.72)',border:'1px solid #40344B',borderRadius:'8px'}}>← Voltar ao painel</Link>
-          </div>
-
-          {slug&&(
-            <div className="crd" style={{border:'1.5px solid rgba(139,92,246,.24)',background:'radial-gradient(circle at top left,rgba(139,92,246,.10),transparent 40%),linear-gradient(145deg,#21182D,#21182D)'}}>
-              <p style={{fontSize:'15px',fontWeight:700,color:'#FFFFFF',marginBottom:'4px'}}>Seu link profissional</p>
-              <p style={{fontSize:'12px',color:'#C5BCD1',marginBottom:'14px'}}>Este é o link público da sua MiniPage.</p>
-              <div style={{background:'rgba(33,24,45,.72)',border:'1px solid #40344B',borderRadius:'10px',padding:'10px 14px',marginBottom:'14px',display:'flex',alignItems:'center',gap:'8px',overflowX:'auto'}}>
-                <span style={{fontSize:'13px',color:'#8B5CF6',fontFamily:'monospace',fontWeight:600,whiteSpace:'nowrap'}}>{pubUrl}</span>
-              </div>
-              <div className="link-btns" style={{display:'flex',gap:'8px',flexWrap:'wrap'}}>
-                <button onClick={copiarLink} style={{background:G,color:'#0B0A10',border:'1px solid rgba(255,255,255,.12)',borderRadius:'12px',height:'42px',padding:'0 18px',fontSize:'13px',fontWeight:700,display:'inline-flex',alignItems:'center',gap:'6px',cursor:'pointer',fontFamily:'inherit',boxShadow:'0 8px 24px rgba(201,250,69,.28)',whiteSpace:'nowrap'}}>
-                  {copied?<Check size={14}/>:<Copy size={14}/>}{copied?'Copiado!':'Copiar link'}
-                </button>
-                <a href={pubUrl} target="_blank" rel="noreferrer" className="btn-verpag" style={{background:'rgba(139,92,246,.12)',border:'1.5px solid rgba(139,92,246,.45)',color:'#E9D5FF',borderRadius:'12px',height:'42px',padding:'0 18px',fontSize:'13px',fontWeight:700,display:'inline-flex',alignItems:'center',gap:'6px',textDecoration:'none',whiteSpace:'nowrap'}}><ExternalLink size={14}/>Ver MiniPage</a>
-              </div>
-            </div>
-          )}
-
-          <div className="crd"><Link href="/painel/perfil/importar-instagram" style={{display:'inline-block',background:G,color:'#0B0A10',padding:'12px 18px',borderRadius:10,fontWeight:800,textDecoration:'none'}}>Importar Instagram</Link></div>
-
-          <div className="crd">
-            <p style={{fontSize:'15px',fontWeight:700,color:'#FFFFFF',marginBottom:'4px'}}>Informações da página</p>
-            <p style={{fontSize:'12px',color:'#C5BCD1',marginBottom:'18px'}}>Defina o nome, link e informações principais da sua MiniPage.</p>
-            <div style={{marginBottom:'14px'}}>
-              <label className="lbl">Nome exibido na página *</label>
-              <input className="inp" type="text" placeholder="Ex: Nome da sua página" value={nome} onChange={e=>setNome(e.target.value)}/>
-            </div>
-            <div style={{marginBottom:'14px'}}>
-              <label className="lbl">Link personalizado *</label>
-              <div style={{display:'flex',alignItems:'center',background:'rgba(33,24,45,.88)',border:'1.5px solid #40344B',borderRadius:'12px',overflow:'hidden',transition:'border-color .2s'}} onFocusCapture={e=>(e.currentTarget.style.borderColor='rgba(201,250,69,.55)')} onBlurCapture={e=>(e.currentTarget.style.borderColor='#40344B')}>
-                <span style={{padding:'0 12px',fontSize:'12px',color:'#C5BCD1',whiteSpace:'nowrap',borderRight:'1px solid #40344B',height:'48px',display:'flex',alignItems:'center',background:'rgba(255,255,255,.03)',flexShrink:0}}>minipage.pro/</span>
-                <input type="text" value={slug} onChange={e=>setSlug(e.target.value.toLowerCase().replace(/\s+/g,'-').replace(/[^a-z0-9-]/g,''))} placeholder="seunome" style={{flex:1,background:'transparent',border:'none',outline:'none',padding:'0 14px',height:'48px',fontSize:'14px',color:'#FFFFFF',fontFamily:'inherit'}}/>
-              </div>
-            </div>
-            <div>
-              <label className="lbl">Endereço (opcional)</label>
-              <input className="inp" type="text" placeholder="Ex: Rua Principal, 123 - São Paulo" value={end} onChange={e=>setEnd(e.target.value)}/>
-            </div>
-          </div>
-
-          <div className="crd">
-            <p style={{fontSize:'15px',fontWeight:700,color:'#FFFFFF',marginBottom:'4px'}}>Informações públicas da MiniPage</p>
-            <p style={{fontSize:'12px',color:'#C5BCD1',marginBottom:'18px'}}>Esses dados aparecem para quem acessa sua página.</p>
-            <div className="fg2" style={{marginBottom:'14px'}}>
-              <div><label className="lbl">WhatsApp de contato</label><input className="inp" type="tel" placeholder="(11) 99999-9999" value={wpp} onChange={e=>setWpp(e.target.value)}/></div>
-              <div><label className="lbl">Instagram</label><input className="inp" type="text" placeholder="@seunegocio" value={insta} onChange={e=>setInsta(e.target.value)}/></div>
-            </div>
-            <div style={{marginBottom:'14px'}}>
-              <label className="lbl">Cidade / Estado</label>
-              <input className="inp" type="text" placeholder="Ex: São Paulo - SP" value={cidade} onChange={e=>setCidade(e.target.value)}/>
-            </div>
-          </div>
-
-          <div className="crd" style={{padding:'20px'}}>
-            <div style={{display:'flex',alignItems:'center',justifyContent:'space-between',flexWrap:'wrap',gap:'12px'}}>
-              <div>
-                <p style={{fontSize:'15px',fontWeight:700,color:'#FFFFFF',marginBottom:'2px'}}>Aparência da MiniPage</p>
-                <p style={{fontSize:'12px',color:'#C5BCD1'}}>Banner, foto, cores e visual da página pública.</p>
-              </div>
-              <Link href="/painel/perfil/aparencia" style={{background:G,color:'#0B0A10',border:'1px solid rgba(255,255,255,.12)',borderRadius:'10px',padding:'10px 18px',fontSize:'13px',fontWeight:700,textDecoration:'none',flexShrink:0}}>Gerenciar aparência</Link>
-            </div>
-          </div>
-
-          <div className="crd" style={{padding:'20px'}}>
-            <p style={{fontSize:'15px',fontWeight:700,color:'#FFFFFF',marginBottom:'4px'}}>Ordem da página pública</p>
-            <p style={{fontSize:'12px',color:'#C5BCD1',marginBottom:'16px'}}>Altere a ordem em que as seções aparecem na sua MiniPage Pro.</p>
-            {!ordemPronta&&(
-              <p style={{fontSize:'12px',color:'#C5BCD1'}}>Carregando seções…</p>
-            )}
-            {ordemPronta&&ordemIndisponivel&&(
-              <div role="alert" style={{fontSize:'13px',color:'#EF4444',background:'rgba(239,68,68,.12)',border:'1px solid rgba(239,68,68,.28)',borderRadius:'10px',padding:'11px 14px'}}>Não foi possível carregar as seções para reordenar. Recarregue a página.</div>
-            )}
-            {ordemPronta&&!ordemIndisponivel&&(
-            <div style={{display:'flex',flexDirection:'column',gap:'8px'}}>
-              {ordemSecoes.map((chave,i)=>{
-                const linha=descreverLinha(chave)
-                return (
-                  <div key={chave} style={{display:'flex',alignItems:'center',gap:'12px',padding:'10px 14px',background:'rgba(33,24,45,.72)',border:'1px solid #40344B',borderRadius:'10px'}}>
-                    <span style={{fontSize:'12px',fontWeight:700,color:'#C5BCD1',width:'18px',flexShrink:0}}>{i+1}</span>
-                    <div style={{flex:1,minWidth:0,opacity:linha.esmaecida?.55:1}}>
-                      <div style={{fontSize:'13px',fontWeight:600,color:'#FFFFFF'}}>{linha.titulo}</div>
-                      {(linha.sub||linha.etiqueta)&&(
-                        <div style={{fontSize:'11px',color:'#C5BCD1',marginTop:'2px'}}>
-                          {linha.sub}{linha.sub&&linha.etiqueta?' · ':''}{linha.etiqueta&&<span style={{color:'#F59E0B',fontWeight:600}}>{linha.etiqueta}</span>}
-                        </div>
-                      )}
-                    </div>
-                    {linha.href&&<Link href={linha.href} style={{fontSize:'11px',color:'#C4B5FD',textDecoration:'none',flexShrink:0}}>Gerenciar →</Link>}
-                    <div style={{display:'flex',gap:'6px',flexShrink:0}}>
-                      <button type="button" onClick={()=>moverSecao(i,'up')} disabled={i===0} style={{width:'28px',height:'28px',borderRadius:'8px',background:'rgba(33,24,45,.9)',border:'1px solid #40344B',color:i===0?'#4A3F4E':'#C5BCD1',cursor:i===0?'not-allowed':'pointer',display:'flex',alignItems:'center',justifyContent:'center'}}><ArrowUp size={14}/></button>
-                      <button type="button" onClick={()=>moverSecao(i,'down')} disabled={i===ordemSecoes.length-1} style={{width:'28px',height:'28px',borderRadius:'8px',background:'rgba(33,24,45,.9)',border:'1px solid #40344B',color:i===ordemSecoes.length-1?'#4A3F4E':'#C5BCD1',cursor:i===ordemSecoes.length-1?'not-allowed':'pointer',display:'flex',alignItems:'center',justifyContent:'center'}}><ArrowDown size={14}/></button>
-                    </div>
-                  </div>
-                )
-              })}
-            </div>
-            )}
-            {ordemPronta&&!ordemIndisponivel&&ordemAlterada&&(
-              <p role="status" style={{fontSize:'12px',fontWeight:600,color:'#F59E0B',marginTop:'12px'}}>Ordem alterada. Clique em Salvar para publicar.</p>
-            )}
-          </div>
-
-          <div className="crd" style={{padding:'20px'}}>
-            <div style={{display:'flex',alignItems:'center',justifyContent:'space-between',flexWrap:'wrap',gap:'12px'}}>
-              <div>
-                <p style={{fontSize:'15px',fontWeight:700,color:'#FFFFFF',marginBottom:'2px'}}>Destaques da página</p>
-                <p style={{fontSize:'12px',color:'#C5BCD1'}}>{destaques.length} destaque{destaques.length!==1?'s':''} cadastrado{destaques.length!==1?'s':''}</p>
-              </div>
-              {permiteDestaques(planoTipo) ? (
-                <Link href="/painel/perfil/destaques" style={{background:G,color:'#0B0A10',border:'1px solid rgba(255,255,255,.12)',borderRadius:'10px',padding:'10px 18px',fontSize:'13px',fontWeight:700,textDecoration:'none',flexShrink:0}}>Gerenciar destaques</Link>
-              ) : (
-                <Link href="/painel/plano" style={{background:'rgba(33,24,45,.92)',color:'#C5BCD1',border:'1px solid #40344B',borderRadius:'10px',padding:'10px 18px',fontSize:'13px',fontWeight:700,textDecoration:'none',flexShrink:0}}>🔒 Disponível no MiniPage</Link>
-              )}
-            </div>
-          </div>
-
-          <div className="crd" style={{padding:'20px'}}>
-            <div style={{display:'flex',alignItems:'center',justifyContent:'space-between',flexWrap:'wrap',gap:'12px'}}>
-              <div>
-                <p style={{fontSize:'15px',fontWeight:700,color:'#FFFFFF',marginBottom:'2px'}}>Álbuns / Fotos</p>
-                <p style={{fontSize:'12px',color:'#C5BCD1'}}>Organize fotos e importe do Instagram. Escolha como apresentar suas galerias.</p>
-              </div>
-              {permiteAlbuns(planoTipo) ? (
-                <div style={{display:'flex',gap:8,flexWrap:'wrap'}}><Link href="/painel/perfil/importar-instagram" style={{background:G,color:'#0B0A10',border:'1px solid rgba(255,255,255,.12)',borderRadius:'10px',padding:'10px 18px',fontSize:'13px',fontWeight:700,textDecoration:'none'}}>Importar Instagram</Link><Link href="/painel/perfil/albuns" style={{background:'rgba(33,24,45,.92)',color:'#FFFFFF',border:'1px solid #40344B',borderRadius:'10px',padding:'10px 18px',fontSize:'13px',fontWeight:700,textDecoration:'none'}}>Gerenciar álbuns</Link></div>
-              ) : (
-                <Link href="/painel/plano" style={{background:'rgba(33,24,45,.92)',color:'#C5BCD1',border:'1px solid #40344B',borderRadius:'10px',padding:'10px 18px',fontSize:'13px',fontWeight:700,textDecoration:'none',flexShrink:0}}>🔒 Disponível no MiniPage</Link>
-              )}
-            </div>
-          </div>
-
-          <div className="crd" style={{padding:'20px'}}>
-            <div style={{display:'flex',alignItems:'center',justifyContent:'space-between',flexWrap:'wrap',gap:'12px'}}>
-              <div>
-                <p style={{fontSize:'15px',fontWeight:700,color:'#FFFFFF',marginBottom:'2px'}}>Links visuais</p>
-                <p style={{fontSize:'12px',color:'#C5BCD1'}}>Crie cards com imagem que direcionam para páginas, contatos, plataformas ou outros destinos.</p>
-              </div>
-              {permiteCardsVisuais(planoTipo) ? (
-                <Link href="/painel/perfil/cards" style={{background:G,color:'#0B0A10',border:'1px solid rgba(255,255,255,.12)',borderRadius:'10px',padding:'10px 18px',fontSize:'13px',fontWeight:700,textDecoration:'none',flexShrink:0}}>Gerenciar links visuais</Link>
-              ) : (
-                <Link href="/painel/plano" style={{background:'rgba(33,24,45,.92)',color:'#C5BCD1',border:'1px solid #40344B',borderRadius:'10px',padding:'10px 18px',fontSize:'13px',fontWeight:700,textDecoration:'none',flexShrink:0}}>🔒 Disponível no MiniPage</Link>
-              )}
-            </div>
-          </div>
-
-          <div className="crd" style={{padding:'20px'}}>
-            <div style={{display:'flex',alignItems:'center',justifyContent:'space-between',flexWrap:'wrap',gap:'12px'}}>
-              <div>
-                <p style={{fontSize:'15px',fontWeight:700,color:'#FFFFFF',marginBottom:'2px'}}>Spotify</p>
-                <p style={{fontSize:'12px',color:'#C5BCD1'}}>Incorpore músicas, álbuns, playlists, artistas e podcasts do Spotify na sua MiniPage.</p>
-              </div>
-              {permiteSpotify(planoTipo) ? (
-                <div style={{display:"flex",gap:8,flexWrap:"wrap"}}><Link href="/painel/perfil/spotify" style={{background:G,color:"#0B0A10",border:"1px solid rgba(255,255,255,.12)",borderRadius:"10px",padding:"10px 18px",fontSize:"13px",fontWeight:700,textDecoration:"none",flexShrink:0}}>Importar Spotify</Link></div>
-              ) : (
-                <div style={{display:'flex',gap:8,flexWrap:'wrap'}}><Link href="/painel/perfil/links" style={{background:G,color:'#0B0A10',borderRadius:10,padding:'10px 14px',fontSize:13,fontWeight:700,textDecoration:'none'}}>Adicionar link Spotify (Free)</Link><Link href="/painel/plano" style={{color:'#C5BCD1',border:'1px solid #40344B',borderRadius:10,padding:'10px 14px',fontSize:13,fontWeight:700,textDecoration:'none'}}>🔒 Player Premium</Link></div>
-              )}
-            </div>
-          </div>
-
-          <div className="crd" style={{padding:'20px'}}>
-            <div style={{display:'flex',alignItems:'center',justifyContent:'space-between',flexWrap:'wrap',gap:'12px'}}>
-              <div>
-                <p style={{fontSize:'15px',fontWeight:700,color:'#FFFFFF',marginBottom:'2px'}}>Links</p>
-                <p style={{fontSize:'12px',color:'#C5BCD1'}}>{links.length}{obterLimiteLinksRapidos(planoTipo)!==Infinity?` de ${obterLimiteLinksRapidos(planoTipo)}`:''} link{links.length!==1?'s':''} cadastrado{links.length!==1?'s':''}</p>
-              </div>
-              <Link href="/painel/perfil/links" style={{background:G,color:'#0B0A10',border:'1px solid rgba(255,255,255,.12)',borderRadius:'10px',padding:'10px 18px',fontSize:'13px',fontWeight:700,textDecoration:'none',flexShrink:0}}>Gerenciar links</Link>
-            </div>
-          </div>
-
-          <div className="crd" style={{padding:'20px'}}>
-            <div style={{display:'flex',alignItems:'center',justifyContent:'space-between',flexWrap:'wrap',gap:'12px'}}>
-              <div>
-                <p style={{fontSize:'15px',fontWeight:700,color:'#FFFFFF',marginBottom:'2px'}}>Agenda / Eventos</p>
-                <p style={{fontSize:'12px',color:'#C5BCD1'}}>{eventos.length} evento{eventos.length!==1?'s':''} cadastrado{eventos.length!==1?'s':''}</p>
-              </div>
-              {permiteAgendaEventos(planoTipo) ? (
-                <Link href="/painel/perfil/eventos" style={{background:G,color:'#0B0A10',border:'1px solid rgba(255,255,255,.12)',borderRadius:'10px',padding:'10px 18px',fontSize:'13px',fontWeight:700,textDecoration:'none',flexShrink:0}}>Gerenciar eventos</Link>
-              ) : (
-                <Link href="/painel/plano" style={{background:'rgba(33,24,45,.92)',color:'#C5BCD1',border:'1px solid #40344B',borderRadius:'10px',padding:'10px 18px',fontSize:'13px',fontWeight:700,textDecoration:'none',flexShrink:0}}>🔒 Disponível no MiniPage</Link>
-              )}
-            </div>
-          </div>
-
-          <div className="crd" style={{padding:'20px'}}>
-            <div style={{display:'flex',alignItems:'center',justifyContent:'space-between',flexWrap:'wrap',gap:'12px'}}>
-              <div>
-                <p style={{fontSize:'15px',fontWeight:700,color:'#FFFFFF',marginBottom:'2px'}}>Vídeos da página</p>
-                <p style={{fontSize:'12px',color:'#C5BCD1'}}>{videos.length} vídeo{videos.length!==1?'s':''} cadastrado{videos.length!==1?'s':''}</p>
-              </div>
-              {permiteVideos(planoTipo) ? (
-                <div style={{display:"flex",gap:8,flexWrap:"wrap"}}><Link href="/painel/perfil/videos/importar" style={{background:G,color:"#0B0A10",border:"1px solid rgba(255,255,255,.12)",borderRadius:"10px",padding:"10px 18px",fontSize:13,fontWeight:700,textDecoration:"none"}}>Importar YouTube</Link><Link href="/painel/perfil/videos" style={{background:"rgba(33,24,45,.92)",color:"#FFFFFF",border:"1px solid #40344B",borderRadius:10,padding:"10px 18px",fontSize:13,fontWeight:700,textDecoration:"none"}}>Gerenciar vídeos</Link></div>
-              ) : (
-                <Link href="/painel/plano" style={{background:'rgba(33,24,45,.92)',color:'#C5BCD1',border:'1px solid #40344B',borderRadius:'10px',padding:'10px 18px',fontSize:'13px',fontWeight:700,textDecoration:'none',flexShrink:0}}>🔒 Disponível no MiniPage</Link>
-              )}
-            </div>
-          </div>
-
-
-          <div className="crd" style={{padding:'20px'}}>
-            <div style={{display:'flex',alignItems:'center',justifyContent:'space-between',flexWrap:'wrap',gap:'12px'}}>
-              <div>
-                <p style={{fontSize:'15px',fontWeight:700,color:'#FFFFFF',marginBottom:'2px'}}>Catálogos</p>
-                <p style={{fontSize:'12px',color:'#C5BCD1'}}>{catalogos.length} catálogo{catalogos.length!==1?'s':''} cadastrado{catalogos.length!==1?'s':''}</p>
-              </div>
-              {obterLimiteCatalogos(planoTipo)>0 ? (
-                <Link href="/painel/perfil/catalogo" style={{background:G,color:'#0B0A10',border:'1px solid rgba(255,255,255,.12)',borderRadius:'10px',padding:'10px 18px',fontSize:'13px',fontWeight:700,textDecoration:'none',flexShrink:0}}>Gerenciar catálogos</Link>
-              ) : (
-                <Link href="/painel/plano" style={{background:'rgba(33,24,45,.92)',color:'#C5BCD1',border:'1px solid #40344B',borderRadius:'10px',padding:'10px 18px',fontSize:'13px',fontWeight:700,textDecoration:'none',flexShrink:0}}>🔒 Disponível na Loja</Link>
-              )}
-            </div>
-          </div>
-
-
-          {MOSTRAR_PROMOCAO_ANTIGA && (
-          <div style={{
-            marginTop:32,
-            background:`radial-gradient(circle at top right,${tc.bg},transparent 40%),linear-gradient(145deg,rgba(15,23,42,.98),rgba(33,24,45,.99))`,
-            border:`1px solid ${tc.border}`,
-            borderRadius:20,
-            padding:'24px 28px',
-            transition:'border-color .3s, background .3s',
-          }}>
-            <div style={{display:'flex',alignItems:'center',justifyContent:'space-between',marginBottom:20,flexWrap:'wrap' as const,gap:10}}>
-              <div>
-                <h3 style={{fontSize:16,fontWeight:800,color:'#FFFFFF',marginBottom:4}}>Promoção em destaque</h3>
-                <p style={{fontSize:13,color:'#C5BCD1'}}>Cadastre uma oferta para aparecer na sua página pública.</p>
-              </div>
-              <div style={{display:'flex',alignItems:'center',gap:10}}>
-                <span style={{fontSize:12,fontWeight:700,padding:'3px 10px',borderRadius:999,background:promoAtiva?'rgba(34,197,94,.14)':'#40344B',color:promoAtiva?'#22C55E':'#C5BCD1',border:'1px solid '+(promoAtiva?'rgba(34,197,94,.25)':'#40344B')}}>
-                  {promoAtiva?'Ativa na página pública':'Oculta'}
-                </span>
-                <button type="button" onClick={()=>setPromoAtiva(a=>!a)} style={{background:promoAtiva?'rgba(34,197,94,.14)':'#40344B',border:'1px solid '+(promoAtiva?'rgba(34,197,94,.25)':'#40344B'),borderRadius:10,padding:'6px 14px',fontSize:12,fontWeight:700,color:promoAtiva?'#22C55E':'#C5BCD1',cursor:'pointer',fontFamily:'inherit'}}>
-                  {promoAtiva?'Desativar':'Ativar promoção'}
-                </button>
-              </div>
-            </div>
-
-            <div style={{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(220px,1fr))',gap:14,marginBottom:20}}>
-              {([
-                {lbl:'Título da promoção',val:promoTitulo,set:setPromoTitulo,ph:'Ex: Corte + Barba Especial'},
-                {lbl:'Descrição curta',val:promoDesc,set:setPromoDesc,ph:'Ex: Oferta válida por tempo limitado'},
-                {lbl:'Preço antigo (R$)',val:promoPrecoAnt,set:setPromoPrecoAnt,ph:'Ex: 80'},
-                {lbl:'Preço promocional (R$)',val:promoPrecoNovo,set:setPromoPrecoNovo,ph:'Ex: 59.90'},
-                {lbl:'Texto do botão',val:promoBotao,set:setPromoBotao,ph:'Agendar promoção'},
-                {lbl:'Observação',val:promoObs,set:setPromoObs,ph:'Ex: Válido até domingo'},
-              ] as any[]).map(({lbl,val,set,ph}:any)=>(
-                <div key={lbl}>
-                  <label style={{display:'block',fontSize:11,fontWeight:700,color:'#C5BCD1',textTransform:'uppercase' as const,letterSpacing:'.08em',marginBottom:6}}>{lbl}</label>
-                  <input type="text" value={val} onChange={(e:any)=>set(e.target.value)} placeholder={ph} style={{width:'100%',background:'rgba(33,24,45,.88)',border:`1px solid ${tc.border}`,borderRadius:10,padding:'10px 14px',fontSize:13,color:'#FFFFFF',fontFamily:'inherit',outline:'none',boxSizing:'border-box' as const,transition:'border-color .2s'}}
-                    onFocus={e=>(e.target.style.borderColor=tc.accent)}
-                    onBlur={e=>(e.target.style.borderColor=tc.border)}
-                  />
-                </div>
-              ))}
-              <div>
-                <label style={{display:'block',fontSize:11,fontWeight:700,color:'#C5BCD1',textTransform:'uppercase' as const,letterSpacing:'.08em',marginBottom:6}}>Data início</label>
-                <input type="date" value={promoInicio} onChange={(e:any)=>setPromoInicio(e.target.value)} style={{width:'100%',background:'rgba(33,24,45,.88)',border:`1px solid ${tc.border}`,borderRadius:10,padding:'10px 14px',fontSize:13,color:'#FFFFFF',fontFamily:'inherit',outline:'none',boxSizing:'border-box' as const,colorScheme:'dark' as const}}/>
-              </div>
-              <div>
-                <label style={{display:'block',fontSize:11,fontWeight:700,color:'#C5BCD1',textTransform:'uppercase' as const,letterSpacing:'.08em',marginBottom:6}}>Data fim</label>
-                <input type="date" value={promoFim} onChange={(e:any)=>setPromoFim(e.target.value)} style={{width:'100%',background:'rgba(33,24,45,.88)',border:`1px solid ${tc.border}`,borderRadius:10,padding:'10px 14px',fontSize:13,color:'#FFFFFF',fontFamily:'inherit',outline:'none',boxSizing:'border-box' as const,colorScheme:'dark' as const}}/>
-              </div>
-            </div>
-
-            {promoAtiva&&promoTitulo&&(
-              <div>
-                <p style={{fontSize:11,fontWeight:700,color:'#C5BCD1',textTransform:'uppercase' as const,letterSpacing:'.08em',marginBottom:12}}>Prévia na página pública</p>
-                <div style={{
-                  background:`radial-gradient(circle at top right,${tc.bg.replace(',.10)',', .22)')},transparent 35%),linear-gradient(135deg,rgba(15,23,42,.98),rgba(17,24,39,.96))`,
-                  border:`1px solid ${tc.border}`,
-                  borderRadius:18,
-                  padding:'20px 24px',
-                  display:'flex',
-                  alignItems:'center',
-                  justifyContent:'space-between',
-                  gap:20,
-                  flexWrap:'wrap' as const,
-                  transition:'all .3s',
-                }}>
-                  <div style={{flex:1,minWidth:200}}>
-                    <p style={{fontSize:10,fontWeight:800,color:tc.accent,letterSpacing:'.12em',textTransform:'uppercase' as const,marginBottom:6}}>Oferta da semana</p>
-                    <p style={{fontSize:20,fontWeight:900,color:'#FFFFFF',marginBottom:4}}>{promoTitulo}</p>
-                    {promoDesc&&<p style={{fontSize:13,color:'#C5BCD1'}}>{promoDesc}</p>}
-                    {promoObs&&<p style={{fontSize:12,color:'#C5BCD1',marginTop:6}}>{promoObs}</p>}
-                  </div>
-                  <div style={{display:'flex',flexDirection:'column' as const,alignItems:'center',gap:8}}>
-                    {promoPrecoAnt&&<p style={{fontSize:12,color:'#C5BCD1',textDecoration:'line-through',margin:0}}>De R$ {promoPrecoAnt}</p>}
-                    {promoPrecoNovo&&<p style={{fontSize:24,fontWeight:900,color:tc.accent,margin:0}}>R$ {promoPrecoNovo}</p>}
-                    <div style={{
-                      background:`linear-gradient(135deg,${tc.primary},${tc.accent},${tc.secondary})`,
-                      color:tc.btnText,
-                      borderRadius:10,
-                      padding:'9px 20px',
-                      fontSize:13,
-                      fontWeight:800,
-                      cursor:'pointer',
-                      boxShadow:`0 4px 20px ${tc.border}`,
-                      whiteSpace:'nowrap' as const,
-                    }}>{promoBotao||'Agendar promoção'} →</div>
-                  </div>
-                </div>
-              </div>
-            )}
-          </div>
-          )}
-
-          <button onClick={salvar} disabled={salvando} style={{width:'100%',marginTop:24,background:G,color:'#0B0A10',border:'1px solid rgba(255,255,255,.12)',borderRadius:'14px',height:'52px',fontSize:'15px',fontWeight:800,cursor:salvando?'not-allowed':'pointer',fontFamily:'inherit',boxShadow:'0 12px 32px rgba(201,250,69,.30),0 0 28px rgba(139,92,246,.22)',opacity:salvando?.7:1,transition:'all .18s'}}>
-            {salvando?'Salvando...':'Salvar perfil'}
-          </button>
-
-          </>
-          )}
-
-        </div></div>
+  function mover(i:number,delta:number){if(!ordemOk||salvando)return;setOrdem(v=>{const j=i+delta;if(j<0||j>=v.length)return v;const a=[...v];[a[i],a[j]]=[a[j],a[i]];return a})}
+  const campo=(k:keyof Dados,label:string,type='text')=><label className="mp33-field"><span>{t(label)}</span><input type={type} value={dados[k]} onChange={e=>mudar(k,e.target.value)} disabled={salvando}/></label>
+  return <div className="mp33-root" onClickCapture={sair}><PainelSidebar nome={base.nome} tituloMobile={t('Minha MiniPage')}/><div className="psb-main"><main className="mp33">
+    <header className="mp33-header"><div><h1>{t('Minha MiniPage')}</h1>{pub&&<div className="mp33-url"><span>{pub.replace('https://','')}</span><button type="button" title={t('Copiar link')} aria-label={t('Copiar link')} onClick={copiar}>{copiado?<Check size={16}/>:<Copy size={16}/>}</button><a href={pub} target="_blank" rel="noopener noreferrer" title={t('Ver página')} aria-label={t('Ver página')}><ExternalLink size={16}/></a></div>}</div>{status==='ready'&&<button type="button" className="mp33-save" onClick={salvar} disabled={salvando||!dirty}><Check size={18}/>{t(salvando?'Salvando...':'Salvar alterações')}</button>}</header>
+    {msg&&<div className={'mp33-message'+(msg.erro?' error':'')} role={msg.erro?'alert':'status'}>{t(msg.key)}{msg.detail&&<small>{msg.detail}</small>}</div>}
+    {status==='loading'&&<div className="mp33-card" role="status">{t('Carregando...')}</div>}
+    {status==='error'&&<div className="mp33-card" role="alert">{t('Não foi possível carregar o perfil.')} <button className="mp33-secondary" onClick={load}>{t('Tentar novamente')}</button></div>}
+    {status==='empty'&&<div className="mp33-card">{t('Esta conta não possui página própria.')} <button className="mp33-save" disabled={salvando} onClick={criar}>{t('Criar meu perfil')}</button></div>}
+    {status==='ready'&&<>
+    <div className="mp33-mobile-tabs"><button aria-pressed={mobile==='editar'} onClick={()=>setMobile('editar')}>{t('Editar')}</button><button aria-pressed={mobile==='previa'} onClick={()=>setMobile('previa')}>{t('Visualizar')}</button></div>
+    <div className={'mp33-grid mp33-show-'+mobile}>
+      <div className="mp33-edit"><nav className="mp33-tabs" aria-label={t('Ferramentas de edição')}>{([['perfil','Meu perfil'],['conteudo','Conteúdo'],['ordem','Organizar']] as const).map(([k,l])=><button key={k} aria-pressed={aba===k} onClick={()=>setAba(k)}>{t(l)}</button>)}</nav>
+      {aba==='perfil'&&<>
+        <Link href="/painel/perfil/importar-instagram" className="mp33-import"><Camera size={20}/><strong>{t('Importar Instagram')}</strong><ChevronRight size={18}/></Link>
+        <section className="mp33-card"><div className="mp33-media">{!ehPlanoFree(plano)&&<Link href="/painel/perfil/aparencia" className="mp33-banner" aria-label={t('Alterar banner')}>{capa?<img src={capa} alt=""/>:<Image size={28}/>}<span><Camera size={15}/>{t('Alterar banner')}</span></Link>}<Link href="/painel/perfil/aparencia" className="mp33-photo"><span className="mp33-avatar">{foto?<img src={foto} alt=""/>:<UserRound size={25}/>}</span><span>{t('Alterar foto')}</span><ChevronRight size={16}/></Link></div>
+          {campo('nome','Nome da página')}<label className="mp33-field"><span>{t('Endereço da página')}</span><div className="mp33-slug"><span>minipage.pro/</span><input value={dados.slug} onChange={e=>mudar('slug',slugLimpo(e.target.value))} disabled={salvando}/></div></label>
+          <label className="mp33-field"><span>{t('Biografia')}</span><textarea rows={4} value={dados.bio} onChange={e=>mudar('bio',e.target.value)} disabled={salvando}/></label>
+          <details className="mp33-extra"><summary>{t('Contato e localização')}<ChevronRight size={16}/></summary><div className="mp33-fields">{campo('whatsapp','WhatsApp','tel')}{campo('instagram','Instagram')}{campo('cidade','Cidade / Estado')}{campo('endereco','Endereço (opcional)')}</div></details>
+        </section></>}
+      {aba==='conteudo'&&<section className="mp33-card mp33-modules">{modulos.map(m=><Link key={m.href} href={m.ok?'/painel/perfil/'+m.href:'/painel/plano'} className="mp33-module"><span className="mp33-module-icon"><m.icon size={19}/></span><strong>{t(m.nome)}</strong>{m.ok?<ChevronRight size={18}/>:<Lock size={16} aria-label={t('Indisponível no plano')}/>}</Link>)}{permiteVideos(plano)&&<Link className="mp33-secondary" href="/painel/perfil/videos/importar">{t('Importar YouTube')}<ChevronRight size={16}/></Link>}{!permiteSpotify(plano)&&<Link className="mp33-secondary" href="/painel/perfil/links">{t('Adicionar link Spotify')}<ChevronRight size={16}/></Link>}</section>}
+      {aba==='ordem'&&<section className="mp33-card mp33-order"><h2>{t('Ordem da página')}</h2>{!ordemOk?<p role="alert">{t('Não foi possível carregar as seções.')}</p>:ordem.map((k,i)=>{const l=linha(k);return <div className="mp33-order-row" key={k}><span className="mp33-num">{i+1}</span><div>{l.href&&l.ok?<Link href={'/painel/perfil/'+l.href}>{l.titulo}</Link>:<strong>{l.titulo}</strong>}{l.aviso&&<small>{l.aviso}</small>}</div><button disabled={i===0||salvando} aria-label={t('Mover para cima')} onClick={()=>mover(i,-1)}><ArrowUp size={17}/></button><button disabled={i===ordem.length-1||salvando} aria-label={t('Mover para baixo')} onClick={()=>mover(i,1)}><ArrowDown size={17}/></button></div>})}</section>}
       </div>
-    </div>
-  )
+      <aside className="mp33-preview"><div className="mp33-card mp33-preview-card"><h2>{t('Prévia do perfil')}</h2><div className="mp33-phone"><div className="mp33-phone-screen">{!ehPlanoFree(plano)&&capa&&<img className="mp33-preview-cover" src={capa} alt=""/>}<div className="mp33-preview-body"><div className="mp33-preview-avatar">{foto?<img src={foto} alt=""/>:<UserRound size={32}/>}</div><h3>{dados.nome||t('Nome da página')}</h3>{dados.slug&&<p>@{dados.slug}</p>}{dados.bio&&<p className="mp33-preview-bio">{dados.bio}</p>}<div className="mp33-preview-social">{dados.instagram&&<span><Camera size={18}/></span>}{dados.whatsapp&&<span>WhatsApp</span>}</div>{(dados.cidade||dados.endereco)&&<p>{dados.endereco||dados.cidade}</p>}</div></div></div><p className="mp33-hint">{t('Prévia da identidade em edição. O tema e o conteúdo completo estão na página publicada.')}</p>{pub&&<a className="mp33-secondary" href={pub} target="_blank" rel="noopener noreferrer">{t('Ver página publicada')}<ExternalLink size={15}/></a>}</div></aside>
+    </div></>}
+  </main></div></div>
 }

@@ -1,0 +1,11 @@
+/* Private dashboard only. Public MiniPages retain their selected themes. */
+.mp30-dashboard .psb,.mp30-dashboard .psb-drw{background:#15111B;border-color:#33283E}
+.mp30-dashboard .psb .nl.on,.mp30-dashboard .psb-drw .nl.on{background:rgba(201,250,69,.08);border-color:rgba(201,250,69,.30);color:#C9FA45;box-shadow:none}
+.mp30-dashboard .psb .nl-grupo,.mp30-dashboard .psb-drw .nl-grupo{color:#A19AAA}
+.mp30-dashboard .psb-main .pg{background:#0B0A10}
+.mp30-dashboard .psb-main .crd{box-shadow:none;border-color:#33283E}
+.mp30-dashboard :where(button,a,input,select,textarea):focus-visible{outline:2px solid #C9FA45;outline-offset:3px}
+.mp30-dashboard .psb-main :where(button,a){transition:background-color .15s,border-color .15s,color .15s}
+.mp30-dashboard .psb-main :where(button,a)[aria-pressed=true]{border-color:#C9FA45;color:#C9FA45}
+
+.mp30-dashboard .psb-main .dia-btn.on,.mp30-dashboard .psb-main .filter-btn.on,.mp30-dashboard .psb-main .tab-btn.on{background:rgba(201,250,69,.08);color:#C9FA45;border-color:rgba(201,250,69,.35);box-shadow:none}

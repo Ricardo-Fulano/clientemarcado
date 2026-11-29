@@ -6,6 +6,7 @@ import { useIdiomaGlobal } from '../../components/IdiomaProviderGlobal'
 import { textoCheckout } from '../../lib/i18n-global/checkout-copy'
 import { asaasCopy } from '../../lib/i18n-global/asaas-copy'
 import { supabase } from '../../lib/supabase'
+import '../plano/premium-46.css'
 
 type Plan = 'minipage' | 'agenda' | 'loja' | 'essencial'
 type Cycle = 'mensal' | 'anual'
@@ -27,7 +28,7 @@ const PLANS: { code: Plan; name: string; description: string }[] = [
 ]
 const planCodes: Plan[] = PLANS.map(p => p.code)
 const selectStyle: CSSProperties = {
-  background: '#150F1D', color: '#fff', border: '1px solid #564369', padding: '11px 12px',
+  background: '#100F15', color: '#fff', border: '1px solid #383440', padding: '11px 12px',
   borderRadius: 10, fontSize: 14,
 }
 const btnStyle: CSSProperties = { padding: '12px 16px', borderRadius: 11, fontWeight: 800, cursor: 'pointer' }
@@ -192,53 +193,53 @@ export default function EscolherPlanosParaContratar() {
     }
   }
 
-  if (!initialized) return <main style={{padding:24,color:'#FFFFFF',background:'#0B0A10'}} role="status">{textoCheckout(idioma, 36)}</main>
+  if (!initialized) return <main className="mp46-checkout" style={{padding:24,color:'#FFFFFF',background:'#0B0A10'}} role="status">{textoCheckout(idioma, 36)}</main>
 
   // Server-authenticated status only, never a browser success callback.
   // Do not show a new purchase button for an already confirmed payment.
   if(market==='BR'&&statusReady&&attempt?.paymentConfirmed&&attempt.state==='paid'&&attempt.paidUntil&&Date.parse(attempt.paidUntil)>Date.now()){
     const name=PLANS.find(p=>p.code===attempt.plan)?.name||attempt.plan
     const amount=typeof attempt.amountMinor==='number'&&Number.isSafeInteger(attempt.amountMinor)&&attempt.amountMinor>0?new Intl.NumberFormat(idioma,{style:'currency',currency:'BRL'}).format(attempt.amountMinor/100):null
-    return <main style={{minHeight:'100vh',padding:'42px 16px',background:'#0B0A10',color:'#FFFFFF',fontFamily:'system-ui,-apple-system,sans-serif'}}>
-      <section aria-labelledby="mp-payment-success" style={{maxWidth:580,margin:'0 auto',background:'#21182D',border:'1px solid #483756',borderRadius:22,padding:'32px 24px',display:'grid',gap:18}}>
+    return <main className="mp46-checkout" style={{minHeight:'100vh',padding:'42px 16px',background:'#0B0A10',color:'#FFFFFF',fontFamily:'system-ui,-apple-system,sans-serif'}}>
+      <section aria-labelledby="mp-payment-success" style={{maxWidth:580,margin:'0 auto',background:'#17151E',border:'1px solid #34313C',borderRadius:22,padding:'32px 24px',display:'grid',gap:18}}>
         <div aria-hidden="true" style={{width:64,height:64,borderRadius:'50%',margin:'0 auto',display:'grid',placeItems:'center',background:'#203526',border:'1px solid #3C7A47',fontSize:32,color:'#C9FA45'}}>✓</div>
         <div role="status" style={{textAlign:'center'}}>
           <h1 id="mp-payment-success" style={{fontSize:26,margin:'0 0 8px',fontWeight:850}}>{t(12)}</h1>
-          <p style={{fontSize:14,color:'#D4CADD',margin:0}}>{t(45)}</p>
+          <p style={{fontSize:14,color:'#C7C3CF',margin:0}}>{t(45)}</p>
         </div>
-        <div style={{background:'#150F1D',border:'1px solid #483756',borderRadius:14,padding:18,display:'grid',gap:9}}>
+        <div style={{background:'#100F15',border:'1px solid #34313C',borderRadius:14,padding:18,display:'grid',gap:9}}>
           <h2 style={{fontSize:21,margin:0}}>{name}</h2>
-          <p style={{fontSize:13,color:'#D4CADD',margin:0}}>{attempt.cycle==='mensal'?textoCheckout(idioma,4):textoCheckout(idioma,5)}</p>
+          <p style={{fontSize:13,color:'#C7C3CF',margin:0}}>{attempt.cycle==='mensal'?textoCheckout(idioma,4):textoCheckout(idioma,5)}</p>
           {amount&&<p style={{margin:0,fontSize:14}}>{t(46)}: <strong style={{fontSize:24,color:'#C9FA45'}}>{amount}</strong></p>}
           <p style={{margin:0,fontSize:14,color:attempt.renewalActive?'#C9FA45':'#F9DB9D'}}>{attempt.renewalActive?t(13):t(14)}</p>
           <p style={{margin:0,fontSize:14}}>{t(17)} <strong>{new Date(attempt.paidUntil).toLocaleDateString(idioma,{timeZone:'America/Sao_Paulo'})}</strong></p>
         </div>
         <Link href="/painel" style={{...btnStyle,display:'block',padding:'16px 18px',background:'#C9FA45',color:'#0B0A10',textAlign:'center',textDecoration:'none',fontSize:16}}>{t(43)} →</Link>
-        <Link href="/painel/plano" style={{...btnStyle,display:'block',padding:'13px 16px',border:'1px solid #66546F',color:'#FFFFFF',textAlign:'center',textDecoration:'none',fontSize:14}}>{t(44)}</Link>
+        <Link href="/painel/plano" style={{...btnStyle,display:'block',padding:'13px 16px',border:'1px solid #383440',color:'#FFFFFF',textAlign:'center',textDecoration:'none',fontSize:14}}>{t(44)}</Link>
       </section>
     </main>
   }
 
-  return <main style={{ minHeight: '100vh', padding: '42px 16px', background: '#0B0A10', color: '#FFFFFF', fontFamily: 'system-ui,-apple-system,sans-serif' }}>
-    <section style={{ maxWidth: 990, margin: '0 auto' }}>
+  return <main className="mp46-checkout" style={{ minHeight: '100vh', padding: '42px 16px', background: '#0B0A10', color: '#FFFFFF', fontFamily: 'system-ui,-apple-system,sans-serif' }}>
+    <section className="mp46-outer" style={{ maxWidth: 990, margin: '0 auto' }}>
       <Link href="/painel/criar-minipage" style={{ color: '#C9FA45', fontSize: 13, textDecoration: 'none' }}>{textoCheckout(idioma, 21)}</Link>
       <h1 style={{ fontSize: 28, margin: '20px 0 10px', fontWeight: 850 }}>{confirm ? textoCheckout(idioma, 23) : textoCheckout(idioma, 22)}</h1>
-      <p style={{ color: '#D4CADD', lineHeight: 1.6, fontSize: 14, maxWidth: 700 }}>
+      <p style={{ color: '#C7C3CF', lineHeight: 1.6, fontSize: 14, maxWidth: 700 }}>
         {textoCheckout(idioma, 25)}
       </p>
-      {!confirm && <div style={{ background: '#21182D', padding: 20, border: '1px solid #483756', borderRadius: 18, marginTop: 24 }}>
+      {!confirm && <div style={{ background: '#17151E', padding: 20, border: '1px solid #34313C', borderRadius: 18, marginTop: 24 }}>
         <p style={{ fontWeight: 800, margin: '0 0 12px' }}>{textoCheckout(idioma, 26)}</p>
-        <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
+        <div className="mp46-market" style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}> 
           <button type="button" onClick={() => { if (market !== 'BR') { setLoading(true); setQuotes({}); setMarket('BR') } }} disabled={!!sending} aria-pressed={market === 'BR'}
-            style={{ ...btnStyle, border: market === 'BR' ? '1px solid #C9FA45' : '1px solid #66546F', color: market === 'BR' ? '#0B0A10' : '#FFF', background: market === 'BR' ? '#C9FA45' : '#150F1D' }}>
+            style={{ ...btnStyle, border: market === 'BR' ? '1px solid #C9FA45' : '1px solid #383440', color: market === 'BR' ? '#0B0A10' : '#FFF', background: market === 'BR' ? '#C9FA45' : '#100F15' }}>
             {textoCheckout(idioma, 27)}
           </button>
           <button type="button" onClick={() => { if (market !== 'INTL') { setLoading(true); setQuotes({}); setMarket('INTL') } }} disabled={!!sending} aria-pressed={market === 'INTL'}
-            style={{ ...btnStyle, border: market === 'INTL' ? '1px solid #C9FA45' : '1px solid #66546F', color: market === 'INTL' ? '#0B0A10' : '#FFF', background: market === 'INTL' ? '#C9FA45' : '#150F1D' }}>
+            style={{ ...btnStyle, border: market === 'INTL' ? '1px solid #C9FA45' : '1px solid #383440', color: market === 'INTL' ? '#0B0A10' : '#FFF', background: market === 'INTL' ? '#C9FA45' : '#100F15' }}>
             {textoCheckout(idioma, 28)}
           </button>
         </div>
-        <p style={{ fontSize: 12, color: '#D4CADD', lineHeight: 1.6, margin: '14px 0 0' }}>
+        <p style={{ fontSize: 12, color: '#C7C3CF', lineHeight: 1.6, margin: '14px 0 0' }}>
           {market === 'BR'
             ? t(0)
             : textoCheckout(idioma, 30)}
@@ -254,52 +255,51 @@ export default function EscolherPlanosParaContratar() {
       {cancelled && <p role="status" style={{ color: '#F9DB9D', fontSize: 13, lineHeight: 1.5 }}>
         {textoCheckout(idioma, 34)}
       </p>}
-      {market==='BR'&&attempt&&<section style={{background:'#21182D',border:'1px solid #9552F5',padding:20,borderRadius:16,marginTop:16}}>
+      {market==='BR'&&attempt&&<section style={{background:'#17151E',border:'1px solid #536B25',padding:20,borderRadius:16,marginTop:16}}>
         <h2 style={{fontSize:20}}>{attempt.state==='refunded'?t(47):attempt.state==='expired'?t(23):attempt.paymentConfirmed?t(12):t(7)}</h2>
         <p>{PLANS.find(p=>p.code===attempt.plan)?.name} · {attempt.cycle==='mensal'?textoCheckout(idioma,4):textoCheckout(idioma,5)}</p>
         {attempt.state==='refunded'?<><p>{t(48)}</p><Link href="/painel/plano" style={{color:'#C9FA45'}}>{t(44)}</Link></>:attempt.state==='expired'?<><p>{t(24)}</p><Link href="/painel/suporte" style={{color:'#C9FA45'}}>{t(25)}</Link></>:attempt.paymentConfirmed?<><p>{attempt.renewalActive?t(13):t(14)}</p>{attempt.paidUntil&&<p>{t(17)} {new Date(attempt.paidUntil).toLocaleDateString(idioma,{timeZone:'America/Sao_Paulo'})}</p>}<Link href="/painel" style={{...btnStyle,display:'block',background:'#C9FA45',color:'#0B0A10',textDecoration:'none',textAlign:'center',marginTop:12}}>{t(43)}</Link></>:<>
         {attempt.qrImage&&attempt.qrPayload&&<><p>{t(8)}</p><img alt="Pix QR Code" src={'data:image/png;base64,'+attempt.qrImage} style={{display:'block',margin:'16px auto',width:240,maxWidth:'100%',background:'#fff',padding:8}}/><p>{t(21)}: {attempt.expires}</p><textarea readOnly value={attempt.qrPayload} aria-label={t(9)} style={{...selectStyle,width:'100%',boxSizing:'border-box',height:75}}/><button type="button" style={{...btnStyle,background:'#C9FA45',color:'#0B0A10',border:0}} onClick={async()=>{try{await navigator.clipboard.writeText(attempt.qrPayload!);setCopied(true)}catch{setCopied(false)}}}>{copied?t(10):t(9)}</button></>}
         {attempt.checkoutUrl?.startsWith('https://asaas.com/checkoutSession/show?id=')&&<p><a href={attempt.checkoutUrl} style={{color:'#C9FA45'}}>{t(11)}</a></p>}
-        {!retryCard&&<button type="button" disabled={checking} style={{...btnStyle,background:'#21182D',color:'#C9FA45',border:'1px solid #9552F5'}} onClick={async()=>{setChecking(true);setError('');try{const {data:{session}}=await supabase.auth.getSession();if(!session)throw new Error(t(16));const r=await fetch('/api/billing/asaas/status',{method:'POST',headers:{Authorization:`Bearer ${session.access_token}`}});if(!r.ok)throw new Error(t(16));const d=await r.json();setAttempt(d.attempt||null);setUncertain(false)}catch{setError(t(16))}finally{setChecking(false)}}}>{checking?t(19):t(22)}</button>}
+        {!retryCard&&<button type="button" disabled={checking} style={{...btnStyle,background:'#17151E',color:'#C9FA45',border:'1px solid #536B25'}} onClick={async()=>{setChecking(true);setError('');try{const {data:{session}}=await supabase.auth.getSession();if(!session)throw new Error(t(16));const r=await fetch('/api/billing/asaas/status',{method:'POST',headers:{Authorization:`Bearer ${session.access_token}`}});if(!r.ok)throw new Error(t(16));const d=await r.json();setAttempt(d.attempt||null);setUncertain(false)}catch{setError(t(16))}finally{setChecking(false)}}}>{checking?t(19):t(22)}</button>}
         <p role="status">{retryCard?t(32):attempt.state==='review'?t(16):t(15)}</p></>}
       </section>}
       {market==='BR'&&!statusReady&&<p role="status">{t(42)}</p>}
-      {market==='BR'&&statusReady&&allowed&&(!attempt||retryCard)&&!uncertain&&!loading&&Object.values(quotes).some(q=>q?.checkoutEnabled)&&<section style={{background:'#21182D',padding:20,borderRadius:16,marginTop:16,display:'grid',gap:12}}>
+      {market==='BR'&&statusReady&&allowed&&(!attempt||retryCard)&&!uncertain&&!loading&&Object.values(quotes).some(q=>q?.checkoutEnabled)&&<section style={{background:'#17151E',padding:20,borderRadius:16,marginTop:16,display:'grid',gap:12}}>
         <h2 style={{fontSize:18,margin:0}}>{t(0)}</h2>
         <div style={{display:'flex',gap:12,flexWrap:'wrap'}}>{(['card','pix'] as const).filter(m=>(!retryCard||m==='card')&&Object.values(quotes).some(q=>q?.methods?.[m])).map(m=><label key={m}><input type="radio" name="asaas-method" checked={method===m} disabled={!!sending} onChange={()=>setMethod(m)}/> {t(m==='card'?1:2)}</label>)}</div>
         {method==='pix'&&<>
         <label>{t(3)}<input autoComplete="name" maxLength={150} value={name} onChange={e=>{setName(e.target.value);setConsent(false)}} style={{...selectStyle,display:'block',width:'100%',boxSizing:'border-box'}}/></label>
         <label>{t(4)}<input inputMode="numeric" maxLength={18} value={cpf} onChange={e=>{setCpf(e.target.value);setConsent(false)}} style={{...selectStyle,display:'block',width:'100%',boxSizing:'border-box'}}/></label>
         </>}
-        {method==='card'&&<p style={{margin:0,fontSize:13,color:'#D4CADD'}}>{t(27)}</p>}
+        {method==='card'&&<p style={{margin:0,fontSize:13,color:'#C7C3CF'}}>{t(27)}</p>}
         <label><input type="checkbox" checked={consent} disabled={!method||!!sending} onChange={e=>setConsent(e.target.checked)}/> {t(5)}</label>
       </section>}
       {market==='BR'&&!loading&&allowed&&!attempt&&!Object.values(quotes).some(q=>q?.checkoutEnabled)&&<p role="status">{t(6)}</p>}
       {market==='BR'&&uncertain&&!attempt&&!error&&<p role="status">{t(16)}</p>}
       {error && !attempt?.paymentConfirmed && <p role="alert" style={{ color: '#FFC7C7', fontSize: 13, padding: '12px 0', lineHeight: 1.6 }}>{error}</p>}
-      {!(market==='BR'&&attempt&&!retryCard)&&<div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(220px,1fr))', gap: 14, marginTop: 22 }}>
+      {!(market==='BR'&&attempt&&!retryCard)&&<><div className="mp46-terms"><p>{textoCheckout(idioma, 63)}</p>
+            <div style={{display:'flex',gap:10,flexWrap:'wrap',fontSize:12}}><Link target="_blank" href="/termos-de-uso" style={{color:'#C9FA45'}}>{textoCheckout(idioma, 64)}</Link><Link target="_blank" href="/politica-de-privacidade" style={{color:'#C9FA45'}}>{textoCheckout(idioma, 65)}</Link><Link target="_blank" href="/politica-de-reembolso" style={{color:'#C9FA45'}}>{textoCheckout(idioma, 66)}</Link></div></div><div className="mp46-checkout-grid" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(220px,1fr))', gap: 14, marginTop: 22 }}>
         {PLANS.filter(item => !confirm || item.code === preferred).map(item => {
           const q = quotes[item.code]
           const canBuy = allowed && q?.checkoutEnabled === true && !loading && !sending && (market==='INTL'||statusReady&&!!method&&!!q.methods?.[method]&&consent&&payerOk&&canRetryPlan(item.code)&&!uncertain)
-          return <article key={item.code} style={{ background: '#21182D', border: item.code === preferred ? '1px solid #C9FA45' : '1px solid #483756', padding: 20, borderRadius: 17, display: 'flex', flexDirection: 'column', gap: 12 }}>
+          return <article key={item.code} style={{ background: '#17151E', border: item.code === preferred ? '1px solid #C9FA45' : '1px solid #34313C', padding: 20, borderRadius: 17, display: 'flex', flexDirection: 'column', gap: 12 }}>
             <div style={{ fontSize: 11, fontWeight: 800, color: '#C9FA45', minHeight: 16 }}>{item.code === preferred ? textoCheckout(idioma, 35) : ''}</div>
             <h2 style={{ fontSize: 20, margin: 0 }}>{item.code === 'loja' ? textoCheckout(idioma, 67) : item.name}</h2>
-            <p style={{ margin: 0, color: '#D4CADD', lineHeight: 1.5, fontSize: 13, minHeight: 58 }}>{[textoCheckout(idioma, 49),textoCheckout(idioma, 50),textoCheckout(idioma, 51),textoCheckout(idioma, 52)][planCodes.indexOf(item.code)]}</p>
+            <p style={{ margin: 0, color: '#C7C3CF', lineHeight: 1.5, fontSize: 13, flex: 1 }}>{[textoCheckout(idioma, 49),textoCheckout(idioma, 50),textoCheckout(idioma, 51),textoCheckout(idioma, 52)][planCodes.indexOf(item.code)]}</p>
             <strong style={{ fontSize: 25 }}>{loading ? textoCheckout(idioma, 36) : money(q, idioma)}</strong>
-            <span style={{ color: '#D4CADD', fontSize: 12 }}>{cycle === 'mensal' ? textoCheckout(idioma, 4) : textoCheckout(idioma, 5)}</span>
-            <p style={{margin:0,color:'#D4CADD',fontSize:12,lineHeight:1.5}}>{textoCheckout(idioma, 63)}</p>
-            <div style={{display:'flex',gap:10,flexWrap:'wrap',fontSize:12}}><Link target="_blank" href="/termos-de-uso" style={{color:'#C9FA45'}}>{textoCheckout(idioma, 64)}</Link><Link target="_blank" href="/politica-de-privacidade" style={{color:'#C9FA45'}}>{textoCheckout(idioma, 65)}</Link><Link target="_blank" href="/politica-de-reembolso" style={{color:'#C9FA45'}}>{textoCheckout(idioma, 66)}</Link></div>
-            <button type="button" disabled={!canBuy} onClick={() => void checkout(item.code)}
+            <span style={{ color: '#C7C3CF', fontSize: 12 }}>{cycle === 'mensal' ? textoCheckout(idioma, 4) : textoCheckout(idioma, 5)}</span>
+            <button className="mp46-buy" type="button" disabled={!canBuy} onClick={() => void checkout(item.code)}
               style={{ ...btnStyle, width: '100%', marginTop: 'auto', background: '#C9FA45', border: 0, color: '#0B0A10', opacity: canBuy ? 1 : .55, cursor: canBuy ? 'pointer' : 'not-allowed' }}>
               {sending === item.code ? (market==='BR'?t(28):textoCheckout(idioma, 40)) : market==='BR'&&!q?.checkoutEnabled ? t(6) : textoCheckout(idioma, 41)}
             </button>
           </article>
         })}
-      </div>}
+      </div></>}
       {market === 'INTL' && !loading && allowed && !(confirm ? quotes[preferred]?.checkoutEnabled === true : Object.values(quotes).some(q => q?.checkoutEnabled === true)) &&
         <p style={{ fontSize: 13, color: '#F9DB9D', lineHeight: 1.6 }}>{textoCheckout(idioma, 42)}</p>}
-      <p style={{ color: '#BDB1C9', fontSize: 12, marginTop: 20, lineHeight: 1.6 }}>{textoCheckout(idioma, 43)}</p>
-      <Link href="/painel" style={{ color: '#D4CADD', fontSize: 13 }}>{textoCheckout(idioma, 44)}</Link>
+      <p style={{ color: '#BDB8C5', fontSize: 12, marginTop: 20, lineHeight: 1.6 }}>{textoCheckout(idioma, 43)}</p>
+      <Link href="/painel" style={{ color: '#C7C3CF', fontSize: 13 }}>{textoCheckout(idioma, 44)}</Link>
     </section>
   </main>
 }

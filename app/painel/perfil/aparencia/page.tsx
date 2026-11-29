@@ -2,15 +2,16 @@
 import { useEffect, useState, useRef } from 'react'
 import { supabase } from '../../../lib/supabase'
 import Link from 'next/link'
-import ConfigInscricaoSlug from '../../../components/ConfigInscricaoSlug'
-import { ArrowLeft, UploadCloud, Lock, User } from 'lucide-react'
+import { ArrowLeft, Lock, UserRound, Camera, Check, ExternalLink } from 'lucide-react'
 import PainelSidebar from '@/app/components/PainelSidebar'
-import VerMiniPageButton from '@/app/components/VerMiniPageButton'
+import { useIdiomaGlobal } from '@/app/components/IdiomaProviderGlobal'
+import { aparenciaTexto, type AparenciaChave } from '../../../lib/i18n-global/aparencia-34'
+import { getTema } from '../../../lib/tema-publico'
+import './aparencia-34.css'
 import { obterLimiteModelosCor, ehPlanoFree, permiteCatalogoWhatsapp } from '../../../lib/planos'
 import { TEMAS_MINIPAGE } from '../../../lib/temasMiniPage'
 import ThemePreviewCard from '../../../components/ThemePreviewCard'
 
-const G='linear-gradient(135deg,#EC4899,#D946EF,#8B5CF6)'
 
 // Compatibilidade com valores antigos salvos no banco (nao apaga dados, so traduz visualmente)
 const TEMA_LEGADO: Record<string,string> = {padrao:'modelo1', beleza:'modelo2', barbearia:'modelo3', minimal:'modelo4', saude:'modelo5'}
@@ -53,36 +54,17 @@ async function otimizarBanner(file: File, maxDimensao: number): Promise<File> {
   })
 }
 
-const CSS=`
-*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
-html,body{overflow-x:hidden;width:100%;max-width:100%;background:#08060A}
-input,select,textarea{color-scheme:dark}
-.pg{background:radial-gradient(circle at top left,rgba(139,92,246,.18),transparent 32%),linear-gradient(135deg,#08060A 0%,#120A14 45%,#08060A 100%);min-height:100vh}
-.bdy{max-width:820px;margin:0 auto;padding:28px 32px 100px;width:100%}
-.crd{background:radial-gradient(circle at top left,rgba(139,92,246,.10),transparent 38%),linear-gradient(145deg,rgba(24,16,27,.97),rgba(18,10,20,.99));border:1.5px solid #2A1A2F;border-radius:18px;padding:22px}
-.lbl{display:block;font-size:11px;font-weight:700;color:#B8AAB8;text-transform:uppercase;letter-spacing:.05em;margin-bottom:6px}
-.inp{width:100%;background:rgba(24,16,27,.92);border:1.5px solid #2A1A2F;border-radius:10px;padding:10px 12px;color:#F8F4F7;font-size:13px;font-family:inherit}
-.inp:focus{outline:none;border-color:rgba(236,72,153,.5)}
-.fg2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
-.banner-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
-.banner-thumb{position:relative;aspect-ratio:16/9;border-radius:10px;overflow:hidden;border:2px solid #2A1A2F;padding:0;cursor:pointer;background:#120A14}
-.banner-thumb img{width:100%;height:100%;object-fit:cover;display:block}
-.banner-thumb.sel{border-color:#EC4899;box-shadow:0 0 0 1px #EC4899}
-.banner-sel-badge{position:absolute;bottom:4px;right:4px;background:rgba(236,72,153,.92);color:#fff;font-size:9px;font-weight:700;padding:2px 6px;border-radius:6px}
-.temas-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
-.tema-card{background:rgba(24,16,27,.9);border:1.5px solid #2A1A2F;border-radius:12px;padding:12px;cursor:pointer;text-align:left;font-family:inherit}
-@media(max-width:767px){
-  .psb-main .bdy{padding:14px 14px 100px!important}
-  .fg2{grid-template-columns:1fr!important}
-  .banner-grid{grid-template-columns:repeat(3,1fr)!important}
-  .temas-grid{grid-template-columns:1fr 1fr!important}
-}
-@media(max-width:480px){.temas-grid{grid-template-columns:1fr!important}}
-`
-
 export default function GerenciarAparencia(){
+  const {idioma}=useIdiomaGlobal()
+  const t=(key:AparenciaChave)=>aparenciaTexto(idioma,key)
+  const [aba,setAba]=useState<'temas'|'identidade'|'personalizar'>('temas')
+  const [mobile,setMobile]=useState<'editar'|'previa'>('editar')
+  const [nome,setNome]=useState(''), [slug,setSlug]=useState('')
+  const [erroLoad,setErroLoad]=useState(false), [ocupado,setOcupado]=useState(false)
+  const [base,setBase]=useState<Record<string,unknown>|null>(null)
+  const trava=useRef(false)
   const [userId,setUserId]=useState('')
-  const [planoTipo,setPlanoTipo]=useState('essencial')
+  const [planoTipo,setPlanoTipo]=useState('free')
   const [carregando,setCarregando]=useState(true)
   const [salvando,setSalvando]=useState(false)
   const [msg,setMsg]=useState('')
@@ -98,31 +80,33 @@ export default function GerenciarAparencia(){
   const [topoMobileTipo,setTopoMobileTipo]=useState('imagem') // 'imagem' | 'video'
   const [topoMobileUrl,setTopoMobileUrl]=useState('')
   const [topoMobileUrlOriginal,setTopoMobileUrlOriginal]=useState('')
-  const [enviandoTopoMobile,setEnviandoTopoMobile]=useState(false)
+  const [,setEnviandoTopoMobile]=useState(false)
   const [captacaoLeadsAtiva,setCaptacaoLeadsAtiva]=useState(false)
   const [publicTheme,setPublicTheme]=useState('modelo2')
   const [layoutSlug,setLayoutSlug]=useState<'padrao'|'imersivo'>('padrao')
   const imgRef=useRef<HTMLInputElement>(null)
   const videoRef=useRef<HTMLInputElement>(null)
   const topoMobileRef=useRef<HTMLInputElement>(null)
-  const [enviandoVideo,setEnviandoVideo]=useState(false)
-  const [avancadoVideoAberto,setAvancadoVideoAberto]=useState(false)
+  const [,setEnviandoVideo]=useState(false)
   const [fotoPerfilUrl,setFotoPerfilUrl]=useState('')
   const [descCurta,setDescCurta]=useState('')
   const [tituloBotaoAgenda,setTituloBotaoAgenda]=useState('')
   const [mostrarAgenda,setMostrarAgenda]=useState(true)
   const fotoRef=useRef<HTMLInputElement>(null)
 
-  useEffect(()=>{load()},[])
+  useEffect(()=>{void load()},[])
 
   async function load(){
-    const {data:{user}}=await supabase.auth.getUser()
+    setCarregando(true);setErroLoad(false);setBase(null);setMsg('')
+    try {
+    const {data:{user},error:authError}=await supabase.auth.getUser()
+    if(authError&&!user){setMsg('Erro ao carregar: '+authError.message);setErroLoad(true);setCarregando(false);return}
     if(!user){window.location.href='/login';return}
     setUserId(user.id)
     const {data:p,error}=await supabase.from('perfis').select('*').eq('user_id',user.id).maybeSingle()
-    if(error){setMsg('Erro ao carregar: '+error.message)}
+    if(error||!p){setMsg(error?'Erro ao carregar: '+error.message:'Perfil não encontrado.');setErroLoad(true);setCarregando(false);return}
     if(p){
-      setPlanoTipo(p.plano_tipo||'essencial')
+      setPlanoTipo(p.plano_tipo||'free');setNome(p.nome_negocio||'');setSlug(p.slug||'')
       setCapUrl(p.capa_url||p.imagem_capa||'')
       setCapUrlOriginal(p.capa_url||p.imagem_capa||'')
       setBannerMobilePosicao(p.banner_mobile_position||'padrao')
@@ -137,11 +121,12 @@ export default function GerenciarAparencia(){
       if(p.public_theme||p.tema_publico||p.tema_cor) setPublicTheme(resolverTema(p.public_theme||p.tema_publico||p.tema_cor||'modelo2'))
       setLayoutSlug(p.layout_slug==='imersivo'?'imersivo':'padrao')
       setFotoPerfilUrl(p.foto_perfil_url||'')
-      setDescCurta(p.pagina_descricao_curta||'')
+      setDescCurta(p.pagina_descricao_curta||p.descricao||'')
       setTituloBotaoAgenda(p.pagina_titulo_botao_agenda||'')
       setMostrarAgenda(p.pagina_mostrar_agenda!==false)
     }
     setCarregando(false)
+    }catch(err){setMsg('Erro ao carregar: '+(err instanceof Error?err.message:String(err)));setErroLoad(true);setCarregando(false)}
   }
 
   async function validarSessao(){
@@ -163,7 +148,7 @@ export default function GerenciarAparencia(){
     try {
       arquivo = await otimizarBanner(file, 1920)
     } catch {
-      setMsg('Nao foi possivel processar a imagem da capa. Tente outra imagem.');return
+      setMsg('Não foi possível processar a imagem.');return
     }
     const ext=arquivo.type==='image/webp'?'webp':(arquivo.name.split('.').pop()?.toLowerCase()||'jpg')
     const path=`capas/${userId}-${Date.now()}.${ext}`
@@ -172,14 +157,14 @@ export default function GerenciarAparencia(){
 
     const {data}=supabase.storage.from('fotos').getPublicUrl(path)
     const imageUrl=data.publicUrl
-    setCapUrl(imageUrl)
 
     // Mesmo comportamento de antes: a capa ja e salva no banco assim que o upload termina,
     // sem depender do botao "Salvar aparencia" (os demais campos dessa pagina sim dependem).
     const {error:updateError}=await supabase.from('perfis').update({capa_url:imageUrl}).eq('user_id',userId)
-    if(updateError){setMsg('Imagem enviada, mas erro ao salvar no perfil: '+updateError.message);return}
+    if(updateError){setMsg('Erro ao salvar: '+updateError.message);return}
+    setCapUrl(imageUrl)
+    setBase(b=>b?{...b,capa_url:imageUrl}:b)
     setMsg('Capa enviada!')
-    setTimeout(()=>setMsg(''),3000)
     if(imgRef.current)imgRef.current.value=''
   }
 
@@ -187,26 +172,25 @@ export default function GerenciarAparencia(){
     const fileOriginal=e.target.files?.[0];if(!fileOriginal)return
     if(!(await validarSessao()))return
     if(fileOriginal.type!=='video/mp4'){setMsg('Envie um vídeo no formato MP4.');return}
-    if(fileOriginal.size>25*1024*1024){setMsg('O vídeo deve ter no máximo 25MB. Tente comprimir ou encurtar o vídeo.');return}
+    if(fileOriginal.size>25*1024*1024){setMsg('O vídeo deve ter no máximo 25MB.');return}
 
     setEnviandoVideo(true)
     try {
-      setMsg('Preparando vídeo para envio...')
+      setMsg('Preparando vídeo…')
       // Comprime antes do upload. Em caso de erro, nao envia o original silenciosamente.
       const { comprimirVideo } = await import('@/lib/video/comprimirVideo')
       const arquivo = await comprimirVideo(fileOriginal)
 
       const path=`capas/${userId}-${Date.now()}.mp4`
       const {error:uploadError}=await supabase.storage.from('fotos').upload(path,arquivo,{upsert:true,contentType:'video/mp4',cacheControl:'3600'})
-      if(uploadError){setMsg('Erro no upload do vídeo: '+uploadError.message);return}
+      if(uploadError){setMsg('Erro no upload: '+uploadError.message);return}
 
       const {data}=supabase.storage.from('fotos').getPublicUrl(path)
       setBannerVideoUrl(data.publicUrl)
-      const economia=Math.round((1-arquivo.size/fileOriginal.size)*100)
-      setMsg(economia>0?`Vídeo enviado! Redução de ${economia}% no tamanho.`:'Vídeo enviado com sucesso!')
+      setMsg('Vídeo enviado com sucesso!')
     } catch (erro) {
       console.error('[MiniPage video] Upload desktop cancelado:', erro)
-      setMsg('Vídeo não enviado: falha no processamento. Confira o Console.')
+      setMsg('Não foi possível processar o vídeo.')
     } finally {
       setEnviandoVideo(false)
       if(videoRef.current)videoRef.current.value=''
@@ -219,13 +203,13 @@ export default function GerenciarAparencia(){
 
     // Mantém a proteção original: contas Free não enviam vídeo mobile.
     if(topoMobileTipo==='video'&&ehPlanoFree(planoTipo)){
-      setMsg('Topo em vídeo no celular disponível no plano MiniPage Pro.')
+      setMsg('Recursos de capa disponíveis nos planos pagos.')
       return
     }
 
     if(topoMobileTipo==='video'){
       if(file.type!=='video/mp4'){setMsg('Envie um vídeo no formato MP4.');return}
-      if(file.size>25*1024*1024){setMsg('O vídeo deve ter no máximo 25MB. Tente comprimir ou encurtar o vídeo.');return}
+      if(file.size>25*1024*1024){setMsg('O vídeo deve ter no máximo 25MB.');return}
     } else {
       const allowedTypes=['image/jpeg','image/jpg','image/png','image/webp']
       if(!allowedTypes.includes(file.type)){setMsg('Envie uma imagem JPG, PNG ou WEBP.');return}
@@ -236,14 +220,14 @@ export default function GerenciarAparencia(){
     try {
       let arquivo: File = file
       if(topoMobileTipo==='video') {
-        setMsg('Preparando vídeo mobile para envio...')
+        setMsg('Preparando vídeo…')
         const { comprimirVideo } = await import('@/lib/video/comprimirVideo')
         arquivo = await comprimirVideo(file)
       } else {
         try {
           arquivo = await otimizarBanner(file, 1600)
         } catch {
-          setMsg('Não foi possível processar a imagem do topo mobile. Tente outra imagem.')
+          setMsg('Não foi possível processar a imagem.')
           return
         }
       }
@@ -256,12 +240,11 @@ export default function GerenciarAparencia(){
       const {data}=supabase.storage.from('fotos').getPublicUrl(path)
       setTopoMobileUrl(data.publicUrl)
       if(topoMobileTipo==='video'){
-        const economia=Math.round((1-arquivo.size/file.size)*100)
-        setMsg(economia>0?`Vídeo mobile enviado! Redução de ${economia}% no tamanho.`:'Vídeo mobile enviado com sucesso!')
+      setMsg('Vídeo enviado com sucesso!')
       }
     } catch (erro) {
       console.error('[MiniPage video] Upload mobile cancelado:', erro)
-      setMsg('Não foi possível processar/enviar o topo mobile. Confira o Console.')
+      setMsg('Não foi possível processar o vídeo.')
     } finally {
       setEnviandoTopoMobile(false)
       if(topoMobileRef.current)topoMobileRef.current.value=''
@@ -317,7 +300,7 @@ export default function GerenciarAparencia(){
     try {
       file = await comprimirImagem(fileOriginal)
     } catch {
-      setMsg('Não foi possível processar a imagem. Tente outra foto.')
+      setMsg('Não foi possível processar a imagem.')
       return
     }
 
@@ -327,18 +310,16 @@ export default function GerenciarAparencia(){
     if(uploadError){setMsg('Erro no upload: '+uploadError.message);return}
 
     const {data}=supabase.storage.from('fotos').getPublicUrl(path)
-    setFotoPerfilUrl(data.publicUrl)
 
     const {error:updateError}=await supabase.from('perfis').update({foto_perfil_url:data.publicUrl}).eq('user_id',userId)
-    if(updateError){setMsg('Foto enviada, mas erro ao salvar no perfil: '+updateError.message);return}
+    if(updateError){setMsg('Erro ao salvar: '+updateError.message);return}
 
+    setFotoPerfilUrl(data.publicUrl)
+    setBase(b=>b?{...b,foto_perfil_url:data.publicUrl}:b)
     setMsg('Foto de perfil salva com sucesso!')
-    setTimeout(()=>setMsg(''),3000)
   }
 
-  async function salvarAparencia(){
-    if(!(await validarSessao()))return
-    setSalvando(true)
+  function dadosAparencia(){
     // Protecao extra: mesmo que o state tenha ficado com 'video' por algum motivo (ex: o
     // cliente era pago e virou Free depois), nunca salva video pra conta Free - sempre
     // forca 'imagem' nesse caso, protegendo contra o bloqueio ser so visual.
@@ -354,7 +335,7 @@ export default function GerenciarAparencia(){
     // ja bloqueia edicao, isso e so uma segunda camada de seguranca).
     const capUrlFinal = ehPlanoFree(planoTipo) ? capUrlOriginal : capUrl
     const topoMobileUrlFinal = ehPlanoFree(planoTipo) ? topoMobileUrlOriginal : topoMobileUrl
-    const {error}=await supabase.from('perfis').update({
+    return {
       capa_url:capUrlFinal||null,
       banner_mobile_position:bannerMobilePosicao,
       banner_mobile_zoom:bannerMobileZoom,
@@ -367,328 +348,78 @@ export default function GerenciarAparencia(){
       captacao_leads_ativa: permiteCatalogoWhatsapp(planoTipo) ? captacaoLeadsAtiva : false,
       topo_mobile_url:topoMobileUrlFinal.trim()||null,
       foto_perfil_url:fotoPerfilUrl||null,
-      pagina_descricao_curta:descCurta.trim()||null,
       pagina_titulo_botao_agenda:tituloBotaoAgenda.trim()||null,
       pagina_mostrar_agenda:mostrarAgenda,
-    }).eq('user_id',userId)
-    setSalvando(false)
-    if(error){setMsg('Erro ao salvar: '+error.message);return}
-    setMsg('Aparência salva com sucesso!')
-    setTimeout(()=>setMsg(''),3000)
+    }
   }
-
-  if(carregando)return(<div style={{minHeight:'100vh',background:'#08060A',display:'flex',alignItems:'center',justifyContent:'center',fontFamily:'system-ui'}}><p style={{color:'#B8AAB8',fontSize:'14px'}}>Carregando...</p></div>)
-
-  const isPlanoFree = ehPlanoFree(planoTipo)
-
-  return(
-    <div style={{display:'flex',minHeight:'100vh',background:'#08060A',fontFamily:'-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif',overflowX:'hidden',width:'100%'}}>
-      <style dangerouslySetInnerHTML={{__html:CSS}}/>
-      <PainelSidebar tituloMobile="Aparência"/>
-      <div className="psb-main">
-        <div className="pg"><div className="bdy">
-
-          {msg&&(
-            <div style={{position:'fixed',top:'20px',left:'50%',transform:'translateX(-50%)',background:msg.includes('rro')?'rgba(239,68,68,.16)':'rgba(34,197,94,.16)',border:`1px solid ${msg.includes('rro')?'rgba(239,68,68,.36)':'rgba(34,197,94,.36)'}`,borderRadius:'10px',padding:'10px 20px',zIndex:99,color:msg.includes('rro')?'#EF4444':'#22C55E',fontSize:'13px',fontWeight:700,backdropFilter:'blur(20px)',whiteSpace:'nowrap'}}>
-              {msg}
-            </div>
-          )}
-
-          <Link href="/painel/perfil" style={{display:'inline-flex',alignItems:'center',gap:'6px',fontSize:'13px',color:'#B8AAB8',textDecoration:'none',marginBottom:'18px'}}><ArrowLeft size={15}/> Voltar para Configurações</Link>
-
-          <div style={{display:'flex',alignItems:'flex-start',justifyContent:'space-between',flexWrap:'wrap',gap:'12px',marginBottom:'8px'}}>
-            <div>
-              <p style={{fontSize:'22px',fontWeight:800,color:'#F8F4F7',letterSpacing:'-0.02em',marginBottom:'8px'}}>Aparência da MiniPage</p>
-              <p style={{fontSize:'13px',color:'#B8AAB8'}}>Personalize o visual da página que seus visitantes acessam.</p>
-            </div>
-            <VerMiniPageButton/>
-          </div>
-
-          <div className="crd">
-            {isPlanoFree ? (
-              <div style={{textAlign:'center',padding:'28px 16px'}}>
-                <div style={{width:'52px',height:'52px',borderRadius:'999px',background:'rgba(139,92,246,.14)',border:'1px solid rgba(139,92,246,.28)',display:'flex',alignItems:'center',justifyContent:'center',margin:'0 auto 16px'}}>
-                  <Lock size={22} color="#A78BFA"/>
-                </div>
-                <p style={{fontSize:'15px',fontWeight:700,color:'#F8F4F7',marginBottom:'8px'}}>Recurso disponível nos planos pagos</p>
-                <p style={{fontSize:'13px',color:'#B8AAB8',lineHeight:1.6,maxWidth:'420px',margin:'0 auto 6px'}}>Capa, vídeo de capa e topo personalizado estão disponíveis nos planos pagos.</p>
-                <p style={{fontSize:'12px',color:'#B8AAB8',lineHeight:1.6,maxWidth:'420px',margin:'0 auto 20px'}}>No plano Free, sua página usa a foto de perfil, nome, bio e links rápidos. Para liberar capa, vídeo, destaques visuais e personalização completa, escolha um plano pago.</p>
-                <Link href="/painel/plano" style={{display:'inline-flex',alignItems:'center',gap:'6px',background:G,color:'#fff',borderRadius:'10px',padding:'10px 20px',fontSize:'13px',fontWeight:700,textDecoration:'none'}}>Ver planos</Link>
-              </div>
-            ) : (
-              <>
-            <p style={{fontSize:'13px',fontWeight:600,color:'#B8AAB8',marginBottom:'8px'}}>Tipo de capa</p>
-            <div style={{display:'flex',gap:'8px',marginBottom:'18px',flexWrap:'wrap'}}>
-              <button type="button" onClick={()=>setBannerTipo('imagem')} style={{background:bannerTipo==='imagem'?G:'rgba(24,16,27,.9)',color:bannerTipo==='imagem'?'#fff':'#B8AAB8',border:bannerTipo==='imagem'?'1px solid rgba(255,255,255,.12)':'1px solid #2A1A2F',borderRadius:'10px',padding:'9px 16px',fontSize:'13px',fontWeight:600,cursor:'pointer',fontFamily:'inherit'}}>Imagem</button>
-              <button type="button" onClick={()=>{if(ehPlanoFree(planoTipo))return;setBannerTipo('video')}} disabled={ehPlanoFree(planoTipo)} style={{background:bannerTipo==='video'?G:'rgba(24,16,27,.9)',color:bannerTipo==='video'?'#fff':ehPlanoFree(planoTipo)?'#4A3F4E':'#B8AAB8',border:bannerTipo==='video'?'1px solid rgba(255,255,255,.12)':'1px solid #2A1A2F',borderRadius:'10px',padding:'9px 16px',fontSize:'13px',fontWeight:600,cursor:ehPlanoFree(planoTipo)?'not-allowed':'pointer',fontFamily:'inherit',display:'inline-flex',alignItems:'center',gap:'6px'}}>
-                {ehPlanoFree(planoTipo)&&<Lock size={12}/>} Vídeo
-              </button>
-            </div>
-            {ehPlanoFree(planoTipo)&&(
-              <p style={{fontSize:'12px',color:'#B8AAB8',marginBottom:'18px'}}>🔒 Capa em vídeo disponível no plano MiniPage Pro.</p>
-            )}
-
-            {bannerTipo==='video'&&!ehPlanoFree(planoTipo)?(
-              <div style={{marginBottom:'18px'}}>
-                <div style={{background:'rgba(139,92,246,.08)',border:'1px solid rgba(139,92,246,.24)',borderRadius:'12px',padding:'14px 16px',marginBottom:'16px'}}>
-                  <p style={{fontSize:'13px',fontWeight:600,color:'#F8F4F7',marginBottom:'4px'}}>Use um vídeo curto em MP4, de preferência com até 10–15 segundos. O vídeo aparecerá sem som, em loop e com reprodução automática no topo da sua MiniPage.</p>
-                  <p style={{fontSize:'11px',color:'#B8AAB8'}}>Para vídeos do YouTube, Instagram ou TikTok, use a seção Vídeos em destaque.</p>
-                </div>
-
-                <p style={{fontSize:'13px',fontWeight:600,color:'#B8AAB8',marginBottom:'4px'}}>Vídeo da capa</p>
-                <p style={{fontSize:'12px',color:'#B8AAB8',marginBottom:'12px'}}>Escolha um vídeo curto em MP4 para aparecer no topo da sua MiniPage.</p>
-
-                {bannerVideoUrl?(
-                  <div style={{position:'relative',borderRadius:'14px',overflow:'hidden',marginBottom:'12px',border:'1px solid #2A1A2F'}}>
-                    <video src={bannerVideoUrl} muted loop autoPlay playsInline controls={false} style={{width:'100%',height:'200px',objectFit:'cover',display:'block'}}/>
-                    <div style={{position:'absolute',top:'10px',right:'10px',display:'flex',gap:'6px'}}>
-                      <button onClick={()=>videoRef.current?.click()} disabled={enviandoVideo} style={{background:'rgba(24,16,27,.9)',border:'1px solid #2A1A2F',color:'#B8AAB8',borderRadius:'8px',padding:'6px 12px',fontSize:'12px',fontWeight:600,cursor:enviandoVideo?'wait':'pointer',fontFamily:'inherit',display:'inline-flex',alignItems:'center',gap:'5px'}}><UploadCloud size={13}/> {enviandoVideo?'Enviando...':'Trocar vídeo'}</button>
-                      <button onClick={()=>setBannerVideoUrl('')} style={{background:'rgba(24,16,27,.9)',border:'1px solid #2A1A2F',color:'#EF4444',borderRadius:'8px',padding:'6px 12px',fontSize:'12px',fontWeight:600,cursor:'pointer',fontFamily:'inherit'}}>Remover vídeo</button>
-                    </div>
-                  </div>
-                ):(
-                  <div onClick={()=>videoRef.current?.click()} style={{border:'2px dashed #2A1A2F',borderRadius:'14px',padding:'32px',textAlign:'center',cursor:enviandoVideo?'wait':'pointer',marginBottom:'12px',transition:'border-color .18s'}} onMouseEnter={e=>(e.currentTarget.style.borderColor='rgba(236,72,153,.40)')} onMouseLeave={e=>(e.currentTarget.style.borderColor='#2A1A2F')}>
-                    <p style={{fontSize:'14px',color:'#B8AAB8',marginBottom:'4px',display:'inline-flex',alignItems:'center',gap:'6px'}}><UploadCloud size={16}/> {enviandoVideo?'Enviando vídeo...':'Enviar vídeo MP4'}</p>
-                  </div>
-                )}
-                <input ref={videoRef} type="file" accept="video/mp4" onChange={uploadCapaVideo} style={{display:'none'}}/>
-
-                <button type="button" onClick={()=>setAvancadoVideoAberto(a=>!a)} style={{marginTop:'6px',background:'transparent',border:'none',color:'#8B5CF6',fontSize:'11px',fontWeight:600,cursor:'pointer',fontFamily:'inherit',padding:0,textDecoration:'underline'}}>
-                  {avancadoVideoAberto?'Ocultar opções avançadas':'Opções avançadas'}
-                </button>
-                {avancadoVideoAberto&&(
-                  <div style={{marginTop:'10px',padding:'12px',background:'rgba(139,92,246,.06)',border:'1px solid rgba(139,92,246,.18)',borderRadius:'10px'}}>
-                    <label className="lbl">URL do vídeo</label>
-                    <input className="inp" value={bannerVideoUrl} onChange={e=>setBannerVideoUrl(e.target.value)} placeholder="https://.../seu-video.mp4"/>
-                    <p style={{fontSize:'10px',color:'#B8AAB8',marginTop:'6px'}}>Normalmente não é preciso mexer aqui — use o botão "Enviar vídeo MP4" acima. Esse campo é preenchido automaticamente pelo upload.</p>
-                  </div>
-                )}
-              </div>
-            ):(
-              <>
-                <p style={{fontSize:'13px',fontWeight:600,color:'#B8AAB8',marginBottom:'8px'}}>Imagem de capa</p>
-                <p style={{fontSize:'12px',color:'#B8AAB8',marginBottom:'12px'}}>Aparece no topo da sua MiniPage. Use uma imagem horizontal (16:9).</p>
-                {capUrl?(
-                  <div style={{position:'relative',borderRadius:'14px',overflow:'hidden',marginBottom:'16px',border:'1px solid #2A1A2F'}}>
-                    <img src={capUrl} alt="Capa" style={{width:'100%',height:'200px',objectFit:'cover',display:'block'}}/>
-                    <div style={{position:'absolute',top:'10px',right:'10px',display:'flex',gap:'6px'}}>
-                      <button onClick={()=>imgRef.current?.click()} style={{background:'rgba(24,16,27,.9)',border:'1px solid #2A1A2F',color:'#B8AAB8',borderRadius:'8px',padding:'6px 12px',fontSize:'12px',fontWeight:600,cursor:'pointer',fontFamily:'inherit',display:'inline-flex',alignItems:'center',gap:'5px'}}><UploadCloud size={13}/> Enviar imagem</button>
-                      <button onClick={()=>setCapUrl('')} style={{background:'rgba(24,16,27,.9)',border:'1px solid #2A1A2F',color:'#EF4444',borderRadius:'8px',padding:'6px 12px',fontSize:'12px',fontWeight:600,cursor:'pointer',fontFamily:'inherit'}}>Remover</button>
-                    </div>
-                  </div>
-                ):(
-                  <div onClick={()=>imgRef.current?.click()} style={{border:'2px dashed #2A1A2F',borderRadius:'14px',padding:'32px',textAlign:'center',cursor:'pointer',marginBottom:'16px',transition:'border-color .18s'}} onMouseEnter={e=>(e.currentTarget.style.borderColor='rgba(236,72,153,.40)')} onMouseLeave={e=>(e.currentTarget.style.borderColor='#2A1A2F')}>
-                    <p style={{fontSize:'14px',color:'#B8AAB8',marginBottom:'4px'}}>Clique para adicionar imagem de capa</p>
-                    <p style={{fontSize:'12px',color:'#B8AAB8'}}>Recomendado: 1200x400px, formato JPG ou PNG</p>
-                  </div>
-                )}
-                <input ref={imgRef} type="file" accept="image/*" onChange={uploadCapa} style={{display:'none'}}/>
-
-                <div style={{borderTop:'1px solid #2A1A2F',paddingTop:'18px',marginTop:'4px',marginBottom:'18px'}}>
-                  <p style={{fontSize:'13px',fontWeight:600,color:'#B8AAB8',marginBottom:'4px'}}>Escolha um banner pronto</p>
-                  <p style={{fontSize:'12px',color:'#B8AAB8',marginBottom:'14px'}}>Selecione uma imagem pronta para combinar com o estilo da sua página.</p>
-                  <div className="banner-grid">
-                    {BANNERS_PRONTOS.map(b=>(
-                      <button key={b} type="button" onClick={()=>setCapUrl(b)} className={`banner-thumb${capUrl===b?' sel':''}`}>
-                        <img src={b} alt="Banner pronto" loading="lazy"/>
-                        {capUrl===b&&<span className="banner-sel-badge">Selecionado</span>}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-              </>
-            )}
-
-            <div style={{borderTop:'1px solid #2A1A2F',paddingTop:'18px',marginTop:'4px',marginBottom:'18px'}}>
-              <p style={{fontSize:'13px',fontWeight:600,color:'#B8AAB8',marginBottom:'4px'}}>Enquadramento no celular</p>
-              <p style={{fontSize:'12px',color:'#B8AAB8',marginBottom:'14px'}}>Ajuste como a capa aparece no celular. Útil quando o banner fica muito distante ou corta uma parte importante.</p>
-              <div className="fg2">
-                <div>
-                  <label className="lbl">Posição no celular</label>
-                  <select className="inp" style={{cursor:'pointer'}} value={bannerMobilePosicao} onChange={e=>setBannerMobilePosicao(e.target.value)}>
-                    <option value="padrao">Padrão</option>
-                    <option value="centro">Centro</option>
-                    <option value="topo">Topo</option>
-                    <option value="esquerda">Esquerda</option>
-                    <option value="direita">Direita</option>
-                    <option value="inferior">Inferior</option>
-                  </select>
-                </div>
-                <div>
-                  <label className="lbl">Zoom no celular</label>
-                  <select className="inp" style={{cursor:'pointer'}} value={bannerMobileZoom} onChange={e=>setBannerMobileZoom(e.target.value)}>
-                    <option value="normal">Normal</option>
-                    <option value="medio">Médio</option>
-                    <option value="alto">Alto</option>
-                  </select>
-                </div>
-              </div>
-            </div>
-
-            <div style={{borderTop:'1px solid #2A1A2F',paddingTop:'18px',marginTop:'4px',marginBottom:'18px'}}>
-              <p style={{fontSize:'13px',fontWeight:600,color:'#B8AAB8',marginBottom:'4px'}}>Topo no celular (opcional)</p>
-              <p style={{fontSize:'12px',color:'#B8AAB8',marginBottom:'12px'}}>Envie uma imagem ou vídeo específico para o topo no celular, em formato vertical (proporção 4:5, como no feed do Instagram). Tamanho recomendado: 1080x1350. Se não enviar nada aqui, o celular usa a mesma capa do desktop.</p>
-
-              <div style={{display:'flex',gap:'8px',marginBottom:'14px',flexWrap:'wrap'}}>
-                <button type="button" onClick={()=>setTopoMobileTipo('imagem')} style={{background:topoMobileTipo==='imagem'?G:'rgba(24,16,27,.9)',color:topoMobileTipo==='imagem'?'#fff':'#B8AAB8',border:topoMobileTipo==='imagem'?'1px solid rgba(255,255,255,.12)':'1px solid #2A1A2F',borderRadius:'10px',padding:'9px 16px',fontSize:'13px',fontWeight:600,cursor:'pointer',fontFamily:'inherit'}}>Imagem</button>
-                <button type="button" onClick={()=>{if(ehPlanoFree(planoTipo))return;setTopoMobileTipo('video')}} disabled={ehPlanoFree(planoTipo)} style={{background:topoMobileTipo==='video'?G:'rgba(24,16,27,.9)',color:topoMobileTipo==='video'?'#fff':ehPlanoFree(planoTipo)?'#4A3F4E':'#B8AAB8',border:topoMobileTipo==='video'?'1px solid rgba(255,255,255,.12)':'1px solid #2A1A2F',borderRadius:'10px',padding:'9px 16px',fontSize:'13px',fontWeight:600,cursor:ehPlanoFree(planoTipo)?'not-allowed':'pointer',fontFamily:'inherit',display:'inline-flex',alignItems:'center',gap:'6px'}}>
-                  {ehPlanoFree(planoTipo)&&<Lock size={12}/>} Vídeo
-                </button>
-              </div>
-              {ehPlanoFree(planoTipo)&&(
-                <p style={{fontSize:'12px',color:'#B8AAB8',marginBottom:'12px'}}>🔒 Topo em vídeo no celular disponível no plano MiniPage Pro.</p>
-              )}
-
-              {topoMobileUrl&&!(ehPlanoFree(planoTipo)&&topoMobileTipo==='video')?(
-                <div style={{position:'relative',borderRadius:'14px',overflow:'hidden',marginBottom:'12px',border:'1px solid #2A1A2F',maxWidth:'220px'}}>
-                  {topoMobileTipo==='video'?(
-                    <video src={topoMobileUrl} muted loop autoPlay playsInline style={{width:'100%',aspectRatio:'4/5',objectFit:'cover',display:'block'}}/>
-                  ):(
-                    <img src={topoMobileUrl} alt="Topo mobile" style={{width:'100%',aspectRatio:'4/5',objectFit:'cover',display:'block'}}/>
-                  )}
-                  <div style={{position:'absolute',top:'8px',right:'8px',display:'flex',gap:'6px'}}>
-                    <button onClick={()=>topoMobileRef.current?.click()} disabled={enviandoTopoMobile} style={{background:'rgba(24,16,27,.9)',border:'1px solid #2A1A2F',color:'#B8AAB8',borderRadius:'8px',padding:'5px 10px',fontSize:'11px',fontWeight:600,cursor:enviandoTopoMobile?'wait':'pointer',fontFamily:'inherit'}}>Trocar</button>
-                    <button onClick={()=>setTopoMobileUrl('')} style={{background:'rgba(24,16,27,.9)',border:'1px solid #2A1A2F',color:'#EF4444',borderRadius:'8px',padding:'5px 10px',fontSize:'11px',fontWeight:600,cursor:'pointer',fontFamily:'inherit'}}>Remover</button>
-                  </div>
-                </div>
-              ):topoMobileUrl&&ehPlanoFree(planoTipo)&&topoMobileTipo==='video'?(
-                // Conta Free com um video LEGADO ja salvo (de antes desta regra existir) -
-                // mostra o preview normalmente (nao apaga o que ja esta na pagina publica),
-                // mas SEM permitir trocar por outro video - so remover.
-                <div style={{position:'relative',borderRadius:'14px',overflow:'hidden',marginBottom:'12px',border:'1px solid #2A1A2F',maxWidth:'220px'}}>
-                  <video src={topoMobileUrl} muted loop autoPlay playsInline style={{width:'100%',aspectRatio:'4/5',objectFit:'cover',display:'block'}}/>
-                  <div style={{position:'absolute',top:'8px',right:'8px'}}>
-                    <button onClick={()=>setTopoMobileUrl('')} style={{background:'rgba(24,16,27,.9)',border:'1px solid #2A1A2F',color:'#EF4444',borderRadius:'8px',padding:'5px 10px',fontSize:'11px',fontWeight:600,cursor:'pointer',fontFamily:'inherit'}}>Remover</button>
-                  </div>
-                </div>
-              ):(
-                <div onClick={()=>{if(ehPlanoFree(planoTipo)&&topoMobileTipo==='video')return;topoMobileRef.current?.click()}} style={{border:'2px dashed #2A1A2F',borderRadius:'14px',padding:'24px',textAlign:'center',cursor:(enviandoTopoMobile||(ehPlanoFree(planoTipo)&&topoMobileTipo==='video'))?'not-allowed':'pointer',marginBottom:'12px',maxWidth:'220px',transition:'border-color .18s'}} onMouseEnter={e=>(e.currentTarget.style.borderColor='rgba(236,72,153,.40)')} onMouseLeave={e=>(e.currentTarget.style.borderColor='#2A1A2F')}>
-                  <p style={{fontSize:'13px',color:'#B8AAB8',display:'inline-flex',alignItems:'center',gap:'6px'}}><UploadCloud size={15}/> {enviandoTopoMobile?'Enviando...':topoMobileTipo==='video'?'Enviar vídeo MP4':'Enviar imagem'}</p>
-                </div>
-              )}
-              <input ref={topoMobileRef} type="file" accept={topoMobileTipo==='video'?'video/mp4':'image/*'} onChange={uploadTopoMobile} style={{display:'none'}}/>
-            </div>
-              </>
-            )}
-
-            <div style={{borderTop:'1px solid #2A1A2F',paddingTop:'18px',marginTop:'4px',marginBottom:'18px'}}>
-              <p style={{fontSize:'13px',fontWeight:600,color:'#B8AAB8',marginBottom:'4px'}}>Contagem / destaque social</p>
-              <p style={{fontSize:'12px',color:'#B8AAB8',marginBottom:'10px'}}>Escreva como deseja exibir na página. Ex: "107 mi seguidores", "200K no YouTube", "+ de 4 mil alunas".</p>
-              <input className="inp" value={seguidoresTexto} onChange={e=>setSeguidoresTexto(e.target.value)} placeholder="Ex: 107 mi seguidores"/>
-            </div>
-
-            <div style={{borderTop:'1px solid #2A1A2F',paddingTop:'18px',marginTop:'4px',marginBottom:'18px'}}>
-              <div style={{display:'flex',alignItems:'center',justifyContent:'space-between',gap:'12px',marginBottom:'6px'}}>
-                <p style={{fontSize:'13px',fontWeight:600,color:'#B8AAB8'}}>Captar e-mails de visitantes {!permiteCatalogoWhatsapp(planoTipo)&&<Lock size={12} style={{display:'inline',marginLeft:'4px'}}/>}</p>
-                {permiteCatalogoWhatsapp(planoTipo) ? (
-                  <button type="button" onClick={()=>setCaptacaoLeadsAtiva(v=>!v)} style={{width:'44px',height:'24px',borderRadius:'999px',border:'none',cursor:'pointer',position:'relative',background:captacaoLeadsAtiva?'linear-gradient(135deg,#EC4899,#8B5CF6)':'rgba(255,255,255,.12)',transition:'background .18s',flexShrink:0}}>
-                    <span style={{position:'absolute',top:'3px',left:captacaoLeadsAtiva?'23px':'3px',width:'18px',height:'18px',borderRadius:'999px',background:'#fff',transition:'left .18s'}}/>
-                  </button>
-                ) : (
-                  <span style={{fontSize:'11px',color:'#B8AAB8',flexShrink:0}}>Bloqueado</span>
-                )}
-              </div>
-              {permiteCatalogoWhatsapp(planoTipo) ? (
-                <p style={{fontSize:'12px',color:'#B8AAB8'}}>Ao clicar em um item do catálogo, o visitante pode informar o e-mail antes de continuar (opcional). Os e-mails capturados aparecem em Desempenho.</p>
-              ) : (
-                <p style={{fontSize:'12px',color:'#B8AAB8'}}>Captação de e-mails disponível nos planos MiniPage Loja, Pro e Equipe.</p>
-              )}
-            </div>
-
-            <div style={{borderTop:'1px solid #2A1A2F',paddingTop:'18px',marginTop:'4px'}}>
-              <ConfigInscricaoSlug />
-              <p style={{fontSize:'13px',fontWeight:600,color:'#B8AAB8',marginBottom:'4px'}}>Cor de destaque</p>
-              <p style={{fontSize:'12px',color:'#B8AAB8',marginBottom:'14px'}}>Escolha uma cor pronta para combinar com o estilo do seu negócio. Afeta apenas a página pública.</p>
-              <div style={{display:'grid',gridTemplateColumns:'repeat(auto-fill,minmax(120px,1fr))',gap:'12px'}}>
-                {TEMAS.map(t=>{
-                  const numeroModelo=parseInt(t.id.replace('modelo',''),10)||0
-                  // O tema JA selecionado nunca fica bloqueado (nao apaga escolha antiga de
-                  // conta que testou um modelo premium antes do limite existir) - so modelos
-                  // DIFERENTES do atual, acima do limite do plano, ficam bloqueados.
-                  const bloqueado=numeroModelo>obterLimiteModelosCor(planoTipo)&&publicTheme!==t.id
-                  const badge = publicTheme===t.id
-                    ? <span style={{fontSize:'9px',fontWeight:700,color:'#fff',background:t.p,borderRadius:'6px',padding:'2px 6px'}}>Ativo</span>
-                    : bloqueado
-                      ? <span style={{fontSize:'9px',fontWeight:700,color:'#B8AAB8',background:'rgba(8,6,10,.85)',borderRadius:'6px',padding:'2px 6px',display:'flex',alignItems:'center',gap:'3px'}}><Lock size={9}/> MiniPage</span>
-                      : undefined
-                  return (
-                    <ThemePreviewCard key={t.id} tema={t} selecionado={publicTheme===t.id} bloqueado={bloqueado} badge={badge} onClick={()=>setPublicTheme(t.id)} />
-                  )
-                })}
-              </div>
-            </div>
-
-            <div style={{borderTop:'1px solid #2A1A2F',paddingTop:'18px',marginTop:'18px'}}>
-              <p style={{fontSize:'13px',fontWeight:600,color:'#B8AAB8',marginBottom:'4px'}}>Layout da página</p>
-              <p style={{fontSize:'12px',color:'#B8AAB8',marginBottom:'14px'}}>Independente da cor escolhida acima. O Fundo imersivo usa o vídeo de capa como fundo contínuo da página inteira.</p>
-              {(() => {
-                const videoDisponivel = bannerTipo==='video' && !!bannerVideoUrl.trim() && !ehPlanoFree(planoTipo)
-                return (
-                  <div style={{display:'grid',gridTemplateColumns:'repeat(auto-fill,minmax(160px,1fr))',gap:'12px'}}>
-                    <button type="button" onClick={()=>setLayoutSlug('padrao')} style={{textAlign:'left',padding:'14px',borderRadius:'12px',cursor:'pointer',fontFamily:'inherit',background:layoutSlug==='padrao'?'rgba(236,72,153,.10)':'rgba(24,16,27,.9)',border:layoutSlug==='padrao'?'1px solid #EC4899':'1px solid #2A1A2F'}}>
-                      <p style={{fontSize:'13px',fontWeight:700,color:'#F8F4F7',marginBottom:'2px'}}>Padrão</p>
-                      <p style={{fontSize:'11px',color:'#B8AAB8'}}>O layout atual da sua página, sem alterações.</p>
-                    </button>
-                    <button type="button" onClick={()=>videoDisponivel&&setLayoutSlug('imersivo')} disabled={!videoDisponivel} style={{textAlign:'left',padding:'14px',borderRadius:'12px',cursor:videoDisponivel?'pointer':'not-allowed',fontFamily:'inherit',opacity:videoDisponivel?1:.55,background:layoutSlug==='imersivo'&&videoDisponivel?'rgba(236,72,153,.10)':'rgba(24,16,27,.9)',border:layoutSlug==='imersivo'&&videoDisponivel?'1px solid #EC4899':'1px solid #2A1A2F'}}>
-                      <p style={{fontSize:'13px',fontWeight:700,color:'#F8F4F7',marginBottom:'2px'}}>Fundo imersivo</p>
-                      <p style={{fontSize:'11px',color:'#B8AAB8'}}>{videoDisponivel ? 'O vídeo de capa vira o fundo contínuo da página.' : 'Cadastre um vídeo de capa acima para liberar esta opção.'}</p>
-                    </button>
-                  </div>
-                )
-              })()}
-            </div>
-          </div>
-
-          <div className="crd" style={{marginTop:'18px'}}>
-            <p style={{fontSize:'15px',fontWeight:700,color:'#F8F4F7',marginBottom:'4px'}}>Perfil da página</p>
-            <p style={{fontSize:'12px',color:'#B8AAB8',marginBottom:'18px'}}>Foto de perfil e a descrição curta que aparecem na sua página pública.</p>
-
-            <p style={{fontSize:'13px',fontWeight:600,color:'#B8AAB8',marginBottom:'4px'}}>Foto de perfil</p>
-            <p style={{fontSize:'11px',color:'#B8AAB8',marginBottom:'10px'}}>Recomendado: imagem quadrada (proporção 1:1). Aparece em formato circular. Sua foto é otimizada automaticamente ao enviar.</p>
-            <div style={{display:'flex',alignItems:'center',gap:'16px',marginBottom:'18px'}}>
-              {fotoPerfilUrl?(
-                <img src={fotoPerfilUrl} alt="Foto de perfil" style={{width:'72px',height:'72px',borderRadius:'50%',objectFit:'cover',border:'1.5px solid #2A1A2F',flexShrink:0}}/>
-              ):(
-                <div style={{width:'72px',height:'72px',borderRadius:'50%',background:G,display:'flex',alignItems:'center',justifyContent:'center',flexShrink:0}}><User size={28} color="#fff"/></div>
-              )}
-              <div style={{display:'flex',gap:'8px',flexWrap:'wrap'}}>
-                <button type="button" onClick={()=>fotoRef.current?.click()} style={{background:'rgba(24,16,27,.9)',border:'1px solid #2A1A2F',color:'#B8AAB8',borderRadius:'8px',padding:'8px 14px',fontSize:'12px',fontWeight:600,cursor:'pointer',fontFamily:'inherit'}}>{fotoPerfilUrl?'Trocar foto':'Adicionar foto'}</button>
-                {fotoPerfilUrl&&<button type="button" onClick={()=>setFotoPerfilUrl('')} style={{background:'rgba(24,16,27,.9)',border:'1px solid #2A1A2F',color:'#EF4444',borderRadius:'8px',padding:'8px 14px',fontSize:'12px',fontWeight:600,cursor:'pointer',fontFamily:'inherit'}}>Remover</button>}
-              </div>
-              <input ref={fotoRef} type="file" accept="image/*" onChange={uploadFotoPerfil} style={{display:'none'}}/>
-            </div>
-
-            <div>
-              <label className="lbl">Descrição curta da página (bio)</label>
-              <textarea value={descCurta} onChange={e=>setDescCurta(e.target.value.slice(0,140))} placeholder="Ex: Nail designer • Mentora • Cursos presenciais e online" style={{width:'100%',background:'rgba(24,16,27,.88)',border:'1.5px solid #2A1A2F',borderRadius:'12px',padding:'12px 14px',fontSize:'14px',color:'#F8F4F7',outline:'none',fontFamily:'inherit',resize:'none',height:'70px',lineHeight:1.5,boxSizing:'border-box'}}/>
-              <p style={{fontSize:'11px',color:'#B8AAB8',textAlign:'right',marginTop:'4px'}}>{descCurta.length}/140</p>
-            </div>
-          </div>
-
-          <div className="crd" style={{marginTop:'18px'}}>
-            <p style={{fontSize:'15px',fontWeight:700,color:'#F8F4F7',marginBottom:'4px'}}>Exibição da página</p>
-            <p style={{fontSize:'12px',color:'#B8AAB8',marginBottom:'18px'}}>Controle o botão de agendamento na sua página pública.</p>
-
-            <div style={{marginBottom:'18px'}}>
-              <label className="lbl">Texto do botão de agendar (opcional)</label>
-              <input className="inp" type="text" placeholder="Agendar agora" value={tituloBotaoAgenda} onChange={e=>setTituloBotaoAgenda(e.target.value)}/>
-            </div>
-
-            <div style={{borderTop:'1px solid #2A1A2F',paddingTop:'18px',display:'flex',alignItems:'center',justifyContent:'space-between',gap:'12px',flexWrap:'wrap'}}>
-              <div>
-                <p style={{fontSize:'13px',fontWeight:600,color:'#F8F4F7',marginBottom:'2px'}}>Agenda na página</p>
-                <p style={{fontSize:'12px',color:'#B8AAB8'}}>Mostra ou oculta o botão de agendamento na sua página.</p>
-              </div>
-              <button type="button" onClick={()=>setMostrarAgenda(v=>!v)} style={{background:mostrarAgenda?'rgba(34,197,94,.14)':'#2A1A2F',border:'1px solid '+(mostrarAgenda?'rgba(34,197,94,.25)':'#2A1A2F'),borderRadius:10,padding:'6px 14px',fontSize:11,fontWeight:700,color:mostrarAgenda?'#22C55E':'#B8AAB8',cursor:'pointer',fontFamily:'inherit',flexShrink:0}}>{mostrarAgenda?'Exibindo':'Oculto'}</button>
-            </div>
-          </div>
-
-          <button onClick={salvarAparencia} disabled={salvando} style={{width:'100%',marginTop:24,background:G,color:'#fff',border:'1px solid rgba(255,255,255,.12)',borderRadius:'14px',height:'52px',fontSize:'15px',fontWeight:800,cursor:salvando?'not-allowed':'pointer',fontFamily:'inherit',boxShadow:'0 12px 32px rgba(236,72,153,.30),0 0 28px rgba(139,92,246,.22)',opacity:salvando?.7:1,transition:'all .18s'}}>
-            {salvando?'Salvando...':'Salvar aparência'}
-          </button>
-
-        </div></div>
+  const dados=dadosAparencia()
+  useEffect(()=>{if(!carregando&&!erroLoad&&base===null)setBase(dados)},[carregando,erroLoad,base])
+  const dirty=base!==null&&Object.entries(dados).some(([k,v])=>v!==base[k])
+  useEffect(()=>{if(!dirty)return;const f=(e:BeforeUnloadEvent)=>{e.preventDefault();e.returnValue=''};window.addEventListener('beforeunload',f);return()=>window.removeEventListener('beforeunload',f)},[dirty])
+  async function salvarAparencia(){
+    if(!base||!dirty||trava.current)return
+    trava.current=true;setSalvando(true)
+    try{
+      if(!(await validarSessao()))return
+      const delta=Object.fromEntries(Object.entries(dados).filter(([k,v])=>v!==base[k]))
+      const {error}=await supabase.from('perfis').update(delta).eq('user_id',userId)
+      if(error){setMsg('Erro ao salvar: '+error.message);return}
+      setBase(dados);setMsg('Aparência salva com sucesso!')
+    }catch(e){setMsg('Erro ao salvar: '+(e instanceof Error?e.message:String(e)))}finally{setSalvando(false);trava.current=false}
+  }
+  async function enviar(e:React.ChangeEvent<HTMLInputElement>, fn:(e:React.ChangeEvent<HTMLInputElement>)=>Promise<void>){
+    if(trava.current)return
+    trava.current=true;setOcupado(true)
+    const input=e.currentTarget
+    try{await fn(e)}catch(err){setMsg('Erro no upload: '+(err instanceof Error?err.message:String(err)))}finally{input.value='';trava.current=false;setOcupado(false)}
+  }
+  const free=ehPlanoFree(planoTipo), busy=ocupado||salvando, tema=getTema(publicTheme)
+  const videoDisponivel=!free&&bannerTipo==='video'&&!!bannerVideoUrl.trim()
+  const mediaUrl=free?'':(topoMobileUrl||(videoDisponivel?bannerVideoUrl:capUrl))
+  const mediaTipo=topoMobileUrl?topoMobileTipo:(videoDisponivel?'video':'imagem')
+  const pos:Record<string,string>={padrao:'50% 50%',centro:'50% 50%',topo:'50% 0%',esquerda:'0% 50%',direita:'100% 50%',inferior:'50% 100%'}
+  const zoom:Record<string,number>={normal:1.15,medio:1.30,alto:1.45}
+  const aviso=(msg:string)=>{const prefixos=['Erro ao carregar: ','Erro no upload: ','Erro ao salvar: '] as const;const prefixo=prefixos.find(k=>msg.startsWith(k));return prefixo?t(prefixo)+msg.slice(prefixo.length):t(msg as AparenciaChave)}
+  const sair=(e:React.MouseEvent<HTMLAnchorElement>)=>{if(busy||(dirty&&!window.confirm(t('Descartar alterações não salvas?'))))e.preventDefault()}
+  const opcoes=(lista:[string,AparenciaChave][],valor:string,alterar:(v:string)=>void)=> <div className="mp34-options">{lista.map(([id,key])=><button key={id} type="button" disabled={busy} aria-pressed={valor===id} onClick={()=>alterar(id)}>{t(key)}</button>)}</div>
+  const seletor=(key:AparenciaChave,lista:[string,AparenciaChave][],valor:string,alterar:(v:string)=>void)=><label className="mp34-field">{t(key)}<select value={valor} onChange={e=>alterar(e.target.value)} disabled={busy}>{lista.map(([id,k])=><option key={id} value={id}>{t(k)}</option>)}</select></label>
+  const midia=(url:string,tipo:string,vertical=false)=>url?<div className={'mp34-media'+(vertical?' vertical':'')}>{tipo==='video'?<video src={url} muted loop autoPlay playsInline/>:<img src={url} alt=""/>}</div>:null
+  return <div className="mp34-shell"><PainelSidebar tituloMobile={t('Aparência')}/><div className="psb-main"><main className="mp34">
+    <Link href="/painel/perfil" className="mp34-back" onClick={sair}><ArrowLeft size={16}/>{t('Voltar ao editor')}</Link>
+    <header className="mp34-header"><h1>{t('Aparência')}</h1><button type="button" className="mp34-save" onClick={salvarAparencia} disabled={!dirty||busy||erroLoad||carregando}><Check size={18}/>{t(salvando?'Salvando…':'Salvar alterações')}</button></header>
+    {msg&&<div className="mp34-status" role="status">{aviso(msg)}</div>}
+    {carregando?<section className="mp34-card">{t('Carregando…')}</section>:erroLoad?<section className="mp34-card"><button type="button" onClick={load}>{t('Tentar novamente')}</button></section>:<>
+      <nav className="mp34-mobile-switch" aria-label={t('Prévia da aparência')}>{(['editar','previa'] as const).map((id,i)=><button key={id} type="button" aria-pressed={mobile===id} onClick={()=>setMobile(id)}>{t(i===0?'Editar':'Visualizar')}</button>)}</nav>
+      <div className={'mp34-grid mp34-mobile-'+mobile}>
+      <div className="mp34-editor">
+        <nav className="mp34-tabs" aria-label={t('Aparência')}>{([['temas','Temas'],['identidade','Identidade'],['personalizar','Personalizar']] as const).map(([id,key])=><button key={id} type="button" aria-pressed={aba===id} onClick={()=>setAba(id)} disabled={busy}>{t(key)}</button>)}</nav>
+        {aba==='temas'&&<section className="mp34-card"><h2>{t('Escolha seu tema')}</h2><div className="mp34-themes">{TEMAS.map(model=>{const bloqueado=(parseInt(model.id.replace('modelo',''),10)||0)>obterLimiteModelosCor(planoTipo)&&publicTheme!==model.id;return <ThemePreviewCard key={model.id} tema={model} selecionado={publicTheme===model.id} bloqueado={bloqueado||busy} badge={publicTheme===model.id?<span className="mp34-theme-tag">{t('Ativo')}</span>:bloqueado?<span className="mp34-theme-tag locked"><Lock size={11}/>{t('Bloqueado')}</span>:undefined} onClick={()=>setPublicTheme(model.id)}/>})}</div></section>}
+        {aba==='identidade'&&<>
+          <section className="mp34-card"><h2>{t('Foto de perfil')}</h2><div className="mp34-photo"><div className="mp34-avatar">{fotoPerfilUrl?<img src={fotoPerfilUrl} alt=""/>:<UserRound size={32}/>}</div><div className="mp34-actions"><button type="button" onClick={()=>fotoRef.current?.click()} disabled={busy}><Camera size={16}/>{t('Enviar foto')}</button>{fotoPerfilUrl&&<button type="button" disabled={busy} onClick={()=>setFotoPerfilUrl('')}>{t('Remover')}</button>}</div></div><input ref={fotoRef} type="file" accept="image/jpeg,image/png,image/webp" onChange={e=>void enviar(e,uploadFotoPerfil)} hidden/><p className="mp34-hint">{t('JPG, PNG ou WEBP · até 5 MB')}</p></section>
+          <section className="mp34-card"><h2>{t('Capa')}</h2>{free?<><p className="mp34-hint">{t('Recursos de capa disponíveis nos planos pagos.')}</p><Link className="mp34-link" onClick={sair} href="/painel/plano"><Lock size={15}/>{t('Ver planos')}</Link></>:<>
+            {opcoes([['imagem','Imagem'],['video','Vídeo']],bannerTipo,setBannerTipo)}
+            {midia(bannerTipo==='video'?bannerVideoUrl:capUrl,bannerTipo)}
+            <div className="mp34-actions"><button type="button" disabled={busy} onClick={()=>bannerTipo==='video'?videoRef.current?.click():imgRef.current?.click()}><Camera size={16}/>{t(busy?'Enviando…':bannerTipo==='video'?'Enviar vídeo MP4':'Enviar imagem')}</button>{(bannerTipo==='video'?bannerVideoUrl:capUrl)&&<button type="button" disabled={busy} onClick={()=>bannerTipo==='video'?setBannerVideoUrl(''):setCapUrl('')}>{t('Remover')}</button>}</div>
+            <p className="mp34-hint">{t(bannerTipo==='video'?'MP4 · até 25 MB · sem som':'JPG, PNG ou WEBP · até 5 MB')}</p>
+            <input ref={imgRef} type="file" accept="image/jpeg,image/png,image/webp" onChange={e=>void enviar(e,uploadCapa)} hidden/><input ref={videoRef} type="file" accept="video/mp4" onChange={e=>void enviar(e,uploadCapaVideo)} hidden/>
+            {bannerTipo==='imagem'&&<details className="mp34-details"><summary>{t('Banners prontos')}</summary><div className="mp34-banners">{BANNERS_PRONTOS.map((b,i)=><button type="button" key={b} aria-label={`${t('Capa')} ${i+1}`} aria-pressed={capUrl===b} onClick={()=>setCapUrl(b)} disabled={busy}><img src={b} alt="" loading="lazy"/></button>)}</div></details>}
+            {bannerTipo==='video'&&<details className="mp34-details"><summary>{t('Configurações avançadas')}</summary><label className="mp34-field">{t('URL do vídeo')}<input value={bannerVideoUrl} onChange={e=>setBannerVideoUrl(e.target.value)} disabled={busy} placeholder="https://…/video.mp4"/></label></details>}
+          </>}</section>
+          <Link className="mp34-card mp34-import" href="/painel/perfil/importar-instagram" onClick={sair}><Camera size={20}/><div><strong>{t('Importar Instagram')}</strong><p className="mp34-hint">{t('Importar pelo perfil')}</p></div><ExternalLink size={16}/></Link>
+          <p className="mp34-hint">{t('Alterações de imagem e foto enviadas são salvas imediatamente.')}</p>
+        </>}
+        {aba==='personalizar'&&<>
+          {!free&&<section className="mp34-card"><h2>{t('Layout da página')}</h2><div className="mp34-options"><button type="button" aria-pressed={layoutSlug==='padrao'||!videoDisponivel} onClick={()=>setLayoutSlug('padrao')} disabled={busy}>{t('Padrão')}</button><button type="button" aria-pressed={layoutSlug==='imersivo'&&videoDisponivel} disabled={!videoDisponivel||busy} onClick={()=>setLayoutSlug('imersivo')}>{t('Fundo imersivo')}</button></div>{!videoDisponivel&&<p className="mp34-hint">{t('Requer vídeo de capa.')}</p>}
+          <details className="mp34-details"><summary>{t('Enquadramento no celular')}</summary><div className="mp34-fields">{seletor('Posição',[['padrao','Padrão'],['centro','Centro'],['topo','Topo'],['esquerda','Esquerda'],['direita','Direita'],['inferior','Inferior']],bannerMobilePosicao,setBannerMobilePosicao)}{seletor('Zoom',[['normal','Normal'],['medio','Médio'],['alto','Alto']],bannerMobileZoom,setBannerMobileZoom)}</div></details>
+          <details className="mp34-details"><summary>{t('Topo exclusivo no celular')}</summary><p className="mp34-hint">{t('Opcional · proporção 4:5')}</p>{opcoes([['imagem','Imagem'],['video','Vídeo']],topoMobileTipo,v=>{if(v!==topoMobileTipo){setTopoMobileTipo(v);setTopoMobileUrl('')}})}{midia(topoMobileUrl,topoMobileTipo,true)}<div className="mp34-actions"><button type="button" disabled={busy} onClick={()=>topoMobileRef.current?.click()}>{t(busy?'Enviando…':topoMobileTipo==='video'?'Enviar vídeo MP4':'Enviar imagem')}</button>{topoMobileUrl&&<button type="button" disabled={busy} onClick={()=>setTopoMobileUrl('')}>{t('Remover')}</button>}</div><input ref={topoMobileRef} type="file" accept={topoMobileTipo==='video'?'video/mp4':'image/jpeg,image/png,image/webp'} onChange={e=>void enviar(e,uploadTopoMobile)} hidden/></details></section>}
+          <section className="mp34-card"><label className="mp34-field">{t('Destaque social')}<input value={seguidoresTexto} onChange={e=>setSeguidoresTexto(e.target.value)} placeholder={t('Ex.: 10 mil seguidores')} disabled={busy}/></label></section>
+          <section className="mp34-card"><details className="mp34-details first"><summary>{t('Configurações avançadas')}</summary><label className="mp34-toggle"><span>{t('Agenda na página')}</span><input type="checkbox" checked={mostrarAgenda} onChange={e=>setMostrarAgenda(e.target.checked)} disabled={busy}/></label><label className="mp34-field">{t('Texto do botão de agendar')}<input value={tituloBotaoAgenda} onChange={e=>setTituloBotaoAgenda(e.target.value)} placeholder={t('Agendar agora')} disabled={busy}/></label><label className="mp34-toggle"><span>{t('Solicitar e-mail no catálogo')}{!permiteCatalogoWhatsapp(planoTipo)&&<Lock size={13}/>}</span><input type="checkbox" checked={captacaoLeadsAtiva&&permiteCatalogoWhatsapp(planoTipo)} disabled={busy||!permiteCatalogoWhatsapp(planoTipo)} onChange={e=>setCaptacaoLeadsAtiva(e.target.checked)}/></label><Link className="mp34-link" href="/painel/desempenho/leads" onClick={sair}>{t('Gerenciar formulário de contato')}<ExternalLink size={14}/></Link></details></section>
+        </>}
       </div>
-    </div>
-  )
+      <aside className="mp34-preview mp34-card"><h2>{t('Prévia da aparência')}</h2><div className="mp34-phone"><div className="mp34-public" style={{background:tema.bg,color:tema.text}}>
+        {!free&&<div className="mp34-hero" style={{background:tema.card}}>{mediaUrl&&(mediaTipo==='video'?<video src={mediaUrl} muted loop autoPlay playsInline style={{objectPosition:pos[bannerMobilePosicao],transform:`scale(${zoom[bannerMobileZoom]||1.15})`}}/>:<img src={mediaUrl} alt="" style={{objectPosition:pos[bannerMobilePosicao],transform:`scale(${zoom[bannerMobileZoom]||1.15})`}}/>)}</div>}
+        <div className="mp34-public-body">{(free||!mediaUrl)&&<div className="mp34-avatar" style={{border:`2px solid ${tema.accent}`,background:tema.surface2}}>{fotoPerfilUrl?<img src={fotoPerfilUrl} alt=""/>:<UserRound size={30}/>}</div>}<strong>{nome}</strong><small style={{color:tema.textMuted}}>@{slug}</small>{seguidoresTexto&&<b>{seguidoresTexto}</b>}{descCurta&&<p>{descCurta}</p>}<div className="mp34-example" style={{background:tema.card,borderColor:tema.cardBorder}}>{t('Exemplo de link')}</div>{mostrarAgenda&&tituloBotaoAgenda&&<div className="mp34-example" style={{background:tema.accent,color:tema.btnText}}>{tituloBotaoAgenda}</div>}</div></div></div><p className="mp34-hint mp34-preview-note">{t('Prévia ilustrativa da identidade e do tema; o conteúdo completo está na página pública.')}</p>{slug&&<a href={'/'+encodeURIComponent(slug)} target="_blank" rel="noopener noreferrer" className="mp34-link">{t('Ver página')}<ExternalLink size={15}/></a>}</aside>
+      </div>
+    </>}
+  </main></div></div>
 }

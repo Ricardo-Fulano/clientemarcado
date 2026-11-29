@@ -6,39 +6,28 @@ import { chamarPreviewLink } from '../../../../lib/preview-link-cliente'
 import Link from 'next/link'
 import { ArrowLeft, ArrowUp, ArrowDown, UploadCloud, Pencil, Trash2 } from 'lucide-react'
 import PainelSidebar from '@/app/components/PainelSidebar'
-import VerMiniPageButton from '@/app/components/VerMiniPageButton'
-import { normalizarPlano, permiteCatalogoWhatsapp } from '../../../../lib/planos'
+import { podeUsarCatalogo, permiteCatalogoWhatsapp } from '../../../../lib/planos'
 
-const G = '#C9FA45'
 
 const TIPOS_DESTINO = ['link','whatsapp','youtube','youtube_shorts','spotify','hotmart','kiwify','shopee','shein','mercadolivre','instagram','tiktok','site','outros']
-const NOME_TIPO: Record<string,string> = {
-  link:'Link direto', whatsapp:'WhatsApp', youtube:'YouTube', youtube_shorts:'YouTube Shorts', spotify:'Spotify',
-  instagram:'Instagram', tiktok:'TikTok', shopee:'Shopee', shein:'Shein', mercadolivre:'Mercado Livre', hotmart:'Hotmart',
-  kiwify:'Kiwify', site:'Site externo', outros:'Outros',
-}
 
-const CSS=`
-*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
-html,body{overflow-x:hidden;width:100%;max-width:100%;background:#0B0A10}
-input,select,textarea{color-scheme:dark}
-.pg{background:radial-gradient(circle at top left,rgba(91,60,130,.15),transparent 36%),#0B0A10;min-height:100vh}
-.bdy{max-width:820px;margin:0 auto;padding:28px 32px 80px;width:100%}
-.crd{background:#21182D;border:1px solid #40344B;border-radius:18px}
-.lbl{display:block;font-size:11px;font-weight:700;color:#C5BCD1;text-transform:uppercase;letter-spacing:.05em;margin-bottom:6px}
-.inp{width:100%;background:rgba(33,24,45,.92);border:1.5px solid #40344B;border-radius:10px;padding:10px 12px;color:#FFFFFF;font-size:13px;font-family:inherit}
-.inp:focus{outline:none;border-color:rgba(201,250,69,.62)}
-textarea.inp{resize:vertical;min-height:64px}
-.fg2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
-@media(max-width:767px){.psb-main .bdy{padding:14px 14px 80px!important}.fg2{grid-template-columns:1fr!important}}
-`
+
+import { useIdiomaGlobal } from '@/app/components/IdiomaProviderGlobal'
+import { catalogo39 } from '@/app/lib/i18n-global/catalogo-39'
+import { Preview39, price39 } from '../Preview39'
+import '../catalogo-39.css'
 
 export default function GerenciarItensDoCatalogo(){
+  const {idioma}=useIdiomaGlobal()
+  const t=catalogo39[idioma]
+  const [mode,setMode]=useState<'edit'|'preview'>('edit')
+  const [perfilPreview,setPerfilPreview]=useState<any>(null)
+  const [busyAction,setBusyAction]=useState(false)
   const params = useParams()
   const catalogoId = String(params?.catalogoId || '')
 
   const [userId,setUserId]=useState('')
-  const [planoTipo,setPlanoTipo]=useState('essencial')
+  const [planoTipo,setPlanoTipo]=useState('free')
   const [catalogo,setCatalogo]=useState<any>(null)
   const [itens,setItens]=useState<any[]>([])
   const [galerias,setGalerias]=useState<Record<string,any[]>>({}) // item_id -> [{id,imagem_url,ordem,is_capa}]
@@ -51,7 +40,7 @@ export default function GerenciarItensDoCatalogo(){
   const [editandoId,setEditandoId]=useState<string|null>(null)
   const [enviandoImgId,setEnviandoImgId]=useState('')
   const [gerandoPreviaId,setGerandoPreviaId]=useState('')
-  const [avancadoAbertoIds,setAvancadoAbertoIds]=useState<Set<string>>(new Set())
+  const [search,setSearch]=useState('')
   const fileRefs = useRef<Record<string,HTMLInputElement|null>>({})
   const galeriaFileRefs = useRef<Record<string,HTMLInputElement|null>>({})
 
@@ -63,13 +52,16 @@ export default function GerenciarItensDoCatalogo(){
     setUserId(user.id)
     const [{data:cat},{data:perfil}]=await Promise.all([
       supabase.from('pagina_catalogos').select('*').eq('id',catalogoId).eq('user_id',user.id).maybeSingle(),
-      supabase.from('perfis').select('plano_tipo').eq('user_id',user.id).maybeSingle(),
+      supabase.from('perfis').select('*').eq('user_id',user.id).maybeSingle(),
     ])
-    if(perfil?.plano_tipo) setPlanoTipo(perfil.plano_tipo)
+    setPerfilPreview(perfil||null)
+    setPlanoTipo(perfil?.plano_tipo||'free')
     if(!cat){setNaoEncontrado(true);setCarregando(false);return}
+    setNaoEncontrado(false)
     setCatalogo(cat)
     const {data:its}=await supabase.from('pagina_catalogo_itens').select('*').eq('catalogo_id',catalogoId).eq('user_id',user.id).order('ordem')
     setItens(its||[])
+    setGalerias({})
     // Busca a galeria de TODOS os itens desse catalogo de uma vez (evita 1 consulta por item).
     // Itens sem nenhuma linha aqui continuam funcionando normalmente - so nao mostram galeria
     // extra, tratando a imagem_url de sempre como unica/capa.
@@ -88,17 +80,19 @@ export default function GerenciarItensDoCatalogo(){
   async function validarSessao(){
     const {data:{user}}=await supabase.auth.getUser()
     if(!user){window.location.href='/login';return false}
-    if(user.id!==userId){setMsg('A sessão mudou. Recarregue a página antes de salvar.');return false}
+    if(!podeUsarCatalogo(planoTipo)){setMsg(t.needPlan);return false}
+    if(user.id!==userId){setMsg(t.session);return false}
     return true
   }
 
   function novoItem(){
+    setSearch('')
     const novoId='novo-'+Date.now()
-    setItens(prev=>[...prev,{id:novoId,user_id:userId,catalogo_id:catalogoId,titulo:'',descricao_curta:'',descricao_completa:'',preco:'',preco_anterior:'',preco_exibicao:'mostrar',preco_texto_personalizado:'',selo_tipo:'',selo_texto:'',imagem_url:'',botao_texto:'Ver mais',tipo_destino:'link',destino_url:'',whatsapp:'',mensagem_whatsapp:'',ativo:true,ordem:prev.length,_novo:true}])
+    setItens(prev=>[...prev,{id:novoId,user_id:userId,catalogo_id:catalogoId,titulo:'',descricao_curta:'',descricao_completa:'',preco:'',preco_anterior:'',preco_exibicao:'mostrar',preco_texto_personalizado:'',selo_tipo:'',selo_texto:'',imagem_url:'',botao_texto:t.more,tipo_destino:'link',destino_url:'',whatsapp:'',mensagem_whatsapp:'',ativo:true,ordem:prev.length,_novo:true}])
     setEditandoId(novoId)
   }
   function mensagemPadrao(titulo:string){
-    return `Olá! Quero saber mais sobre ${titulo||''}`
+    return `${t.waDefault} ${titulo||''}`
   }
   // Mesma logica de deteccao usada na API de previa (app/api/catalogo/preview-link), mas
   // rodando local/sincrono - nao precisa esperar rede so pra saber que "wa.me" e whatsapp.
@@ -165,7 +159,7 @@ export default function GerenciarItensDoCatalogo(){
       // mensagem manualmente (digitou algo diferente do padrao), nunca sobrescreve.
       if(campo==='titulo'){
         const mensagemAtual=(it.mensagem_whatsapp||'').trim()
-        const aindaEhAutomatica=!mensagemAtual||mensagemAtual===mensagemPadrao(it.titulo).trim()
+        const aindaEhAutomatica=!mensagemAtual||Object.values(catalogo39).some(copy=>mensagemAtual===`${copy.waDefault} ${it.titulo||''}`.trim())
         if(aindaEhAutomatica){
           atualizado.mensagem_whatsapp=mensagemPadrao(valor)
         }
@@ -192,12 +186,13 @@ export default function GerenciarItensDoCatalogo(){
   }
 
   async function gerarPrevia(it:any){
-    if(!it.destino_url?.trim()){setMsg('Cole um link no campo "Link de destino" antes de gerar a prévia.');return}
+    if(!(await validarSessao()))return
+    if(!it.destino_url?.trim()){setMsg(t.needUrl);return}
     setGerandoPreviaId(it.id)
     try{
       const dados=await chamarPreviewLink({url:it.destino_url.trim()})
       if(!dados.success){
-        setMsg(dados.message||'Não foi possível gerar a prévia automaticamente. Você pode preencher manualmente.')
+        setMsg(t.importFail)
         // Mesmo quando a previa falha, se sobrou um nome legivel extraido da URL (fallback
         // do backend) e o titulo ainda estiver vazio, aproveita isso - nunca sobrescreve o
         // que o usuario ja tiver digitado.
@@ -253,9 +248,9 @@ export default function GerenciarItensDoCatalogo(){
         }
       }
 
-      setMsg(dados.message||'Prévia encontrada. Revise os dados antes de salvar.')
+      setMsg(t.importOk)
     }catch{
-      setMsg('Não foi possível gerar a prévia automaticamente. Você pode preencher manualmente.')
+      setMsg(t.importFail)
     }
     setGerandoPreviaId('')
     setTimeout(()=>setMsg(''),5000)
@@ -265,13 +260,13 @@ export default function GerenciarItensDoCatalogo(){
     const file=e.target.files?.[0];if(!file)return
     if(!(await validarSessao()))return
     const allowedTypes=['image/jpeg','image/jpg','image/png','image/webp']
-    if(!allowedTypes.includes(file.type)){setMsg('Envie uma imagem JPG, PNG ou WEBP.');return}
-    if(file.size>5*1024*1024){setMsg('A imagem deve ter no máximo 5MB.');return}
+    if(!allowedTypes.includes(file.type)){setMsg(t.invalidImage);return}
+    if(file.size>5*1024*1024){setMsg(t.sizeImage);return}
     setEnviandoImgId(id)
     const ext=file.name.split('.').pop()?.toLowerCase()||'jpg'
     const path=`catalogo/${userId}-${Date.now()}.${ext}`
     const {error:uploadError}=await supabase.storage.from('fotos').upload(path,file,{upsert:true,contentType:file.type,cacheControl:'3600'})
-    if(uploadError){setMsg('Erro no upload: '+uploadError.message);setEnviandoImgId('');return}
+    if(uploadError){setMsg(t.error);setEnviandoImgId('');return}
     const {data}=supabase.storage.from('fotos').getPublicUrl(path)
     editarItem(id,'imagem_url',data.publicUrl)
     // Se o item ainda nao existe no banco (ID temporario "novo-..."), salva um RASCUNHO
@@ -306,7 +301,7 @@ export default function GerenciarItensDoCatalogo(){
       selo_tipo: itemAtual.selo_tipo||null,
       selo_texto: itemAtual.selo_tipo==='outros' ? (itemAtual.selo_texto?.trim().slice(0,20)||null) : null,
       imagem_url:imagemUrl,
-      botao_texto:itemAtual.botao_texto?.trim()||'Ver mais',
+      botao_texto:itemAtual.botao_texto?.trim()||t.more,
       tipo_destino:itemAtual.tipo_destino||'link',
       destino_url:itemAtual.destino_url?.trim()||null,
       whatsapp:itemAtual.tipo_destino==='whatsapp'?(itemAtual.whatsapp?.trim()||null):null,
@@ -315,7 +310,7 @@ export default function GerenciarItensDoCatalogo(){
       ordem:itemAtual.ordem||0,
     }
     const {data,error}=await supabase.from('pagina_catalogo_itens').insert(payload).select().single()
-    if(error){setMsg('Erro ao preparar o item: '+error.message);return null}
+    if(error){setMsg(t.error);return null}
     // Substitui o ID temporario pelo real, preservando tudo que ja estava preenchido
     // localmente (titulo/preco/selo que o usuario ja tenha digitado antes da imagem).
     // _novo precisa virar false aqui: o item ja existe de verdade no banco agora, entao o
@@ -346,17 +341,17 @@ export default function GerenciarItensDoCatalogo(){
   async function adicionarImagemGaleria(item:any,e:React.ChangeEvent<HTMLInputElement>){
     const file=e.target.files?.[0];if(!file)return
     if(!(await validarSessao()))return
-    if(item.id.startsWith('novo-')){setMsg('Salve o item pelo menos uma vez antes de adicionar mais imagens.');return}
+    if(item.id.startsWith('novo-')){setMsg(t.needImage);return}
     const galeriaAtual=galeriaEfetiva(item)
-    if(galeriaAtual.length>=8){setMsg('Cada item pode ter no máximo 8 imagens.');return}
+    if(galeriaAtual.length>=8){setMsg(t.maxImages);return}
     const allowedTypes=['image/jpeg','image/jpg','image/png','image/webp']
-    if(!allowedTypes.includes(file.type)){setMsg('Envie uma imagem JPG, PNG ou WEBP.');return}
-    if(file.size>5*1024*1024){setMsg('A imagem deve ter no máximo 5MB.');return}
+    if(!allowedTypes.includes(file.type)){setMsg(t.invalidImage);return}
+    if(file.size>5*1024*1024){setMsg(t.sizeImage);return}
     setEnviandoGaleriaId(item.id)
     const ext=file.name.split('.').pop()?.toLowerCase()||'jpg'
     const path=`catalogo/${userId}-${Date.now()}.${ext}`
     const {error:uploadError}=await supabase.storage.from('fotos').upload(path,file,{upsert:true,contentType:file.type,cacheControl:'3600'})
-    if(uploadError){setMsg('Erro no upload: '+uploadError.message);setEnviandoGaleriaId('');return}
+    if(uploadError){setMsg(t.error);setEnviandoGaleriaId('');return}
     const {data:pub}=supabase.storage.from('fotos').getPublicUrl(path)
 
     // Se a galeria ainda era "legado" (so a imagem_url antiga, sem linha real na tabela nova),
@@ -367,18 +362,18 @@ export default function GerenciarItensDoCatalogo(){
       const {data:capaReal,error:erroCapa}=await supabase.from('catalogo_item_imagens').insert({
         item_id:item.id,user_id:userId,imagem_url:galeriaAtual[0].imagem_url,ordem:0,is_capa:true,
       }).select().single()
-      if(erroCapa){setMsg('Erro ao preparar a galeria: '+erroCapa.message);setEnviandoGaleriaId('');return}
+      if(erroCapa){setMsg(t.error);setEnviandoGaleriaId('');return}
       const {data:novaImg,error:erroNova}=await supabase.from('catalogo_item_imagens').insert({
         item_id:item.id,user_id:userId,imagem_url:pub.publicUrl,ordem:1,is_capa:false,
       }).select().single()
-      if(erroNova){setMsg('Erro ao salvar imagem: '+erroNova.message);setEnviandoGaleriaId('');return}
+      if(erroNova){setMsg(t.error);setEnviandoGaleriaId('');return}
       setGalerias(prev=>({...prev,[item.id]:[capaReal,novaImg]}))
     } else {
       const proximaOrdem=galeriaAtual.length>0?Math.max(...galeriaAtual.map(g=>g.ordem))+1:0
       const {data:novaImg,error:erroNova}=await supabase.from('catalogo_item_imagens').insert({
         item_id:item.id,user_id:userId,imagem_url:pub.publicUrl,ordem:proximaOrdem,is_capa:galeriaAtual.length===0,
       }).select().single()
-      if(erroNova){setMsg('Erro ao salvar imagem: '+erroNova.message);setEnviandoGaleriaId('');return}
+      if(erroNova){setMsg(t.error);setEnviandoGaleriaId('');return}
       setGalerias(prev=>({...prev,[item.id]:[...(prev[item.id]||[]),novaImg]}))
       // Se essa foi a primeira imagem real (item nunca teve nenhuma), ela vira a capa tambem
       // no campo antigo, pra manter tudo sincronizado.
@@ -400,7 +395,7 @@ export default function GerenciarItensDoCatalogo(){
       return
     }
     const {error}=await supabase.from('catalogo_item_imagens').delete().eq('id',imagem.id).eq('user_id',userId)
-    if(error){setMsg('Erro ao remover: '+error.message);return}
+    if(error){setMsg(t.error);return}
     const restantes=(galerias[item.id]||[]).filter(g=>g.id!==imagem.id)
     // Se a imagem removida era a capa e ainda sobrou pelo menos 1 imagem, promove a primeira
     // restante como nova capa - o item nunca fica sem capa se tiver alguma imagem disponivel.
@@ -433,6 +428,7 @@ export default function GerenciarItensDoCatalogo(){
   }
 
   async function moverImagemGaleria(item:any,imagem:any,direcao:'up'|'down'){
+    if(!(await validarSessao()))return
     const lista=[...(galerias[item.id]||[])].sort((a,b)=>a.ordem-b.ordem)
     const idx=lista.findIndex(g=>g.id===imagem.id)
     const novoIdx=direcao==='up'?idx-1:idx+1
@@ -448,9 +444,10 @@ export default function GerenciarItensDoCatalogo(){
 
   async function salvarItem(it:any){
     if(!(await validarSessao()))return
-    if(!it.titulo?.trim()){setMsg('Dê um título para o item.');return}
-    if(it.tipo_destino==='whatsapp'&&!it.whatsapp?.trim()){setMsg('Informe o número de WhatsApp.');return}
-    if(it.tipo_destino!=='whatsapp'&&!it.destino_url?.trim()){setMsg('Informe o link de destino.');return}
+    if(!it.titulo?.trim()){setMsg(t.needTitle);return}
+    if(it.tipo_destino==='whatsapp'&&!permiteCatalogoWhatsapp(planoTipo)){setMsg(t.waPlan);return}
+    if(it.tipo_destino==='whatsapp'&&!it.whatsapp?.trim()){setMsg(t.needWa);return}
+    if(it.tipo_destino!=='whatsapp'&&!it.destino_url?.trim()){setMsg(t.needUrl);return}
     setSalvandoId(it.id)
     const payload={
       user_id:userId,
@@ -465,7 +462,7 @@ export default function GerenciarItensDoCatalogo(){
       selo_tipo: it.selo_tipo||null,
       selo_texto: it.selo_tipo==='outros' ? (it.selo_texto?.trim().slice(0,20)||null) : null,
       imagem_url:it.imagem_url||null,
-      botao_texto:it.botao_texto?.trim()||'Ver mais',
+      botao_texto:it.botao_texto?.trim()||t.more,
       tipo_destino:it.tipo_destino||'link',
       destino_url:it.destino_url?.trim()||null,
       whatsapp:it.tipo_destino==='whatsapp'?(it.whatsapp?.trim()||null):null,
@@ -475,12 +472,12 @@ export default function GerenciarItensDoCatalogo(){
     }
     if(it._novo){
       const {data,error}=await supabase.from('pagina_catalogo_itens').insert(payload).select().single()
-      if(error){setMsg('Erro ao salvar: '+error.message)}
-      else{setItens(prev=>prev.map(x=>x.id===it.id?data:x));setMsg('Item salvo!');setEditandoId(null)}
+      if(error){setMsg(t.error)}
+      else{setItens(prev=>prev.map(x=>x.id===it.id?data:x));setMsg(t.saved);setEditandoId(null)}
     } else {
       const {error}=await supabase.from('pagina_catalogo_itens').update(payload).eq('id',it.id).eq('user_id',userId)
-      if(error){setMsg('Erro ao salvar: '+error.message)}
-      else{setMsg('Item salvo!');setEditandoId(null)}
+      if(error){setMsg(t.error)}
+      else{setMsg(t.saved);setEditandoId(null)}
     }
     setSalvandoId('')
     setTimeout(()=>setMsg(''),3000)
@@ -496,13 +493,14 @@ export default function GerenciarItensDoCatalogo(){
     const novoValor=!it.ativo
     // Ativar publica o item na pagina: exige o mesmo minimo do "Salvar" (titulo e destino), para um rascunho incompleto nao ir ao ar.
     if(novoValor){
+      if(it.tipo_destino==='whatsapp'&&!permiteCatalogoWhatsapp(planoTipo)){setMsg(t.waPlan);return}
       const faltando=!it.titulo?.trim()?'um título':(it.tipo_destino==='whatsapp'?(!it.whatsapp?.trim()?'o número de WhatsApp':''):(!it.destino_url?.trim()?'o link de destino':''))
-      if(faltando){setMsg(`Erro: para ativar o item, informe ${faltando} (botão Editar e depois Salvar).`);setTimeout(()=>setMsg(''),4000);return}
+      if(faltando){setMsg(t.invalidActive);setTimeout(()=>setMsg(''),4000);return}
     }
     const {error}=await supabase.from('pagina_catalogo_itens').update({ativo:novoValor}).eq('id',it.id).eq('user_id',userId)
-    if(error){setMsg('Erro ao '+(novoValor?'ativar':'ocultar')+' o item: '+error.message);setTimeout(()=>setMsg(''),4000);return}
+    if(error){setMsg(t.error);setTimeout(()=>setMsg(''),4000);return}
     setItens(prev=>prev.map(x=>x.id===it.id?{...x,ativo:novoValor}:x))
-    setMsg(novoValor?'Item ativo na página pública.':'Item oculto da página pública.')
+    setMsg(novoValor?t.activeOk:t.hiddenOk)
     setTimeout(()=>setMsg(''),3000)
   }
 
@@ -512,22 +510,25 @@ export default function GerenciarItensDoCatalogo(){
     if(it._novo){
       setItens(prev=>prev.filter(x=>x.id!==it.id))
     } else {
-      load()
+      setCarregando(true)
+      void load()
     }
     setEditandoId(null)
   }
 
   async function excluirItem(id:string){
     if(!(await validarSessao()))return
+    if(!window.confirm(t.confirmItem))return
     if(!id.startsWith('novo-')){
       const {error}=await supabase.from('pagina_catalogo_itens').delete().eq('id',id).eq('user_id',userId)
-      if(error){setMsg('Erro ao excluir: '+error.message);return}
+      if(error){setMsg(t.error);return}
     }
     setItens(prev=>prev.filter(it=>it.id!==id))
     if(editandoId===id)setEditandoId(null)
   }
 
   async function mover(id:string,direcao:'up'|'down'){
+    if(!(await validarSessao()))return
     const idx=itens.findIndex(it=>it.id===id)
     if(idx<0)return
     const novoIdx=direcao==='up'?idx-1:idx+1
@@ -543,244 +544,33 @@ export default function GerenciarItensDoCatalogo(){
     }
   }
 
-  if(carregando)return(<div style={{minHeight:'100vh',background:'#0B0A10',display:'flex',alignItems:'center',justifyContent:'center',fontFamily:'system-ui'}}><p style={{color:'#C5BCD1',fontSize:'14px'}}>Carregando...</p></div>)
 
-  if(naoEncontrado)return(
-    <div style={{minHeight:'100vh',background:'#0B0A10',display:'flex',alignItems:'center',justifyContent:'center',fontFamily:'system-ui',padding:'20px'}}>
-      <div style={{textAlign:'center'}}>
-        <p style={{color:'#FFFFFF',fontSize:'16px',fontWeight:700,marginBottom:'10px'}}>Catálogo não encontrado</p>
-        <Link href="/painel/perfil/catalogo" style={{color:'#C9FA45',fontSize:'13px'}}>Voltar para Catálogos</Link>
-      </div>
-    </div>
-  )
-
-  return(
-    <div style={{display:'flex',minHeight:'100vh',background:'#0B0A10',fontFamily:'-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif',overflowX:'hidden',width:'100%'}}>
-      <style dangerouslySetInnerHTML={{__html:CSS}}/>
-      <PainelSidebar tituloMobile="Catálogo"/>
-      <div className="psb-main">
-        <div className="pg"><div className="bdy">
-
-          {msg&&(
-            <div style={{position:'fixed',top:'20px',left:'50%',transform:'translateX(-50%)',background:msg.includes('rro')?'rgba(239,68,68,.16)':'rgba(34,197,94,.16)',border:`1px solid ${msg.includes('rro')?'rgba(239,68,68,.36)':'rgba(34,197,94,.36)'}`,borderRadius:'10px',padding:'10px 20px',zIndex:99,color:msg.includes('rro')?'#EF4444':'#22C55E',fontSize:'13px',fontWeight:700,backdropFilter:'blur(20px)',whiteSpace:'nowrap'}}>
-              {msg}
-            </div>
-          )}
-
-          <Link href="/painel/perfil/catalogo" style={{display:'inline-flex',alignItems:'center',gap:'6px',fontSize:'13px',color:'#C5BCD1',textDecoration:'none',marginBottom:'18px'}}><ArrowLeft size={15}/> Voltar para Catálogos</Link>
-
-          <p style={{fontSize:'22px',fontWeight:800,color:'#FFFFFF',letterSpacing:'-0.02em',marginBottom:'4px'}}>{catalogo?.titulo || 'Catálogo'}</p>
-          {catalogo?.subtitulo && <p style={{fontSize:'13px',color:'#C5BCD1',marginBottom:'24px'}}>{catalogo.subtitulo}</p>}
-          {!catalogo?.subtitulo && <div style={{marginBottom:'20px'}}/>}
-
-          <div style={{display:'flex',alignItems:'center',justifyContent:'space-between',flexWrap:'wrap',gap:'12px',marginBottom:'8px'}}>
-            <p style={{fontSize:'15px',fontWeight:700,color:'#FFFFFF'}}>Itens deste catálogo</p>
-            <div style={{display:'flex',gap:'10px',flexWrap:'wrap'}}>
-              <VerMiniPageButton/>
-              <button type="button" onClick={novoItem} style={{background:G,color:'#0B0A10',border:'1px solid rgba(255,255,255,.12)',borderRadius:'10px',padding:'10px 18px',fontSize:'13px',fontWeight:700,cursor:'pointer',fontFamily:'inherit'}}>+ Adicionar item</button>
-            </div>
-          </div>
-          <p style={{fontSize:'13px',color:'#C5BCD1',marginBottom:'24px'}}>Use as setas para mudar a ordem de exibição.</p>
-
-          {itens.length===0&&<p style={{fontSize:'13px',color:'#C5BCD1',padding:'12px 0'}}>Nenhum item cadastrado ainda neste catálogo.</p>}
-
-          <div style={{display:'flex',flexDirection:'column',gap:'12px'}}>
-            {itens.map((it,i)=>{
-              const emEdicao=editandoId===it.id
-
-              // ===== CARD COMPACTO (padrao de exibicao) =====
-              if(!emEdicao){
-                return (
-                  <div key={it.id} className="crd" style={{padding:'14px 16px',display:'flex',alignItems:'center',gap:'12px'}}>
-                    <div style={{display:'flex',flexDirection:'column',gap:'3px',flexShrink:0}}>
-                      <button type="button" onClick={()=>mover(it.id,'up')} disabled={i===0} style={{width:'22px',height:'22px',borderRadius:'6px',background:'rgba(33,24,45,.9)',border:'1px solid #40344B',color:i===0?'#6A6075':'#C5BCD1',cursor:i===0?'not-allowed':'pointer',display:'flex',alignItems:'center',justifyContent:'center'}}><ArrowUp size={12}/></button>
-                      <button type="button" onClick={()=>mover(it.id,'down')} disabled={i===itens.length-1} style={{width:'22px',height:'22px',borderRadius:'6px',background:'rgba(33,24,45,.9)',border:'1px solid #40344B',color:i===itens.length-1?'#6A6075':'#C5BCD1',cursor:i===itens.length-1?'not-allowed':'pointer',display:'flex',alignItems:'center',justifyContent:'center'}}><ArrowDown size={12}/></button>
-                    </div>
-                    {it.imagem_url ? (
-                      <img src={it.imagem_url} alt="" style={{width:'44px',height:'44px',borderRadius:'10px',objectFit:'cover',flexShrink:0}}/>
-                    ) : (
-                      <div style={{width:'44px',height:'44px',borderRadius:'10px',background:'rgba(255,255,255,.04)',flexShrink:0}}/>
-                    )}
-                    <div style={{flex:1,minWidth:0}}>
-                      <p style={{fontSize:'14px',fontWeight:700,color:'#FFFFFF',whiteSpace:'nowrap',overflow:'hidden',textOverflow:'ellipsis'}}>{it.titulo||'(sem título)'}</p>
-                      <p style={{fontSize:'12px',color:'#C5BCD1',whiteSpace:'nowrap',overflow:'hidden',textOverflow:'ellipsis'}}>
-                        {it.preco_exibicao==='mostrar'&&it.preco?`R$ ${Number(it.preco).toFixed(2).replace('.',',')}`:it.descricao_curta||''}
-                        {it.selo_tipo?` · ${it.selo_tipo==='outros'?it.selo_texto:it.selo_tipo}`:''}
-                      </p>
-                    </div>
-                    <button type="button" onClick={()=>alternarAtivoItem(it)} style={{background:it.ativo?'rgba(34,197,94,.14)':'#40344B',border:'1px solid '+(it.ativo?'rgba(34,197,94,.25)':'#40344B'),borderRadius:10,padding:'6px 12px',fontSize:11,fontWeight:700,color:it.ativo?'#22C55E':'#C5BCD1',cursor:'pointer',fontFamily:'inherit',flexShrink:0}}>{it.ativo?'Ativo':'Oculto'}</button>
-                    <div style={{display:'flex',gap:'6px',flexShrink:0}}>
-                      <button type="button" onClick={()=>setEditandoId(it.id)} title="Editar" aria-label="Editar" style={{width:'32px',height:'32px',borderRadius:'8px',background:'rgba(33,24,45,.9)',border:'1px solid #40344B',color:'#C5BCD1',cursor:'pointer',display:'flex',alignItems:'center',justifyContent:'center'}}><Pencil size={14}/></button>
-                      <button type="button" onClick={()=>excluirItem(it.id)} title="Excluir" aria-label="Excluir" style={{width:'32px',height:'32px',borderRadius:'8px',background:'rgba(239,68,68,.10)',border:'1px solid rgba(239,68,68,.25)',color:'#EF4444',cursor:'pointer',display:'flex',alignItems:'center',justifyContent:'center'}}><Trash2 size={14}/></button>
-                    </div>
-                  </div>
-                )
-              }
-
-              // ===== FORMULARIO COMPLETO (so o item em edicao) =====
-              return (
-              <div key={it.id} className="crd" style={{padding:'16px',display:'flex',gap:'12px'}}>
-                <div style={{display:'flex',flexDirection:'column',gap:'4px',flexShrink:0,paddingTop:'2px'}}>
-                  <button type="button" onClick={()=>mover(it.id,'up')} disabled={i===0} style={{width:'28px',height:'28px',borderRadius:'8px',background:'rgba(33,24,45,.9)',border:'1px solid #40344B',color:i===0?'#6A6075':'#C5BCD1',cursor:i===0?'not-allowed':'pointer',display:'flex',alignItems:'center',justifyContent:'center'}}><ArrowUp size={14}/></button>
-                  <button type="button" onClick={()=>mover(it.id,'down')} disabled={i===itens.length-1} style={{width:'28px',height:'28px',borderRadius:'8px',background:'rgba(33,24,45,.9)',border:'1px solid #40344B',color:i===itens.length-1?'#6A6075':'#C5BCD1',cursor:i===itens.length-1?'not-allowed':'pointer',display:'flex',alignItems:'center',justifyContent:'center'}}><ArrowDown size={14}/></button>
-                </div>
-                <div style={{flex:1,minWidth:0}}>
-
-                  <div style={{marginBottom:'12px'}}>
-                    <label className="lbl">Imagem</label>
-                    <p style={{fontSize:'11px',color:'#C5BCD1',marginBottom:'8px'}}>Use imagem quadrada (1:1) ou vertical (4:5), ideal para produtos, capas, álbuns e achadinhos.</p>
-                    {it.imagem_url?(
-                      <div style={{display:'flex',alignItems:'center',gap:'10px'}}>
-                        <img src={it.imagem_url} alt="" style={{width:'64px',height:'64px',objectFit:'cover',borderRadius:'10px',border:'1px solid #40344B'}}/>
-                        <button type="button" onClick={()=>fileRefs.current[it.id]?.click()} disabled={enviandoImgId===it.id} style={{background:'rgba(33,24,45,.9)',border:'1px solid #40344B',color:'#C5BCD1',borderRadius:'8px',padding:'7px 12px',fontSize:'12px',fontWeight:600,cursor:'pointer',fontFamily:'inherit',display:'inline-flex',alignItems:'center',gap:'5px'}}><UploadCloud size={13}/> {enviandoImgId===it.id?'Enviando...':'Trocar imagem'}</button>
-                      </div>
-                    ):(
-                      <button type="button" onClick={()=>fileRefs.current[it.id]?.click()} disabled={enviandoImgId===it.id} style={{background:'rgba(33,24,45,.9)',border:'1px dashed #40344B',color:'#C5BCD1',borderRadius:'10px',padding:'10px 14px',fontSize:'12px',fontWeight:600,cursor:'pointer',fontFamily:'inherit',display:'inline-flex',alignItems:'center',gap:'6px'}}><UploadCloud size={14}/> {enviandoImgId===it.id?'Enviando...':'Enviar imagem'}</button>
-                    )}
-                    <input ref={el=>{fileRefs.current[it.id]=el}} type="file" accept="image/*" onChange={e=>uploadImagem(it.id,e)} style={{display:'none'}}/>
-                  </div>
-
-                  <div style={{marginBottom:'12px'}}>
-                    <label className="lbl">Galeria de imagens do item</label>
-                    <p style={{fontSize:'11px',color:'#C5BCD1',marginBottom:'8px'}}>A imagem marcada como capa aparece no card fechado. As outras imagens aparecem na galeria quando o visitante abre o item. Você pode adicionar até 8 imagens.</p>
-                    {it.id.startsWith('novo-')?(
-                      <p style={{fontSize:'11px',color:'#FACC15'}}>Salve o item pelo menos uma vez antes de adicionar mais imagens.</p>
-                    ):(
-                      <>
-                        <div style={{display:'flex',flexWrap:'wrap',gap:'8px',marginBottom:'8px'}}>
-                          {galeriaEfetiva(it).sort((a:any,b:any)=>a.ordem-b.ordem).map((img:any,idx:number,arr:any[])=>(
-                            <div key={img.id} style={{width:'76px',flexShrink:0}}>
-                              <div style={{position:'relative',width:'76px',height:'76px',borderRadius:'10px',overflow:'hidden',border:img.is_capa?'2px solid #C9FA45':'1px solid #40344B'}}>
-                                <img src={img.imagem_url} alt="" style={{width:'100%',height:'100%',objectFit:'cover'}}/>
-                                {img.is_capa&&<span style={{position:'absolute',top:'2px',left:'2px',background:'#C9FA45',color:'#0B0A10',fontSize:'8px',fontWeight:700,borderRadius:'4px',padding:'1px 4px'}}>Capa</span>}
-                              </div>
-                              <div style={{display:'flex',gap:'2px',marginTop:'4px',justifyContent:'center'}}>
-                                <button type="button" onClick={()=>moverImagemGaleria(it,img,'up')} disabled={idx===0||img._legado} title="Mover pra esquerda" style={{width:'20px',height:'20px',borderRadius:'5px',background:'rgba(33,24,45,.9)',border:'1px solid #40344B',color:idx===0||img._legado?'#6A6075':'#C5BCD1',cursor:idx===0||img._legado?'not-allowed':'pointer',display:'flex',alignItems:'center',justifyContent:'center',fontSize:'10px'}}>←</button>
-                                <button type="button" onClick={()=>moverImagemGaleria(it,img,'down')} disabled={idx===arr.length-1||img._legado} title="Mover pra direita" style={{width:'20px',height:'20px',borderRadius:'5px',background:'rgba(33,24,45,.9)',border:'1px solid #40344B',color:idx===arr.length-1||img._legado?'#6A6075':'#C5BCD1',cursor:idx===arr.length-1||img._legado?'not-allowed':'pointer',display:'flex',alignItems:'center',justifyContent:'center',fontSize:'10px'}}>→</button>
-                              </div>
-                              {!img.is_capa&&(
-                                <button type="button" onClick={()=>definirComoCapa(it,img)} style={{width:'100%',marginTop:'3px',background:'rgba(139,92,246,.12)',border:'1px solid rgba(139,92,246,.28)',color:'#C4B5FD',borderRadius:'6px',padding:'3px',fontSize:'9px',fontWeight:700,cursor:'pointer',fontFamily:'inherit'}}>Definir capa</button>
-                              )}
-                              <button type="button" onClick={()=>removerImagemGaleria(it,img)} style={{width:'100%',marginTop:'3px',background:'rgba(239,68,68,.10)',border:'1px solid rgba(239,68,68,.25)',color:'#EF4444',borderRadius:'6px',padding:'3px',fontSize:'9px',fontWeight:600,cursor:'pointer',fontFamily:'inherit'}}>Remover</button>
-                            </div>
-                          ))}
-                        </div>
-                        <button type="button" onClick={()=>galeriaFileRefs.current[it.id]?.click()} disabled={enviandoGaleriaId===it.id||galeriaEfetiva(it).length>=8} style={{background:'rgba(33,24,45,.9)',border:'1px dashed #40344B',color:galeriaEfetiva(it).length>=8?'#6A6075':'#C5BCD1',borderRadius:'8px',padding:'8px 14px',fontSize:'12px',fontWeight:600,cursor:galeriaEfetiva(it).length>=8?'not-allowed':'pointer',fontFamily:'inherit',display:'inline-flex',alignItems:'center',gap:'5px'}}><UploadCloud size={13}/> {enviandoGaleriaId===it.id?'Enviando...':galeriaEfetiva(it).length>=8?'Limite de 8 imagens atingido':'Adicionar imagens'}</button>
-                        <input ref={el=>{galeriaFileRefs.current[it.id]=el}} type="file" accept="image/*" onChange={e=>adicionarImagemGaleria(it,e)} style={{display:'none'}}/>
-                      </>
-                    )}
-                  </div>
-
-                  <div className="fg2" style={{marginBottom:'10px'}}>
-                    <div><label className="lbl">Título *</label><input className="inp" autoFocus={!!it._novo} value={it.titulo||''} onChange={e=>editarItem(it.id,'titulo',e.target.value)} placeholder="Ex: Curso de Alongamento em Gel"/></div>
-                    <div>
-                      <label className="lbl">Exibição do preço</label>
-                      <select className="inp" style={{cursor:'pointer'}} value={it.preco_exibicao||'mostrar'} onChange={e=>editarItem(it.id,'preco_exibicao',e.target.value)}>
-                        <option value="mostrar">Mostrar preço</option>
-                        <option value="texto_personalizado">Texto personalizado</option>
-                        <option value="nao_mostrar">Não mostrar</option>
-                      </select>
-                    </div>
-                  </div>
-                  <div style={{marginBottom:'12px'}}>
-                    {it.preco_exibicao==='texto_personalizado'?(
-                      <>
-                        <label className="lbl">Texto personalizado no lugar do preço</label>
-                        <input className="inp" value={it.preco_texto_personalizado||''} onChange={e=>editarItem(it.id,'preco_texto_personalizado',e.target.value)} placeholder="Ex: Sob consulta, Ouça agora, A partir de R$ 99"/>
-                        <p style={{fontSize:'10px',color:'#C5BCD1',marginTop:'6px'}}>Aparece no lugar do preço, no card e no modal. Use pra produtos, músicas, cursos, eventos, serviços ou qualquer chamada que não seja um valor fixo.</p>
-                      </>
-                    ):it.preco_exibicao==='nao_mostrar'?(
-                      <p style={{fontSize:'11px',color:'#C5BCD1'}}>Nenhum preço ou texto será exibido para este item.</p>
-                    ):(
-                      <div className="fg2">
-                        <div><label className="lbl">Preço (opcional)</label><input className="inp" value={it.preco||''} onChange={e=>editarItem(it.id,'preco',e.target.value)} placeholder="Ex: 97,00"/></div>
-                        <div><label className="lbl">Preço anterior (opcional)</label><input className="inp" value={it.preco_anterior||''} onChange={e=>editarItem(it.id,'preco_anterior',e.target.value)} placeholder="Ex: 197,00"/></div>
-                      </div>
-                    )}
-                    {it.preco_exibicao!=='nao_mostrar'&&it.preco_anterior&&<p style={{fontSize:'10px',color:'#C5BCD1',marginTop:'6px'}}>Aparece riscado ao lado do preço atual (ex: de R$ 197,00 por R$ 97,00). Só funciona junto com o preço normal.</p>}
-                  </div>
-                  <div style={{marginBottom:'12px'}}>
-                    <label className="lbl">Selo / etiqueta (opcional)</label>
-                    <select className="inp" style={{cursor:'pointer'}} value={it.selo_tipo||''} onChange={e=>editarItem(it.id,'selo_tipo',e.target.value)}>
-                      <option value="">Sem selo</option>
-                      <option value="oferta">Oferta</option>
-                      <option value="novo">Novo</option>
-                      <option value="destaque">Destaque</option>
-                      <option value="promocao">Promoção</option>
-                      <option value="patrocinado">Patrocinado</option>
-                      <option value="lancamento">Lançamento</option>
-                      <option value="outros">Outros (personalizado)</option>
-                    </select>
-                    {it.selo_tipo==='outros'&&(
-                      <input className="inp" style={{marginTop:'8px'}} value={it.selo_texto||''} onChange={e=>editarItem(it.id,'selo_texto',e.target.value)} placeholder="Ex: Edição limitada" maxLength={20}/>
-                    )}
-                    <p style={{fontSize:'10px',color:'#C5BCD1',marginTop:'6px'}}>Aparece como uma etiqueta pequena sobre a imagem do card, na cor do tema escolhido da sua página.</p>
-                  </div>
-                  <div style={{marginBottom:'12px'}}>
-                    <label className="lbl">Descrição longa</label>
-                    <textarea className="inp" value={it.descricao_completa||''} onChange={e=>editarItem(it.id,'descricao_completa',e.target.value)} placeholder="Detalhes completos do item"/>
-                    <p style={{fontSize:'10px',color:'#C5BCD1',marginTop:'6px'}}>Aparece quando o visitante abre o item do catálogo.</p>
-                  </div>
-
-                  <div style={{marginBottom:'10px'}}>
-                    <label className="lbl">Texto do botão</label>
-                    <input className="inp" value={it.botao_texto||''} onChange={e=>editarItem(it.id,'botao_texto',e.target.value)} placeholder="Ver mais"/>
-                  </div>
-
-                  <div style={{marginBottom:'12px'}}>
-                    <label className="lbl">Link do produto, música, vídeo ou página</label>
-                    <input className="inp" value={it.destino_url||''} onChange={e=>editarItem(it.id,'destino_url',e.target.value)} placeholder="Cole o link do produto, Instagram, YouTube, página externa ou número do WhatsApp"/>
-                    <p style={{fontSize:'11px',color:'#C5BCD1',marginTop:'6px'}}>Cole o link do produto, música, vídeo, página, Instagram ou digite apenas o número do WhatsApp. A MiniPage tenta reconhecer automaticamente o destino. Se algumas plataformas não liberarem a prévia, preencha manualmente a imagem, o título e a descrição.</p>
-                    <p style={{fontSize:'10px',color:'#C5BCD1',marginTop:'4px'}}>Para enviar mensagem automática com o nome do produto, use apenas o número do WhatsApp ou um link com número, como wa.me/5511999999999. Links do tipo wa.me/message/... abrem o WhatsApp, mas não permitem personalizar a mensagem por produto.</p>
-                    <p style={{fontSize:'10px',color:'#C5BCD1',marginTop:'4px'}}>WhatsApp abre com mensagem automática sobre o item. Instagram abre o perfil/direct, mas não permite mensagem automática preenchida de forma confiável.</p>
-                    {it.tipo_destino==='whatsapp'&&!permiteCatalogoWhatsapp(planoTipo)&&(
-                      <p style={{fontSize:'10px',color:'#C5BCD1',marginTop:'6px'}}>WhatsApp no catálogo está disponível nos planos Loja, Pro e Equipe.</p>
-                    )}
-                    <button type="button" onClick={()=>gerarPrevia(it)} disabled={gerandoPreviaId===it.id} style={{marginTop:'8px',background:'rgba(139,92,246,.12)',border:'1px solid rgba(139,92,246,.28)',color:'#C4B5FD',borderRadius:'8px',padding:'7px 14px',fontSize:'12px',fontWeight:700,cursor:gerandoPreviaId===it.id?'wait':'pointer',fontFamily:'inherit',opacity:gerandoPreviaId===it.id?.7:1}}>{gerandoPreviaId===it.id?'Buscando prévia...':'Gerar prévia pelo link'}</button>
-                    <p style={{fontSize:'11px',color:'#C5BCD1',marginTop:'6px'}}>A MiniPage tenta preencher título, imagem e informações automaticamente. Algumas plataformas, como Instagram, Shopee ou páginas protegidas, podem não liberar prévia do link. Se isso acontecer, preencha manualmente a imagem, o título e a descrição.</p>
-
-                    <button type="button" onClick={()=>setAvancadoAbertoIds(prev=>{const novo=new Set(prev);novo.has(it.id)?novo.delete(it.id):novo.add(it.id);return novo})} style={{marginTop:'10px',background:'transparent',border:'none',color:'#8B5CF6',fontSize:'11px',fontWeight:600,cursor:'pointer',fontFamily:'inherit',padding:0,textDecoration:'underline'}}>
-                      {avancadoAbertoIds.has(it.id)?'Ocultar configuração avançada':'Configuração avançada'}
-                    </button>
-
-                    {avancadoAbertoIds.has(it.id)&&(
-                      <div style={{marginTop:'10px',padding:'12px',background:'rgba(139,92,246,.06)',border:'1px solid rgba(139,92,246,.18)',borderRadius:'10px'}}>
-                        <label className="lbl">Alterar tipo manualmente</label>
-                        <select className="inp" style={{cursor:'pointer'}} value={it.tipo_destino||'link'} onChange={e=>editarItem2ComTipoManual(it.id,e.target.value)}>
-                          {TIPOS_DESTINO
-                            .filter(t=>t!=='whatsapp'||permiteCatalogoWhatsapp(planoTipo)||it.tipo_destino==='whatsapp')
-                            .map(t=><option key={t} value={t}>{NOME_TIPO[t]}</option>)}
-                        </select>
-                        <p style={{fontSize:'10px',color:'#C5BCD1',marginTop:'6px'}}>Normalmente a MiniPage detecta isso sozinha pelo link. Só altere aqui se a detecção automática errou.</p>
-                        {it.tipo_destino==='whatsapp'&&(
-                          <>
-                            <label className="lbl" style={{marginTop:'12px'}}>Número de WhatsApp</label>
-                            <input className="inp" value={it.whatsapp||''} onChange={e=>editarItem(it.id,'whatsapp',e.target.value)} placeholder="(11) 99999-9999"/>
-                            <label className="lbl" style={{marginTop:'12px'}}>Mensagem automática</label>
-                            <textarea className="inp" value={it.mensagem_whatsapp||''} onChange={e=>editarItem(it.id,'mensagem_whatsapp',e.target.value)} placeholder={mensagemPadrao(it.titulo||'(título do item)')} rows={2}/>
-                            <p style={{fontSize:'11px',color:'#C5BCD1',marginTop:'6px'}}>Preenchida automaticamente com o título do item — você pode editar como quiser.</p>
-                          </>
-                        )}
-                      </div>
-                    )}
-                  </div>
-
-                  <div style={{display:'flex',alignItems:'center',justifyContent:'space-between',gap:'8px',flexWrap:'wrap'}}>
-                    <button type="button" onClick={()=>editarItem(it.id,'ativo',!it.ativo)} style={{background:it.ativo?'rgba(34,197,94,.14)':'#40344B',border:'1px solid '+(it.ativo?'rgba(34,197,94,.25)':'#40344B'),borderRadius:10,padding:'6px 14px',fontSize:12,fontWeight:700,color:it.ativo?'#22C55E':'#C5BCD1',cursor:'pointer',fontFamily:'inherit'}}>{it.ativo?'Ativo':'Oculto'}</button>
-                    <div style={{display:'flex',gap:'8px'}}>
-                      <button type="button" onClick={()=>cancelarEdicao(it)} style={{background:'rgba(33,24,45,.9)',border:'1px solid #40344B',color:'#C5BCD1',borderRadius:'8px',padding:'8px 14px',fontSize:'12px',fontWeight:600,cursor:'pointer',fontFamily:'inherit'}}>Voltar</button>
-                      <button type="button" onClick={()=>excluirItem(it.id)} style={{background:'rgba(239,68,68,.10)',border:'1px solid rgba(239,68,68,.25)',color:'#EF4444',borderRadius:'8px',padding:'8px 14px',fontSize:'12px',fontWeight:600,cursor:'pointer',fontFamily:'inherit'}}>Excluir</button>
-                      <button type="button" onClick={()=>salvarItem(it)} disabled={salvandoId===it.id} style={{background:G,color:'#0B0A10',border:'1px solid rgba(255,255,255,.12)',borderRadius:'8px',padding:'8px 16px',fontSize:'12px',fontWeight:700,cursor:'pointer',fontFamily:'inherit',opacity:salvandoId===it.id?.7:1}}>{salvandoId===it.id?'Salvando...':'Salvar'}</button>
-                    </div>
-                  </div>
-                </div>
-              </div>
-              )
-            })}
-          </div>
-
-        </div></div>
-      </div>
-    </div>
-  )
+  async function runAction(action:()=>Promise<void>){if(busyAction)return;setBusyAction(true);try{await action()}catch{setMsg(t.error)}finally{setBusyAction(false);setSalvandoId('');setEnviandoImgId('');setEnviandoGaleriaId('');setGerandoPreviaId('')}}
+  if(carregando)return <div className="mp39" role="status">{t.loading}</div>
+  const busy=busyAction||!!(salvandoId||enviandoImgId||enviandoGaleriaId||gerandoPreviaId)
+  const tipos:Record<string,string>={link:t.direct,whatsapp:'WhatsApp',youtube:'YouTube',youtube_shorts:'YouTube Shorts',spotify:'Spotify',hotmart:'Hotmart',kiwify:'Kiwify',shopee:'Shopee',shein:'Shein',mercadolivre:'Mercado Livre',instagram:'Instagram',tiktok:'TikTok',site:t.website,outros:t.other}
+  const badges=[['',t.noBadge],['oferta',t.offer],['novo',t.new],['destaque',t.highlight],['promocao',t.promo],['patrocinado',t.sponsored],['lancamento',t.launch],['outros',t.custom]]
+  const visible=itens.filter(it=>it.id===editandoId||!search.trim()||String(it.titulo||'').toLocaleLowerCase().includes(search.trim().toLocaleLowerCase()))
+  return <div style={{display:'flex',minHeight:'100vh',width:'100%'}}><PainelSidebar tituloMobile={t.page}/><div className="psb-main"><main className="mp39"><div className="mp39-body">
+    <Link className="mp39-back" href="/painel/perfil/catalogo"><ArrowLeft size={15}/>{t.page}</Link>
+    {!podeUsarCatalogo(planoTipo)?<div className="mp39-card mp39-stack"><h2>{t.needPlan}</h2><Link className="mp39-btn mp39-primary" href="/painel/plano">{t.upgrade}</Link></div>:naoEncontrado?<div className="mp39-card">{t.notFound}</div>:<>
+    <header className="mp39-header"><div className="mp39-grow"><h1>{catalogo?.titulo||t.page}</h1>{catalogo?.subtitulo&&<small>{catalogo.subtitulo}</small>}</div><div className="mp39-row">{perfilPreview?.slug&&<a className="mp39-btn" href={'/'+encodeURIComponent(perfilPreview.slug)} target="_blank" rel="noopener noreferrer">{t.viewPage} ↗</a>}<button className="mp39-primary" disabled={busy||!!editandoId} onClick={novoItem}>+ {t.newItem}</button></div></header>
+    {msg&&<div className="mp39-msg" role="status">{msg}</div>}
+    <div className="mp39-tabs"><button aria-pressed={mode==='edit'} onClick={()=>setMode('edit')}>{t.editMode}</button><button aria-pressed={mode==='preview'} onClick={()=>setMode('preview')}>{t.viewMode}</button></div>
+    <div className="mp39-grid" data-mode={mode}><div className="mp39-stack">
+    {itens.length>0&&<input type="search" aria-label={t.search} placeholder={t.search} value={search} onChange={e=>setSearch(e.target.value)}/>}
+    {!visible.length&&<div className="mp39-card">{itens.length?t.noResults:t.emptyItems}</div>}
+    {visible.map(it=>{const i=itens.findIndex(x=>x.id===it.id), gallery=galeriaEfetiva(it), disabled=busy||!!editandoId, price=price39(it)
+    if(editandoId!==it.id)return <div className="mp39-card mp39-cardhead" key={it.id}><div className="mp39-row mp39-grow mp39-product"><div className="mp39-thumb">{it.imagem_url&&<img src={it.imagem_url} alt=""/>}</div><div className="mp39-grow"><strong>{it.titulo||t.untitled}</strong>{price&&<div><small>{price}</small></div>}</div></div><div className="mp39-controls"><div className="mp39-arrows"><button disabled={disabled||i===0} aria-label={t.up} onClick={()=>runAction(()=>mover(it.id,'up'))}><ArrowUp size={14}/></button><button disabled={disabled||i===itens.length-1} aria-label={t.down} onClick={()=>runAction(()=>mover(it.id,'down'))}><ArrowDown size={14}/></button></div><button className="mp39-switch" role="switch" aria-checked={!!it.ativo} aria-label={it.ativo?t.active:t.hidden} disabled={disabled} onClick={()=>runAction(()=>alternarAtivoItem(it))}><span/></button><button className="mp39-icon" disabled={disabled} aria-label={t.edit} title={t.edit} onClick={()=>setEditandoId(it.id)}><Pencil size={16}/></button><button className="mp39-icon" disabled={disabled} aria-label={t.delete} title={t.delete} onClick={()=>runAction(()=>excluirItem(it.id))}><Trash2 size={16}/></button></div></div>
+    return <div className="mp39-card mp39-stack" key={it.id}><div className="mp39-row"><h2 className="mp39-grow">{it._novo?t.newItem:t.edit}</h2><button className="mp39-icon" disabled={busy} aria-label={t.close} onClick={()=>cancelarEdicao(it)}>×</button></div>
+    <fieldset disabled={busy} className="mp39-stack"><div><label>{t.image}</label>{it.imagem_url&&<img className="mp39-image" src={it.imagem_url} alt=""/>}<button type="button" onClick={()=>fileRefs.current[it.id]?.click()}><UploadCloud size={15}/>{enviandoImgId===it.id?t.uploading:it.imagem_url?t.replace:t.upload}</button><input ref={el=>{fileRefs.current[it.id]=el}} type="file" accept="image/jpeg,image/png,image/webp" hidden onChange={e=>void runAction(()=>uploadImagem(it.id,e))}/><div><small>{t.imageHint}</small></div></div>
+    <div><label htmlFor={'title-'+it.id}>{t.productName}</label><input id={'title-'+it.id} value={it.titulo||''} onChange={e=>editarItem(it.id,'titulo',e.target.value)}/></div>
+    <div><label htmlFor={'dest-'+it.id}>{t.destination}</label><input id={'dest-'+it.id} value={it.destino_url||''} onChange={e=>editarItem(it.id,'destino_url',e.target.value)} placeholder="https://…"/><small>{t.linkHint}</small><div className="mp39-row" style={{marginTop:8}}><button type="button" onClick={()=>runAction(()=>gerarPrevia(it))}>{gerandoPreviaId===it.id?t.fetching:t.import}</button><small>{tipos[it.tipo_destino]||t.direct}</small></div></div>
+    {it.tipo_destino==='whatsapp'&&!permiteCatalogoWhatsapp(planoTipo)&&<small>{t.waPlan}</small>}
+    <div className="mp39-fields"><div><label>{t.priceMode}</label><select aria-label={t.priceMode} value={it.preco_exibicao||'mostrar'} onChange={e=>editarItem(it.id,'preco_exibicao',e.target.value)}><option value="mostrar">{t.showPrice}</option><option value="texto_personalizado">{t.custom}</option><option value="nao_mostrar">{t.noPrice}</option></select></div>{(it.preco_exibicao||'mostrar')==='mostrar'&&<div><label>{t.optionalPrice}</label><input aria-label={t.optionalPrice} inputMode="decimal" value={it.preco??''} onChange={e=>editarItem(it.id,'preco',e.target.value)}/></div>}{it.preco_exibicao==='texto_personalizado'&&<div><label>{t.custom}</label><input aria-label={t.custom} value={it.preco_texto_personalizado||''} onChange={e=>editarItem(it.id,'preco_texto_personalizado',e.target.value)}/></div>}</div>
+    <details><summary>{t.optional}</summary><div className="mp39-stack"><div><label>{t.shortDesc}</label><textarea aria-label={t.shortDesc} value={it.descricao_curta||''} onChange={e=>editarItem(it.id,'descricao_curta',e.target.value)} rows={2}/></div><div><label>{t.longDesc}</label><textarea aria-label={t.longDesc} value={it.descricao_completa||''} onChange={e=>editarItem(it.id,'descricao_completa',e.target.value)} rows={3}/></div>{(it.preco_exibicao||'mostrar')==='mostrar'&&<div><label>{t.previous}</label><input aria-label={t.previous} inputMode="decimal" value={it.preco_anterior??''} onChange={e=>editarItem(it.id,'preco_anterior',e.target.value)}/></div>}<div><label>{t.badge}</label><select aria-label={t.badge} value={it.selo_tipo||''} onChange={e=>editarItem(it.id,'selo_tipo',e.target.value)}>{badges.map(([v,l])=><option value={v} key={v}>{l}</option>)}</select></div>{it.selo_tipo==='outros'&&<input aria-label={t.custom} maxLength={20} value={it.selo_texto||''} onChange={e=>editarItem(it.id,'selo_texto',e.target.value)}/>}<div><label>{t.button}</label><input aria-label={t.button} value={it.botao_texto||''} onChange={e=>editarItem(it.id,'botao_texto',e.target.value)}/></div><div><label>{t.manualType}</label><select aria-label={t.manualType} value={it.tipo_destino||'link'} onChange={e=>editarItem2ComTipoManual(it.id,e.target.value)}>{TIPOS_DESTINO.filter(v=>v!=='whatsapp'||permiteCatalogoWhatsapp(planoTipo)||it.tipo_destino==='whatsapp').map(v=><option value={v} key={v}>{tipos[v]}</option>)}</select></div>{it.tipo_destino==='whatsapp'&&<><div><label>{t.waNumber}</label><input aria-label={t.waNumber} value={it.whatsapp||''} onChange={e=>editarItem(it.id,'whatsapp',e.target.value)}/></div><div><label>{t.waMessage}</label><textarea aria-label={t.waMessage} value={it.mensagem_whatsapp||''} onChange={e=>editarItem(it.id,'mensagem_whatsapp',e.target.value)} placeholder={mensagemPadrao(it.titulo)} rows={2}/><small>{t.waHint}</small></div></>}</div></details>
+    <details><summary>{t.gallery} · {gallery.length}/8</summary><div className="mp39-stack"><small>{t.galleryNote}</small>{it._novo?<small>{t.needImage}</small>:<><div className="mp39-gallery">{[...gallery].sort((a,b)=>a.ordem-b.ordem).map((img,j)=><div key={img.id}><img src={img.imagem_url} alt=""/>{img.is_capa?<small>{t.cover}</small>:<button onClick={()=>runAction(()=>definirComoCapa(it,img))}>{t.setCover}</button>}<div className="mp39-row" style={{flexWrap:'nowrap',gap:4}}><button disabled={j===0||img._legado} aria-label={t.up} onClick={()=>runAction(()=>moverImagemGaleria(it,img,'up'))}>←</button><button disabled={j===gallery.length-1||img._legado} aria-label={t.down} onClick={()=>runAction(()=>moverImagemGaleria(it,img,'down'))}>→</button></div><button onClick={()=>{if(window.confirm(t.removeImage))void runAction(()=>removerImagemGaleria(it,img))}}>{t.remove}</button></div>)}</div><button disabled={gallery.length>=8} onClick={()=>galeriaFileRefs.current[it.id]?.click()}><UploadCloud size={15}/>{enviandoGaleriaId===it.id?t.uploading:t.addImages}</button><input ref={el=>{galeriaFileRefs.current[it.id]=el}} type="file" accept="image/jpeg,image/png,image/webp" hidden onChange={e=>void runAction(()=>adicionarImagemGaleria(it,e))}/></>}</div></details>
+    <div className="mp39-row"><button className="mp39-switch" role="switch" aria-checked={!!it.ativo} aria-label={it.ativo?t.active:t.hidden} onClick={()=>editarItem(it.id,'ativo',!it.ativo)}><span/></button><small>{it.ativo?t.active:t.hidden}</small><div className="mp39-grow"/><button className="mp39-primary" onClick={()=>runAction(()=>salvarItem(it))}>{salvandoId===it.id?t.saving:t.save}</button></div></fieldset></div>
+    })}</div><Preview39 perfil={perfilPreview} catalogos={[catalogo]} itens={itens} t={t} draft={!!editandoId}/></div></>}
+  </div></main></div></div>
 }

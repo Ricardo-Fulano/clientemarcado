@@ -1,4 +1,6 @@
 import type { Metadata } from 'next'
+import './dashboard-premium-30.css'
+import './inicio-31.css'
 import PainelLayoutClient from './PainelLayoutClient'
 
 // Area privada: nao deve ser indexada pelo Google.

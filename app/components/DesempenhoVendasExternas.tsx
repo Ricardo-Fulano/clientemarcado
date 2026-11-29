@@ -1,13 +1,15 @@
 'use client'
 import Link from 'next/link'
+import { useIdiomaGlobal } from './IdiomaProviderGlobal'
+import { vendas43, type ChaveVendas43 } from '../lib/i18n-global/vendas-43'
 import { nomeDoProvedor } from '../lib/integracoes/catalogo'
 import type { DadosVendas } from '../lib/integracoes/carregarVendas'
 import { cliquesVsVendas, formatarMoeda, moedasDoRanking, rankingPorReceita, resumirVendas, type EventoClique, type LinhaRanking } from '../lib/integracoes/resumo'
-import { nVendas, texto, tipoDeItemRotulo } from '../lib/integracoes/textosVendas'
+import { texto } from '../lib/integracoes/textosVendas'
 
 // Secao "Vendas externas" do Desempenho. So APRESENTA: os dados chegam ja lidos pela pagina (mesmo periodo do seletor da pagina, leitura com RLS).
 // Fala em "plataforma", "vendas externas" e "conversoes": o nome de um provedor so aparece dentro dos rankings por plataforma (vem do catalogo).
-const G = 'linear-gradient(135deg,#EC4899,#D946EF,#8B5CF6)'
+const G = '#C9FA45'
 const ROTULO = { fontSize: '11px', color: '#B8AAB8', textTransform: 'uppercase' as const, letterSpacing: '.05em', marginBottom: '6px' }
 const MUDO = { fontSize: '12px', color: '#B8AAB8', lineHeight: 1.6 }
 
@@ -21,8 +23,7 @@ export function rotuloDoItem(l: LinhaRanking): string {
   if (l.removido) return texto('item_removido')
   return l.titulo ?? texto('item_sem_titulo')
 }
-const pct = (n: number) => `${n.toFixed(1).replace('.', ',')}%`
-const botaoLink = { display: 'inline-block', background: G, color: '#fff', borderRadius: '10px', padding: '9px 16px', fontSize: '12px', fontWeight: 700, textDecoration: 'none' } as const
+const botaoLink = { display: 'inline-block', background: G, color: '#151A0D', borderRadius: '10px', padding: '9px 16px', fontSize: '12px', fontWeight: 700, textDecoration: 'none' } as const
 
 function Linhas({ itens }: { itens: { rotulo: string; extra?: string; valor: string }[] }) {
   return (
@@ -46,6 +47,11 @@ function Cartao({ titulo, children, ranking }: { titulo: string; children: React
 }
 
 export default function DesempenhoVendasExternas({ permitido, carregando, erro, aoTentarDeNovo, periodoLabel, dados, eventos, limiteEventos }: PropsVendasExternas) {
+  const { idioma } = useIdiomaGlobal()
+  const texto = (key:ChaveVendas43,params?:Record<string,string|number>)=>vendas43(idioma,key,params)
+  const rotuloLocal=(l:LinhaRanking)=>l.kind==='sem_atribuicao'?texto('sem_atribuicao'):l.removido?texto('item_removido'):l.titulo??texto('item_sem_titulo')
+  const numero=(n:number)=>new Intl.NumberFormat(idioma).format(n)
+  const pct=(n:number)=>new Intl.NumberFormat(idioma,{maximumFractionDigits:1,minimumFractionDigits:1}).format(n)+'%'
   const cabecalho = (
     <>
       <h2 id="vendas-externas-titulo" style={{ fontSize: '18px', fontWeight: 800, color: '#F8F4F7', letterSpacing: '-0.02em', marginBottom: '4px' }}>{texto('titulo')}</h2>
@@ -57,13 +63,13 @@ export default function DesempenhoVendasExternas({ permitido, carregando, erro, 
   if (!permitido) return envolver(
     <div className="crd" style={{ padding: '18px', display: 'flex', flexDirection: 'column', gap: '8px' }} data-estado="bloqueado">
       <p style={MUDO}>{texto('bloqueado')}</p>
-      <Link href="/painel/plano" style={{ fontSize: '12px', fontWeight: 700, color: '#EC4899', textDecoration: 'none' }}>{texto('ver_planos')}</Link>
+      <Link href="/painel/plano" style={{ fontSize: '12px', fontWeight: 700, color: '#C9FA45', textDecoration: 'none' }}>{texto('ver_planos')}</Link>
     </div>)
   if (carregando) return envolver(<p style={MUDO} data-estado="carregando">{texto('carregando')}</p>)
   if (erro || !dados) return envolver(
     <div className="crd" role="alert" style={{ padding: '18px' }} data-estado="erro">
       <p style={{ fontSize: '13px', color: '#EF4444', marginBottom: '10px' }}>{texto('erro')}</p>
-      <button type="button" onClick={aoTentarDeNovo} style={{ background: 'rgba(24,16,27,.92)', border: '1px solid #2A1A2F', color: '#F8F4F7', borderRadius: '8px', padding: '8px 14px', fontSize: '12px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>{texto('tentar_de_novo')}</button>
+      <button type="button" onClick={aoTentarDeNovo} style={{ background: '#24212B', border: '1px solid #302D38', color: '#F8F4F7', borderRadius: '8px', padding: '8px 14px', fontSize: '12px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>{texto('tentar_de_novo')}</button>
     </div>)
 
   const { linhas, conexoes, titulos, testes, truncado } = dados
@@ -85,7 +91,7 @@ export default function DesempenhoVendasExternas({ permitido, carregando, erro, 
     <div className="crd" style={{ padding: '22px' }} data-estado="sem-vendas">
       <p style={{ fontSize: '14px', fontWeight: 700, color: '#F8F4F7', marginBottom: '6px' }}>{texto('sem_vendas')}</p>
       {conexoes.total > 0 && conexoes.teste === conexoes.total && <p style={{ ...MUDO, marginBottom: '10px' }} data-nota="so-teste">{texto('so_teste')}</p>}
-      <Link href="/painel/vendas-externas" style={{ fontSize: '12px', fontWeight: 700, color: '#EC4899', textDecoration: 'none' }}>{texto('gerenciar_cta')}</Link>
+      <Link href="/painel/vendas-externas" style={{ fontSize: '12px', fontWeight: 700, color: '#C9FA45', textDecoration: 'none' }}>{texto('gerenciar_cta')}</Link>
       {nota}
     </div>)
 
@@ -95,13 +101,13 @@ export default function DesempenhoVendasExternas({ permitido, carregando, erro, 
   const cbs = resumo.moedas.reduce((s, m) => s + m.chargebacks.qtd, 0)
   const porMoeda = (f: (m: (typeof resumo.moedas)[number]) => bigint) => resumo.moedas.map((m) => ({ rotulo: m.currency, valor: formatarMoeda(f(m), m.currency) }))
   const top = (l: LinhaRanking[]) => l.slice(0, 5)
-  const itensPorVendas = (l: LinhaRanking[]) => top(l).map((r) => ({ rotulo: r.kind === 'provedor' ? nomeDoProvedor(r.provider ?? r.chave) : rotuloDoItem(r), extra: r.kind === 'item' && r.itemType ? tipoDeItemRotulo(r.itemType) : undefined, valor: nVendas(r.vendas) }))
+  const itensPorVendas = (l: LinhaRanking[]) => top(l).map((r) => ({ rotulo: r.kind === 'provedor' ? nomeDoProvedor(r.provider ?? r.chave) : rotuloLocal(r), valor: numero(r.vendas) }))
   const blocoReceita = (l: LinhaRanking[], rotulo: (r: LinhaRanking) => string) => {
     const moedas = moedasDoRanking(l)
     return moedas.map((c) => (
       <div key={c} data-moeda={c} style={{ marginBottom: moedas.length > 1 ? '14px' : 0 }}>
         {moedas.length > 1 && <p style={{ ...ROTULO, marginBottom: '6px' }}>{c}</p>}
-        <Linhas itens={rankingPorReceita(l, c).map((x) => ({ rotulo: rotulo(x.linha), extra: x.linha.kind === 'item' && x.linha.itemType ? tipoDeItemRotulo(x.linha.itemType) : undefined, valor: formatarMoeda(x.brutaMinor, c) }))} />
+        <Linhas itens={rankingPorReceita(l, c).map((x) => ({ rotulo: rotulo(x.linha), valor: formatarMoeda(x.brutaMinor, c) }))} />
       </div>
     ))
   }
@@ -140,7 +146,7 @@ export default function DesempenhoVendasExternas({ permitido, carregando, erro, 
 
       <div style={grade(260)}>
         <Cartao titulo={texto('rank_vendas_item')} ranking="vendas-item"><Linhas itens={itensPorVendas(resumo.porItem)} /></Cartao>
-        <Cartao titulo={texto('rank_receita_item')} ranking="receita-item">{blocoReceita(resumo.porItem, rotuloDoItem)}</Cartao>
+        <Cartao titulo={texto('rank_receita_item')} ranking="receita-item">{blocoReceita(resumo.porItem, rotuloLocal)}</Cartao>
         <Cartao titulo={texto('rank_vendas_plataforma')} ranking="vendas-plataforma"><Linhas itens={itensPorVendas(resumo.porProvedor)} /></Cartao>
         <Cartao titulo={texto('rank_receita_plataforma')} ranking="receita-plataforma">{blocoReceita(resumo.porProvedor, (r) => nomeDoProvedor(r.provider ?? r.chave))}</Cartao>
       </div>
@@ -150,15 +156,15 @@ export default function DesempenhoVendasExternas({ permitido, carregando, erro, 
         <p style={{ ...MUDO, marginBottom: '10px' }} data-origem-minipage>{texto('origem_minipage', { n: resumo.viaMinipage, total: resumo.totalVendas })}</p>
         {cv.length > 0 && <>
           <Linhas itens={cv.map((c) => ({
-            rotulo: c.removido ? texto('item_removido') : c.titulo ?? texto('item_sem_titulo'), extra: tipoDeItemRotulo(c.itemType),
-            valor: c.motivo === null && c.taxa !== null ? texto('cliques_vendas_linha', { cliques: c.cliques ?? 0, vendas: c.vendas, taxa: pct(c.taxa) }) : nVendas(c.vendas),
+            rotulo: c.removido ? texto('item_removido') : c.titulo ?? texto('item_sem_titulo'),
+            valor: c.motivo === null && c.taxa !== null ? texto('cliques_vendas_linha', { cliques: c.cliques ?? 0, vendas: c.vendas, taxa: pct(c.taxa) }) : numero(c.vendas),
           }))} />
           {cvComparaveis.length === 0 && <p style={{ ...MUDO, marginTop: '10px' }} data-nota="cliques-sem-dados">{texto('cliques_vendas_sem_dados')}</p>}
           <p style={{ ...MUDO, marginTop: '10px', fontSize: '11px' }}>{texto('cliques_vendas_ajuda')}</p>
         </>}
       </div>
       {nota}
-      <div style={{ marginTop: '14px' }}><Link href="/painel/vendas-externas" style={{ fontSize: '12px', fontWeight: 700, color: '#EC4899', textDecoration: 'none' }}>{texto('gerenciar_cta')}</Link></div>
+      <div style={{ marginTop: '14px' }}><Link href="/painel/vendas-externas" style={{ fontSize: '12px', fontWeight: 700, color: '#C9FA45', textDecoration: 'none' }}>{texto('gerenciar_cta')}</Link></div>
     </div>
   )
 }

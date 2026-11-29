@@ -6,7 +6,7 @@ import { ArrowLeft, ArrowUp, ArrowDown } from 'lucide-react'
 import PainelSidebar from '@/app/components/PainelSidebar'
 import VerMiniPageButton from '@/app/components/VerMiniPageButton'
 
-const G = '#C9FA45'
+const G='#332843'
 
 const CSS = `
 *,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
@@ -154,7 +154,7 @@ export default function ListaCards() {
               </div>
               <div style={{ display: 'flex', gap: '8px' }}>
                 <button type="button" onClick={fecharForm} style={{ background: 'rgba(33,24,45,.9)', border: '1px solid #40344B', color: '#C5BCD1', borderRadius: '8px', padding: '9px 16px', fontSize: '12px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>Voltar</button>
-                <button type="button" onClick={salvarSecao} disabled={salvando} style={{ background: G, color: '#0B0A10', border: '1px solid rgba(255,255,255,.12)', borderRadius: '8px', padding: '9px 18px', fontSize: '12px', fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit', opacity: salvando ? .7 : 1 }}>{salvando ? 'Salvando...' : 'Salvar seção'}</button>
+                <button type="button" onClick={salvarSecao} disabled={salvando} style={{ background: G, color: '#F5F5F7', border: '1px solid rgba(255,255,255,.12)', borderRadius: '8px', padding: '9px 18px', fontSize: '12px', fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit', opacity: salvando ? .7 : 1 }}>{salvando ? 'Salvando...' : 'Salvar seção'}</button>
               </div>
             </div>
           )}
@@ -163,7 +163,7 @@ export default function ListaCards() {
             <p style={{ fontSize: '15px', fontWeight: 700, color: '#FFFFFF' }}>Suas seções</p>
             <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap' }}>
               <VerMiniPageButton />
-              <button type="button" onClick={abrirNovo} style={{ background: G, color: '#0B0A10', border: '1px solid rgba(255,255,255,.12)', borderRadius: '10px', padding: '10px 18px', fontSize: '13px', fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit' }}>+ Nova seção</button>
+              <button type="button" onClick={abrirNovo} style={{ background: G, color: '#F5F5F7', border: '1px solid rgba(255,255,255,.12)', borderRadius: '10px', padding: '10px 18px', fontSize: '13px', fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit' }}>+ Nova seção</button>
             </div>
           </div>
 
@@ -183,7 +183,7 @@ export default function ListaCards() {
                     {sec.subtitulo && <p style={{ fontSize: '12px', color: '#C5BCD1', marginBottom: '6px' }}>{sec.subtitulo}</p>}
                     <p style={{ fontSize: '12px', color: '#A49AAD', marginBottom: '10px' }}>{qtdCards} card{qtdCards !== 1 ? 's' : ''} · <span style={{ color: sec.ativo ? '#22C55E' : '#C5BCD1' }}>{sec.ativo ? 'Visível' : 'Oculto'}</span></p>
                     <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
-                      <Link href={`/painel/perfil/cards/${sec.id}`} style={{ background: G, color: '#0B0A10', borderRadius: '8px', padding: '8px 14px', fontSize: '12px', fontWeight: 700, textDecoration: 'none', fontFamily: 'inherit' }}>Gerenciar cards</Link>
+                      <Link href={`/painel/perfil/cards/${sec.id}`} style={{ background: G, color: '#F5F5F7', borderRadius: '8px', padding: '8px 14px', fontSize: '12px', fontWeight: 700, textDecoration: 'none', fontFamily: 'inherit' }}>Gerenciar cards</Link>
                       <button type="button" onClick={() => abrirEditar(sec)} style={{ background: 'rgba(33,24,45,.9)', border: '1px solid #40344B', color: '#C5BCD1', borderRadius: '8px', padding: '8px 14px', fontSize: '12px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>Editar</button>
                       <button type="button" onClick={() => toggleAtivo(sec)} style={{ background: sec.ativo ? 'rgba(34,197,94,.14)' : '#40344B', border: '1px solid ' + (sec.ativo ? 'rgba(34,197,94,.25)' : '#40344B'), borderRadius: 8, padding: '8px 14px', fontSize: 12, fontWeight: 700, color: sec.ativo ? '#22C55E' : '#C5BCD1', cursor: 'pointer', fontFamily: 'inherit' }}>{sec.ativo ? 'Ocultar' : 'Mostrar'}</button>
                       <button type="button" onClick={() => excluirSecao(sec)} style={{ background: 'rgba(239,68,68,.10)', border: '1px solid rgba(239,68,68,.25)', color: '#EF4444', borderRadius: '8px', padding: '8px 14px', fontSize: '12px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>Excluir</button>

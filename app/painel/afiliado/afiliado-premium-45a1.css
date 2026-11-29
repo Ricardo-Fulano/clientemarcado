@@ -1,0 +1,38 @@
+/* 45A1: visual do afiliado exclusivamente; não altera Parceiros ou outros módulos. */
+.mp45a-shell{display:flex;min-height:100vh;width:100%;background:#0B0A10;font-family:system-ui,-apple-system,sans-serif}
+.mp45a-standalone{width:100%;min-width:0}
+.mp45a-content{max-width:1240px;padding:32px clamp(16px,3vw,36px) 72px}
+.mp45a-content p{margin-top:0}
+.mp45a-heading{margin-bottom:24px}
+.mp45a-heading h1{font-size:clamp(25px,3vw,34px);line-height:1.18;overflow-wrap:normal;word-break:normal}
+.mp45a-heading p{color:#BDB9C5;font-size:14px;margin:7px 0 0;line-height:1.5}
+.mp45a-overview{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:14px;margin-bottom:14px;align-items:stretch}
+.mp45a-referral,.mp45a-balance,.mp45a-kpi{border:1px solid #302D38;border-radius:16px;background:#17151E;padding:20px;min-width:0}
+.mp45a-referral{margin:0;gap:14px;align-content:start}
+.mp45a-cardheading{display:flex;align-items:center;gap:10px;min-width:0;color:#BDB9C5;font-size:13px;line-height:1.4}
+.mp45a-cardheading h2{font-size:15px;font-weight:650;color:#F8F4F7;margin:0}
+.mp45a-icon{flex:0 0 36px;height:36px;border-radius:10px;display:grid;place-items:center;background:#24222C;color:#BDB9C5}
+.mp45a-coupon{display:inline-block;background:#24222C;color:#F8F4F7;border:1px solid #383440;border-radius:8px;padding:7px 10px;font-weight:650;font-size:13px;max-width:100%;overflow-wrap:anywhere}
+.mp45a-coupon span{color:#BDB9C5;font-weight:500}
+.mp45a-content .mp45-actions button{display:inline-flex;align-items:center;justify-content:center;gap:7px}
+.mp45a-content .mp45-actions button svg,.mp45a-tabs svg{flex-shrink:0}
+.mp45a-rate{font-size:13px;line-height:1.5;color:#D3CFDA;margin:0!important}
+.mp45a-balance{display:flex;flex-direction:column;justify-content:space-between;gap:16px;background:linear-gradient(145deg,#1B2018,#17151E 75%);border-color:#414C32}
+.mp45a-balance .mp45a-icon{background:#2A3322;color:#C9FA45}
+.mp45a-balance>strong{font-size:clamp(26px,3vw,35px);line-height:1.15;color:#C9FA45;letter-spacing:-.025em;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.mp45a-balance-foot{display:flex;justify-content:space-between;align-items:baseline;flex-wrap:wrap;gap:8px;border-top:1px solid #383D32;padding-top:14px;color:#BDB9C5;font-size:13px}
+.mp45a-balance-foot b{font-size:16px;color:#F8F4F7;font-variant-numeric:tabular-nums}
+.mp45a-kpis{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-bottom:16px}
+.mp45a-kpi{display:grid;gap:14px;padding:16px}
+.mp45a-kpi>strong{font-size:clamp(22px,2.5vw,28px);line-height:1.2;color:#F8F4F7;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+.mp45a-content .mp45-details{padding:15px 16px}
+.mp45a-history{border:1px solid #302D38;border-radius:16px;background:#14131B;padding:16px}
+.mp45a-tabs{display:flex;flex-wrap:wrap;gap:8px;padding-bottom:14px;border-bottom:1px solid #302D38;margin-bottom:16px}
+.mp45a-tabs .mp45-tab{display:inline-flex;gap:7px;align-items:center;justify-content:center;min-width:0;max-width:100%}
+.mp45a-content .mp45a-record{background:#17151E!important}
+.mp45a-content .mp45a-record>div{min-width:0}
+.mp45a-error{border:1px solid #302D38;border-radius:14px;background:#17151E;padding:20px}
+@media(max-width:1250px){.mp45a-overview{grid-template-columns:minmax(0,1.3fr) minmax(0,1fr)}}
+@media(max-width:760px){.mp45a-overview{grid-template-columns:minmax(0,1fr)}.mp45a-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.mp45a-kpis>section:last-child{grid-column:1/-1}}
+@media(max-width:600px){.mp45a-content{padding:20px 12px 24px}.mp45a-referral,.mp45a-balance{padding:16px}.mp45a-history{padding:12px}.mp45a-kpi{padding:12px}.mp45a-kpi .mp45a-cardheading{align-items:flex-start;flex-direction:column;gap:6px}.mp45a-tabs .mp45-tab{padding:9px 12px!important;flex:1 1 auto}.mp45a-content .mp45-actions button{min-height:44px}.mp45a-content .mp45-url{font-size:12px}}
+@media(max-width:340px){.mp45a-kpis{gap:8px}.mp45a-kpi{padding:10px}.mp45a-kpi>strong{font-size:21px}.mp45a-tabs .mp45-tab{font-size:12px!important;padding:8px!important}.mp45a-tabs svg{display:none}.mp45a-content .mp45-actions button{width:100%}}

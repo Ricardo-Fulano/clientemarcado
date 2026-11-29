@@ -1,4 +1,5 @@
 'use client'
+import { emPreviaInterna43 } from '../lib/preview-interna-43'
 import { useEffect, useRef } from 'react'
 
 // Componente minusculo, sem nenhuma renderizacao visual, cujo unico trabalho e registrar
@@ -18,7 +19,7 @@ export default function RegistrarPageView({ perfilId }: { perfilId: string }) {
     if (jaRegistrou.current) return
     jaRegistrou.current = true
 
-    if (!perfilId) return
+    if (!perfilId || emPreviaInterna43()) return
 
     const payload = JSON.stringify({
       perfil_id: perfilId,

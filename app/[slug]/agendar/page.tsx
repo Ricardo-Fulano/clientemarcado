@@ -1,7 +1,8 @@
 'use client'
-import { useEffect, useState } from 'react'
+import { useEffect, useState, useRef } from 'react'
 import { supabase } from '../../lib/supabase'
-import { detectarIdiomaNavegador, getDicionario, type Idioma } from '../../lib/i18n-publico'
+import { CHAVE_IDIOMA, IDIOMAS, NOMES_IDIOMAS, normalizarIdioma, type Idioma } from '../../lib/i18n-global/idiomas'
+import { getAgendar40B } from '../../lib/i18n-global/agendar-40b'
 import { useParams, useSearchParams } from 'next/navigation'
 import Link from 'next/link'
 import { Sun, Clock, Moon, Scissors, Sparkles, ClipboardList, ClipboardCheck, CalendarCheck, FileText, HeartPulse, ShieldPlus, Stethoscope, Check, Copy, Download, CalendarX2 } from 'lucide-react'
@@ -9,12 +10,18 @@ import { resolverTema, getTema } from '../../lib/tema-publico'
 import { permiteAgendamentoAutomatico } from '../../lib/planos'
 
 export default function Agendar() {
-  // Comeca sempre em 'pt' (mesmo valor que o SSR usaria) e so troca de idioma DEPOIS de montar
-  // no navegador - isso evita qualquer erro de hidratacao (o HTML inicial do servidor e do
-  // cliente sempre batem; o idioma correto so "pisca" pra dentro uma fracao de segundo depois).
-  const [idioma, setIdioma] = useState<Idioma>('pt')
-  useEffect(() => { setIdioma(detectarIdiomaNavegador()) }, [])
-  const t = getDicionario(idioma)
+  const [idioma, setIdioma] = useState<Idioma>('pt-BR')
+  useEffect(() => {
+    let salvo: string | null = null
+    try { salvo = localStorage.getItem(CHAVE_IDIOMA) } catch {}
+    setIdioma(normalizarIdioma(salvo || navigator.language))
+  }, [])
+  const t = getAgendar40B(idioma)
+  function mudarIdioma(valor: string) {
+    const novo = normalizarIdioma(valor)
+    setIdioma(novo)
+    try { localStorage.setItem(CHAVE_IDIOMA, novo) } catch {}
+  }
 
   const params = useParams()
   const searchParams = useSearchParams()
@@ -40,6 +47,7 @@ export default function Agendar() {
   const [mesAtual, setMesAtual] = useState(new Date())
   const [horariosDisponiveis, setHorariosDisponiveis] = useState<string[]>([])
   const [carregandoHorarios, setCarregandoHorarios] = useState(false)
+  const consultaHorarios = useRef(0)
 
   useEffect(() => {
     async function carregar() {
@@ -71,6 +79,7 @@ export default function Agendar() {
   }, [dataSelecionada, profissionalId, servicoId])
 
   async function carregarHorarios() {
+    const consulta = ++consultaHorarios.current
     setCarregandoHorarios(true); setHorarioSelecionado('')
     // Etapa 1: opcao somente para TESTES LOCAIS. Nao altera reservas nem RLS.
     // NUNCA publicar com o antigo INSERT aberto. Etapa 2: RPC transacional + RLS.
@@ -81,12 +90,12 @@ export default function Agendar() {
         if (!resp.ok) throw new Error('Agenda indisponivel')
         const dados = await resp.json()
         if (!Array.isArray(dados.horarios)) throw new Error('Retorno invalido')
+        if (consulta !== consultaHorarios.current) return
         setHorariosDisponiveis(dados.horarios.filter((h: unknown) => typeof h === 'string'))
       } catch (e) {
         console.error('[agenda] Nao foi possivel consultar horarios seguros:', e)
-        setHorariosDisponiveis([])
-        setErro(t.erroAoAgendar)
-      } finally { setCarregandoHorarios(false) }
+        if (consulta === consultaHorarios.current) { setHorariosDisponiveis([]); setErro(t.erroAoAgendar) }
+      } finally { if (consulta === consultaHorarios.current) setCarregandoHorarios(false) }
       return
     }
     const servico = servicos.find(s => s.id === servicoId)
@@ -121,7 +130,7 @@ export default function Agendar() {
         return minHorario < bhf * 60 + bmf && minHorario + duracaoServico > bhi * 60 + bmi
       })
     })
-    setHorariosDisponiveis(finais); setCarregandoHorarios(false)
+    if (consulta === consultaHorarios.current) { setHorariosDisponiveis(finais); setCarregandoHorarios(false) }
   }
 
   function aplicarMascaraTelefone(valor: string) {
@@ -164,7 +173,8 @@ export default function Agendar() {
         if (!resposta.ok) {
           setLoading(false)
           if (resposta.status === 409) {
-            setErro('Este horario nao esta mais disponivel. Escolha outro horario.')
+            setErro(t.conflict)
+            setEtapa(3)
             await carregarHorarios()
           } else {
             setErro(t.erroAoAgendar)
@@ -213,11 +223,11 @@ export default function Agendar() {
 
 // ✅ Gera PDF premium via window.open (mesma estratégia do PDF de orçamento)
   function baixarConfirmacaoPDF() {
-    const nomeCliente = clienteNome || 'cliente'
+    const nomeCliente = clienteNome || t.cliente
     const dataFormatada = formatarData(dataSelecionada)
-    const dataEmissao = new Date().toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric' })
-    const horaEmissao = new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })
-    const agora = new Date().toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' })
+    const dataEmissao = new Date().toLocaleDateString(idioma, { day: '2-digit', month: '2-digit', year: 'numeric' })
+    const horaEmissao = new Date().toLocaleTimeString(idioma, { hour: '2-digit', minute: '2-digit' })
+    const agora = new Date().toLocaleString(idioma, { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' })
     const nomeNegocio = perfil?.nome_negocio || t.estabelecimento
     const endereco = perfil?.endereco || ''
     const wppRaw = (perfil?.whatsapp || '').replace(/\D/g, '')
@@ -225,15 +235,16 @@ export default function Agendar() {
     const servNome = servicoSelecionado?.nome || ''
     const profNome = profissionalSelecionado?.nome || ''
     const precoRaw = servicoSelecionado?.preco
-    const valor = precoRaw ? 'R$\u00a0' + Number(precoRaw).toLocaleString('pt-BR', { minimumFractionDigits: 2 }) : ''
+    const valor = formatarPreco(precoRaw)
     const nomeArquivo = 'confirmacao-agendamento-' + nomeCliente.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/\s+/g,'-').replace(/[^a-z0-9-]/g,'') + '-' + dataSelecionada
 
+    const esc = (valor: unknown) => String(valor??'').replace(/[&<>"']/g,c=>(({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'} as Record<string,string>)[c]||c))
     const html = `<!DOCTYPE html>
-<html lang="pt-BR">
+<html lang="${idioma}">
 <head>
 <meta charset="utf-8"/>
 <meta name="viewport" content="width=device-width,initial-scale=1"/>
-<title>Comprovante de Agendamento - ${nomeNegocio}</title>
+<title>${t.comprovanteDeAgendamento} - ${esc(nomeNegocio)}</title>
 <style>
   *{box-sizing:border-box;margin:0;padding:0}
   body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Arial,sans-serif;background:#fff;color:#1E293B;font-size:14px;line-height:1.5}
@@ -289,14 +300,14 @@ export default function Agendar() {
   <div class="hdr">
     <div class="hdr-inner">
       <div class="hdr-left">
-        <h1>${nomeNegocio}</h1>
+        <h1>${esc(nomeNegocio)}</h1>
         <div class="doc-type">${t.comprovanteDeAgendamento}</div>
-        <span class="status-badge"><span class="status-dot"></span>{t.agendamentoConfirmado}</span>
+        <span class="status-badge"><span class="status-dot"></span>${t.agendamentoConfirmado}</span>
       </div>
       <div class="hdr-right">
         <div class="doc-label">${t.emitidoEm}</div>
-        <div class="doc-date">${dataEmissao}</div>
-        <div class="doc-time">${horaEmissao}</div>
+        <div class="doc-date">${esc(dataEmissao)}</div>
+        <div class="doc-time">${esc(horaEmissao)}</div>
       </div>
     </div>
   </div>
@@ -308,10 +319,10 @@ export default function Agendar() {
       <div class="highlight-box">
         <div>
           <div class="hl-label">${t.dataEHorario}</div>
-          <div class="hl-value">${dataFormatada} \u00b7 ${horarioSelecionado}</div>
-          <div class="hl-sub">${servNome}</div>
+          <div class="hl-value">${esc(dataFormatada)} \u00b7 ${esc(horarioSelecionado)}</div>
+          <div class="hl-sub">${esc(servNome)}</div>
         </div>
-        ${valor ? `<div><div class="valor-label">${t.valor}</div><div class="valor-value">${valor}</div></div>` : ''}
+        ${valor ? `<div><div class="valor-label">${t.valor}</div><div class="valor-value">${esc(valor)}</div></div>` : ''}
       </div>
     </div>
 
@@ -320,31 +331,31 @@ export default function Agendar() {
       <div class="info-grid">
         <div class="info-cell">
           <div class="info-label">${t.cliente}</div>
-          <div class="info-value">${nomeCliente}</div>
+          <div class="info-value">${esc(nomeCliente)}</div>
         </div>
         <div class="info-cell">
           <div class="info-label">${t.whatsapp}</div>
-          <div class="info-value">${clienteTelefone || '\u2014'}</div>
+          <div class="info-value">${esc(clienteTelefone || '\u2014')}</div>
         </div>
         <div class="info-cell">
           <div class="info-label">${t.servico}</div>
-          <div class="info-value purple">${servNome}</div>
+          <div class="info-value purple">${esc(servNome)}</div>
         </div>
         <div class="info-cell">
           <div class="info-label">${t.profissional}</div>
-          <div class="info-value">${profNome || '\u2014'}</div>
+          <div class="info-value">${esc(profNome || '\u2014')}</div>
         </div>
         <div class="info-cell">
-          <div class="info-label">Data</div>
-          <div class="info-value blue">${dataFormatada}</div>
+          <div class="info-label">${t.data}</div>
+          <div class="info-value blue">${esc(dataFormatada)}</div>
         </div>
         <div class="info-cell">
           <div class="info-label">${t.horario}</div>
-          <div class="info-value blue">${horarioSelecionado}</div>
+          <div class="info-value blue">${esc(horarioSelecionado)}</div>
         </div>
         ${valor ? `<div class="info-cell" style="grid-column:1/-1">
           <div class="info-label">${t.valorDoServico}</div>
-          <div class="info-value green">${valor}</div>
+          <div class="info-value green">${esc(valor)}</div>
         </div>` : ''}
       </div>
     </div>
@@ -352,15 +363,15 @@ export default function Agendar() {
     <div class="section">
       <div class="section-title">${t.estabelecimento}</div>
       <div class="estab-box">
-        <div class="estab-nome">${nomeNegocio}</div>
-        ${endereco ? `<div class="estab-row"><span>\ud83d\udccd</span><span>${endereco}</span></div>` : ''}
-        ${whatsapp ? `<div class="estab-row"><span>\ud83d\udcf1</span><span>${whatsapp}</span></div>` : ''}
+        <div class="estab-nome">${esc(nomeNegocio)}</div>
+        ${endereco ? `<div class="estab-row"><span>\ud83d\udccd</span><span>${esc(endereco)}</span></div>` : ''}
+        ${whatsapp ? `<div class="estab-row"><span>\ud83d\udcf1</span><span>${esc(whatsapp)}</span></div>` : ''}
       </div>
     </div>
 
     <div class="section">
       <div class="obs-box">
-        <div class="obs-text">\u2139\ufe0f Em caso de d\u00favidas ou necessidade de remarcar\u00e7\u00e3o, entre em contato com o estabelecimento com anteced\u00eancia.</div>
+        <div class="obs-text">\u2139\ufe0f ${t.receiptNote}</div>
       </div>
     </div>
 
@@ -368,13 +379,13 @@ export default function Agendar() {
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:40px">
         <div>
           <div style="border-top:1.5px solid #CBD5E1;padding-top:8px">
-            <div style="font-size:11px;color:#94A3B8">${nomeNegocio}</div>
+            <div style="font-size:11px;color:#94A3B8">${esc(nomeNegocio)}</div>
             <div style="font-size:10px;color:#CBD5E1;margin-top:2px">${t.assinaturaCarimbo}</div>
           </div>
         </div>
         <div>
           <div style="border-top:1.5px solid #CBD5E1;padding-top:8px">
-            <div style="font-size:11px;color:#94A3B8">${nomeCliente}</div>
+            <div style="font-size:11px;color:#94A3B8">${esc(nomeCliente)}</div>
             <div style="font-size:10px;color:#CBD5E1;margin-top:2px">${t.assinaturaDoCliente}</div>
           </div>
         </div>
@@ -384,8 +395,8 @@ export default function Agendar() {
   </div>
 
   <div class="footer">
-    <div class="footer-brand">MiniPage Pro \u00b7 Gerado em ${agora}</div>
-    <div class="footer-right">Documento n\u00e3o possui validade jur\u00eddica sem assinatura</div>
+    <div class="footer-brand">MiniPage Pro \u00b7 ${t.generated} ${esc(agora)}</div>
+    <div class="footer-right">${t.receiptDisclaimer}</div>
   </div>
 </div>
 </body>
@@ -414,13 +425,19 @@ export default function Agendar() {
 
 
   const tema = getTema(resolverTema(perfil?.public_theme || perfil?.tema_publico || perfil?.tema_cor || 'modelo2'))
-  const G = `linear-gradient(135deg,${tema.accent},${tema.accent2},${tema.secondary})`
+  const G = tema.accent
+  // Escolhe texto de alto contraste sem alterar a cor de destaque do tema.
+  const rgb = /^#[0-9a-f]{6}$/i.test(G) ? [1,3,5].map(i=>parseInt(G.slice(i,i+2),16)/255) : null
+  const luminancia = rgb ? rgb.map(c=>c<=.04045?c/12.92:((c+.055)/1.055)**2.4).reduce((acc,c,i)=>acc+c*[.2126,.7152,.0722][i],0) : null
+  const textoAcao = luminancia===null ? tema.btnText : luminancia>.179 ? '#000000' : '#FFFFFF'
+  const formatarPreco = (preco: unknown) => preco===null||preco===undefined||preco===''||!Number.isFinite(Number(preco)) ? t.consult : new Intl.NumberFormat(idioma,{style:'currency',currency:'BRL'}).format(Number(preco))
+  const profissionaisElegiveis = servicos.find(s=>s.id===servicoId)?.profissionais_ids?.length>0 ? profissionais.filter(p=>(servicos.find(s=>s.id===servicoId)?.profissionais_ids||[]).includes(p.id)) : profissionais
   const cor = tema.accent
   const servicoSelecionado = servicos.find(s => s.id === servicoId)
   const profissionalSelecionado = profissionais.find(p => p.id === profissionalId)
   const todayStr = new Date().toISOString().split('T')[0]
   const linkWppEstabelecimento = perfil?.whatsapp
-    ? 'https://wa.me/55' + perfil.whatsapp.replace(/\D/g,'') + '?text=' + encodeURIComponent('Olá! Acabei de agendar um horário pelo link e gostaria de confirmar.')
+    ? 'https://wa.me/55' + perfil.whatsapp.replace(/\D/g,'') + '?text=' + encodeURIComponent(t.contactMessage)
     : null
   const hoje = new Date(); hoje.setHours(0,0,0,0)
   const diasNoMes = new Date(mesAtual.getFullYear(), mesAtual.getMonth()+1, 0).getDate()
@@ -431,10 +448,10 @@ export default function Agendar() {
     const data = new Date(mesAtual.getFullYear(), mesAtual.getMonth(), dia)
     return data >= hoje && diasFunc.includes(data.getDay())
   }
-  function formatarData(dataStr: string) { const [ano,mes,dia]=dataStr.split('-'); return dia+'/'+mes+'/'+ano }
+  function formatarData(dataStr: string) { if(!dataStr)return ''; return new Date(dataStr+'T12:00:00').toLocaleDateString(idioma,{day:'2-digit',month:'2-digit',year:'numeric'}) }
   function formatarDataExtenso(dataStr: string) {
     const [ano,mes,dia]=dataStr.split('-')
-    return new Date(parseInt(ano),parseInt(mes)-1,parseInt(dia)).toLocaleDateString('pt-BR',{weekday:'long',day:'2-digit',month:'long'})
+    return new Date(parseInt(ano),parseInt(mes)-1,parseInt(dia)).toLocaleDateString(idioma,{weekday:'long',day:'2-digit',month:'long'})
   }
 
   const horariosManha = horariosDisponiveis.filter(h => parseInt(h) < 12)
@@ -550,6 +567,75 @@ export default function Agendar() {
     .erro-msg{font-size:13px;color:#EF4444;margin-top:10px}
     .horarios-empty{display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:140px;gap:8px}
     .horarios-placeholder{display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:160px;gap:10px}
+    /* 40B — visual da agenda pública, baseado exclusivamente no tema da slug. */
+    .page,.sucesso-wrap{background:${tema.bg};color:${tema.text};min-height:100dvh;line-height:1.5}
+    .page button,.sucesso-wrap button,.page select{font-family:inherit;font-size:inherit}
+    .header{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2fr) minmax(0,1fr);gap:12px;max-width:none;padding:14px clamp(12px,4vw,40px);background:${tema.headerBg};border-bottom:1px solid ${tema.cardBorder}}
+    .header-back{min-width:0;min-height:44px;justify-self:start;gap:7px;color:${tema.text};font-size:14px;overflow-wrap:anywhere}
+    .header-title{font-size:16px;font-weight:700;overflow-wrap:anywhere;line-height:1.3}
+    .header-sub{display:block;font-size:12px;color:${tema.textMuted};font-weight:400;margin-top:4px}
+    .header-spacer{min-width:0;justify-self:end;color:${tema.textMuted}}
+    .container,.container-wide{padding:28px 18px 32px;max-width:740px;min-width:0}
+    .container-wide{max-width:980px}
+    .steps-wrap{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));margin:0 0 32px;gap:8px;list-style:none}
+    .step-item{position:relative;min-width:0;display:flex;flex-direction:column;align-items:center;gap:7px;text-align:center}
+    .step-item:not(:last-child)::after{content:'';position:absolute;top:15px;left:calc(50% + 22px);width:calc(100% - 36px);height:1px;background:${tema.cardBorder}}
+    .step-item.complete:not(:last-child)::after{background:${tema.accent}}
+    .step-dot{width:32px;height:32px;font-size:13px;box-shadow:none!important}
+    .step-dot.active,.step-dot.done{background:${G};color:${textoAcao}}
+    .step-dot.idle{color:${tema.textMuted};background:${tema.surface2}}
+    .step-label{font-size:11px;line-height:1.3;color:${tema.textMuted};overflow-wrap:break-word;hyphens:auto;letter-spacing:0}
+    .step-item.current .step-label{color:${tema.text};font-weight:700}
+    .section-title{font-size:clamp(24px,4vw,34px);font-weight:750;line-height:1.2;letter-spacing:-.035em;margin-bottom:8px;overflow-wrap:break-word}
+    .section-sub{font-size:14px;color:${tema.textMuted};margin-bottom:22px;line-height:1.5}
+    .servico-list{gap:9px}
+    .servico-card,.prof-card,.cal-wrap,.horarios-wrap,.resumo-card,.resumo-strip{background:${tema.card};border:1px solid ${tema.cardBorder};box-shadow:none;border-radius:16px;min-width:0}
+    .servico-card{padding:15px;gap:12px;min-height:78px;align-items:center}
+    .servico-card.sel,.prof-card.sel{background:${tema.card};border-color:${tema.accent};box-shadow:0 0 0 1px ${tema.accent}}
+    .servico-card:hover,.prof-card:hover{border-color:${tema.accent};box-shadow:none;transform:none}
+    .servico-accent{display:none}
+    .servico-icon{width:44px;height:44px;border:0;background:${tema.soft};border-radius:12px}
+    .servico-nome{font-size:16px;line-height:1.35;margin-bottom:4px;overflow-wrap:anywhere}
+    .servico-desc{margin:3px 0 6px;font-size:13px;overflow-wrap:anywhere}
+    .servico-meta{flex-wrap:wrap;gap:8px;font-size:13px}
+    .servico-preco{font-size:15px;font-weight:750;color:${tema.text};white-space:normal;overflow-wrap:anywhere}
+    .servico-arrow,.servico-card:hover .servico-arrow{width:24px;height:32px;background:transparent;border:0;color:${tema.textMuted};font-size:24px}
+    .prof-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+    .prof-card{padding:18px 12px;gap:10px;min-width:0}
+    .prof-nome,.prof-cargo{overflow-wrap:anywhere}
+    .resumo-strip{grid-template-columns:repeat(2,minmax(0,1fr));padding:15px;gap:14px}
+    .resumo-valor{white-space:normal;overflow:visible;overflow-wrap:anywhere;line-height:1.4}
+    .resumo-label,.resumo-card-title,.input-label,.periodo-label{letter-spacing:0;text-transform:none;font-size:12px}
+    .cal-wrap,.horarios-wrap{padding:16px}
+    .cal-header{gap:6px}.cal-mes{text-align:center;line-height:1.3;overflow-wrap:anywhere}
+    .cal-nav{min-width:40px;min-height:44px;padding:8px;flex-shrink:0;font-size:20px!important}
+    .cal-days,.cal-dow{grid-template-columns:repeat(7,minmax(0,1fr));gap:3px}
+    .cal-dow-label{font-size:10px;color:${tema.textMuted};overflow-wrap:anywhere}
+    .dia{min-height:40px;font-size:13px!important;padding:4px 0;color:${tema.textMuted};opacity:.45}
+    .dia.disp,.dia.sel{opacity:1}.dia.disp{color:${tema.text}}
+    .dia.sel,.h-btn.sel,.btn-continuar.on,.btn-confirmar,.btn-inicio{background:${G}!important;color:${textoAcao}!important;box-shadow:none}
+    .horarios-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+    .h-btn{min-height:44px;font-size:14px!important;color:${tema.text}}
+    .nav-row{gap:10px;align-items:stretch;flex-wrap:wrap}
+    .nav-row button{min-height:48px;min-width:0;overflow-wrap:break-word;line-height:1.4;font-size:14px!important}
+    .btn-continuar.off{color:${tema.textMuted};background:${tema.surface2};opacity:.65}
+    .btn-link-voltar{min-height:44px;font-size:14px!important}
+    .resumo-card{padding:18px;text-align:left}
+    .resumo-row{gap:12px;align-items:flex-start}.resumo-row-label{flex:1;min-width:0;overflow-wrap:anywhere}.resumo-row-valor{flex:1;min-width:0;text-align:right;overflow-wrap:anywhere}
+    .input-field{min-height:48px;font-size:16px!important}.input-field::placeholder{color:${tema.textMuted};opacity:.8}
+    .input-label{color:${tema.text};font-weight:600}
+    .sucesso-wrap{padding:24px 16px;align-items:flex-start}.sucesso-inner{padding-top:20px;max-width:500px}
+    .sucesso-icon{background:${tema.soft};border:1px solid ${tema.cardBorder};color:${tema.text};margin-bottom:16px}
+    .btn-wpp,.btn-ics,.btn-pdf{background:${tema.card};color:${tema.text};border:1px solid ${tema.cardBorder};box-shadow:none;font-size:14px!important;min-height:48px;white-space:normal;text-align:center;overflow-wrap:anywhere}
+    .btn-pdf:hover,.btn-ics:hover,.btn-wpp:hover{background:${tema.surface2};border-color:${tema.accent}}
+    .booking-footer{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:14px;max-width:980px;margin:0 auto;padding:12px 16px 30px;color:${tema.textMuted};font-size:12px}
+    .booking-footer select{max-width:100%;font-size:13px!important;color:${tema.text};background:${tema.surface2};border:1px solid ${tema.cardBorder};border-radius:8px;padding:8px;min-height:40px;color-scheme:${tema.mode}}
+    .booking-empty{padding:24px;background:${tema.card};border:1px solid ${tema.cardBorder};border-radius:16px;color:${tema.textMuted};text-align:center}
+    .page :focus-visible,.sucesso-wrap :focus-visible{outline:2px solid ${tema.accent};outline-offset:3px}
+    @media(min-width:768px){.container,.container-wide{padding-top:42px;padding-bottom:44px}.prof-grid{grid-template-columns:repeat(3,minmax(0,1fr))}.resumo-strip{grid-template-columns:repeat(4,minmax(0,1fr))}.horarios-grid{grid-template-columns:repeat(4,minmax(0,1fr))}}
+    @media(max-width:380px){.header{padding:10px 12px;gap:7px;grid-template-columns:minmax(0,1fr) minmax(0,2.5fr) 24px}.header-title{font-size:14px}.header-sub{font-size:11px}.container,.container-wide{padding:22px 12px 28px}.steps-wrap{gap:3px;margin-bottom:24px}.step-label{font-size:10px}.servico-card{padding:12px;gap:9px}.servico-icon{width:36px;height:36px}.servico-nome{font-size:15px}.servico-preco{font-size:14px}.servico-arrow{width:18px}.cal-wrap,.horarios-wrap,.resumo-card{padding:12px}.nav-row{flex-direction:column-reverse}.nav-row button{width:100%}.prof-avatar-img,.prof-avatar-letra{width:58px;height:58px}}
+    @media(prefers-reduced-motion:reduce){.page *,.sucesso-wrap *{transition:none!important;scroll-behavior:auto!important}}
+
   `
 
   const [copiado, setCopiado] = useState(false)
@@ -563,7 +649,7 @@ export default function Agendar() {
       t.profissional + ': ' + (profissionalSelecionado?.nome||''),
       t.data + ': ' + formatarData(dataSelecionada),
       t.horario + ': ' + horarioSelecionado,
-      servicoSelecionado?.preco ? t.valor + ': R$ ' + servicoSelecionado.preco : '',
+      t.valor + ': ' + formatarPreco(servicoSelecionado?.preco),
       '',
       perfil?.nome_negocio || '',
       perfil?.endereco ? perfil.endereco : '',
@@ -600,36 +686,36 @@ export default function Agendar() {
   }
 
   if (carregandoInicial) return (
-    <div style={{minHeight:'100vh',background:`radial-gradient(ellipse at top,${tema.soft},transparent 50%),${tema.bg}`,display:'flex',alignItems:'center',justifyContent:'center',fontFamily:'-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif'}}>
+    <div style={{minHeight:'100vh',background:tema.bg,display:'flex',alignItems:'center',justifyContent:'center',fontFamily:'-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif'}}>
       <p style={{color:tema.textMuted,fontSize:'14px'}}>{t.carregando}</p>
     </div>
   )
 
-  if (perfil && !permiteAgendamentoAutomatico(perfil.plano_tipo)) return (
-    <div style={{minHeight:'100vh',background:`radial-gradient(ellipse at top,${tema.soft},transparent 50%),${tema.bg}`,display:'flex',alignItems:'center',justifyContent:'center',fontFamily:'-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif',padding:'24px'}}>
-      <div style={{maxWidth:'420px',textAlign:'center',background:'var(--card)',border:`1.5px solid ${tema.border}`,borderRadius:'22px',padding:'44px 32px'}}>
-        <p style={{fontSize:'19px',fontWeight:800,color:'var(--text)',marginBottom:'10px'}}>{t.agendaNaoDisponivel}</p>
-        <p style={{fontSize:'14px',color:'var(--text-muted)',lineHeight:1.6,marginBottom:'26px'}}>Este perfil não oferece agendamento online. Use os links da página para entrar em contato.</p>
-        <Link href={`/${slug}`} style={{display:'inline-block',background:`linear-gradient(135deg,${tema.accent},${tema.accent2},${tema.secondary})`,color:tema.btnText,border:'1px solid rgba(255,255,255,.12)',borderRadius:'12px',padding:'12px 24px',fontSize:'14px',fontWeight:700,textDecoration:'none'}}>{t.voltarParaMinipage}</Link>
+  if (!perfil || !permiteAgendamentoAutomatico(perfil.plano_tipo)) return (
+    <div style={{minHeight:'100vh',background:tema.bg,display:'flex',alignItems:'center',justifyContent:'center',fontFamily:'-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif',padding:'24px'}}>
+      <div style={{maxWidth:'420px',textAlign:'center',background:tema.card,border:`1.5px solid ${tema.border}`,borderRadius:'22px',padding:'44px 32px'}}>
+        <p style={{fontSize:'19px',fontWeight:800,color:tema.text,marginBottom:'10px'}}>{perfil?t.agendaNaoDisponivel:t.paginaNaoEncontrada}</p>
+        <p style={{fontSize:'14px',color:tema.textMuted,lineHeight:1.6,marginBottom:'26px'}}>{t.notAvailableHelp}</p>
+        <Link href={`/${slug}`} style={{display:'inline-block',background:G,color:textoAcao,border:'1px solid rgba(255,255,255,.12)',borderRadius:'12px',padding:'12px 24px',fontSize:'14px',fontWeight:700,textDecoration:'none'}}>{t.voltarParaMinipage}</Link>
       </div>
     </div>
   )
 
   if (sucesso) return (
-    <div className="sucesso-wrap">
+    <div className="sucesso-wrap" lang={idioma}>
       <style>{css}</style>
       <div className="sucesso-inner">
         <div className="sucesso-icon"><Check size={36} strokeWidth={2.5}/></div>
         <h1 className="sucesso-title">{t.agendamentoConfirmado}</h1>
-        <p className="sucesso-sub">{clienteNome ? <>{t.obrigado} <strong style={{color:tema.text}}>{clienteNome}</strong>! Seu horário foi registrado com sucesso.</> : <>{t.horarioRegistradoComSucesso}</>}</p>
+        <p className="sucesso-sub">{clienteNome ? <>{t.obrigado} <strong style={{color:tema.text}}>{clienteNome}</strong>! {t.horarioRegistradoComSucesso}</> : <>{t.horarioRegistradoComSucesso}</>}</p>
         <div className="resumo-card">
           <p className="resumo-card-title">{t.resumoDoAgendamento}</p>
           {[
             {label:t.atendimento,valor:servicoSelecionado?.nome,cor:tema.text},
             {label:t.profissional,valor:profissionalSelecionado?.nome,cor:tema.text},
             {label:t.data,valor:formatarData(dataSelecionada),cor:tema.text},
-            {label:t.horario,valor:horarioSelecionado,cor:tema.accent},
-            {label:t.valor,valor:'R$ '+servicoSelecionado?.preco,cor:tema.accent},
+            {label:t.horario,valor:horarioSelecionado,cor:tema.text},
+            {label:t.valor,valor:formatarPreco(servicoSelecionado?.preco),cor:tema.text},
           ].map((item,idx,arr)=>(
             <div key={item.label}>
               <div className="resumo-row">
@@ -644,14 +730,14 @@ export default function Agendar() {
           {linkWppEstabelecimento && (
             <a href={linkWppEstabelecimento} target="_blank" rel="noopener noreferrer" className="btn-wpp">
               <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0012.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 005.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 00-3.48-8.413z"/></svg>
-              Falar com o estabelecimento
+              {t.contact}
             </a>
           )}
           <button onClick={copiarConfirmacao} className="btn-ics" style={{background:copiado?'rgba(34,197,94,.12)':undefined,borderColor:copiado?'rgba(34,197,94,.30)':undefined,color:copiado?'#22C55E':undefined}}>
-            {copiado ? <><Check size={16}/> Confirmação copiada!</> : <><Copy size={16}/> Copiar confirmação</>}
+            {copiado ? <><Check size={16}/> {t.copied}</> : <><Copy size={16}/> {t.copy}</>}
           </button>
           <button onClick={baixarConfirmacaoPDF} className="btn-pdf">
-            <Download size={16}/> Baixar comprovante
+            <Download size={16}/> {t.receipt}
           </button>
           <Link href={'/'+slug} className="btn-inicio">{t.voltarAoInicio}</Link>
         </div>
@@ -660,50 +746,43 @@ export default function Agendar() {
   )
 
   const Steps = () => (
-    <div className="steps-wrap">
-      <div className="steps-track">
-        {[1,2,3,4].map(n=>(
-          <div key={n} style={{display:'flex',alignItems:'center',flex:n<4?1:'none'}}>
-            <div className={`step-dot ${etapa>n?'done':etapa===n?'active':'idle'}`}>{etapa>n?'✓':n}</div>
-            {n<4&&<div className="step-line" style={{background:etapa>n?`linear-gradient(90deg,${tema.accent},${tema.accent2},${tema.secondary})`:tema.cardBorder}}/>}
-          </div>
-        ))}
-      </div>
-      <div className="step-labels">
-        {nomeEtapas.map((nome,i)=>(
-          <span key={nome} className="step-label" style={{fontWeight:etapa===i+1?700:500,color:etapa===i+1?tema.accent:tema.cardBorder,flex:i<3?1:'none',textAlign:i===0?'left':i===3?'right':'center'}}>
-            {nome}
-          </span>
-        ))}
-      </div>
-    </div>
+    <ol className="steps-wrap" aria-label={t.booking}>
+      {nomeEtapas.map((nome,i)=>(
+        <li key={i} className={'step-item'+(etapa===i+1?' current':etapa>i+1?' complete':'')} aria-current={etapa===i+1?'step':undefined}>
+          <div className={`step-dot ${etapa>i+1?'done':etapa===i+1?'active':'idle'}`}>{etapa>i+1?<Check size={15}/>:i+1}</div>
+          <span className="step-label">{nome}</span>
+        </li>
+      ))}
+    </ol>
   )
+  const rodape = <footer className="booking-footer"><span>MiniPage Pro</span><select aria-label={t.language} value={idioma} onChange={e=>mudarIdioma(e.target.value)}>{IDIOMAS.map(i=><option key={i} value={i}>{NOMES_IDIOMAS[i]}</option>)}</select></footer>
 
   return (
-    <main className="page">
+    <main className="page" lang={idioma}>
       <style>{css}</style>
       <div className="header">
-        <Link href={'/'+slug} className="header-back">{t.voltar}</Link>
-        <p className="header-title">{perfil?.nome_negocio}</p>
-        <div className="header-spacer"/>
+        <Link href={'/'+slug} className="header-back"><span aria-hidden="true">‹</span> {t.voltar}</Link>
+        <p className="header-title">{perfil?.nome_negocio}<span className="header-sub">{t.booking}</span></p>
+        <div className="header-spacer"><CalendarCheck size={22}/></div>
       </div>
       {etapa===1&&(
         <div className="container">
           <Steps/>
           <h2 className="section-title">{t.selecioneOAtendimento}</h2>
-          <p className="section-sub">Escolha um serviço, procedimento ou consulta para continuar.</p>
+          <p className="section-sub">{t.chooseService}</p>
           <div className="servico-list">
+            {servicos.length===0&&<p className="booking-empty">{t.noServices}</p>}
             {servicos.map(s=>(
-              <button key={s.id} onClick={()=>{setServicoId(s.id);setEtapa(2)}} className={'servico-card'+(servicoId===s.id?' sel':'')}>
+              <button key={s.id} onClick={()=>{if(servicoId!==s.id){consultaHorarios.current++;setCarregandoHorarios(false);setProfissionalId('');setDataSelecionada('');setHorarioSelecionado('');setHorariosDisponiveis([])}setErro('');setServicoId(s.id);setEtapa(2)}} className={'servico-card'+(servicoId===s.id?' sel':'')}>
                 <div className="servico-accent"/>
                 <div className="servico-icon" style={{color:tema.accent}}>{getServicoIcone(s)}</div>
                 <div style={{flex:1,minWidth:0}}>
                   <p className="servico-nome">{s.nome}</p>
-                  <p className="servico-desc">{s.descricao||t.selecioneParaVerProfissionaisEHorarios}</p>
+                  {s.descricao?.trim()&&<p className="servico-desc">{s.descricao}</p>}
                   <div className="servico-meta">
                     {s.duracao_minutos&&(<span className="servico-dur"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>{s.duracao_minutos} min</span>)}
-                    {s.duracao_minutos&&s.preco&&<span className="servico-meta-sep"/>}
-                    {s.preco&&<span className="servico-preco">R$ {s.preco}</span>}
+                    {s.duracao_minutos&&<span className="servico-meta-sep"/>}
+                    <span className="servico-preco">{formatarPreco(s.preco)}</span>
                   </div>
                 </div>
                 <div className="servico-arrow">›</div>
@@ -718,8 +797,9 @@ export default function Agendar() {
           <h2 className="section-title">{t.escolhaOProfissional}</h2>
           <p className="section-sub">{t.comQuemDesejaSerAtendido}</p>
           <div className="prof-grid">
-            {(servicos.find(s=>s.id===servicoId)?.profissionais_ids?.length>0?profissionais.filter(p=>(servicos.find(s=>s.id===servicoId)?.profissionais_ids||[]).includes(p.id)):profissionais).map(p=>(
-              <button key={p.id} onClick={()=>{setProfissionalId(p.id);setEtapa(3)}} className={'prof-card'+(profissionalId===p.id?' sel':'')}>
+            {profissionaisElegiveis.length===0&&<p className="booking-empty" style={{gridColumn:'1/-1'}}>{t.noProfessionals}</p>}
+            {profissionaisElegiveis.map(p=>(
+              <button key={p.id} onClick={()=>{if(profissionalId!==p.id){consultaHorarios.current++;setCarregandoHorarios(false);setDataSelecionada('');setHorarioSelecionado('');setHorariosDisponiveis([])}setErro('');setProfissionalId(p.id);setEtapa(3)}} className={'prof-card'+(profissionalId===p.id?' sel':'')}>
                 {p.foto_url
                   ?<img src={p.foto_url} alt={p.nome} className="prof-avatar-img" style={{border:profissionalId===p.id?`2px solid ${tema.accent}`:`2px solid ${tema.cardBorder}`}}/>
                   :<div className="prof-avatar-letra" style={{border:profissionalId===p.id?`2px solid ${tema.accent}`:`2px solid ${tema.border}`}}>{p.nome.charAt(0).toUpperCase()}</div>
@@ -741,7 +821,7 @@ export default function Agendar() {
               {label:t.atendimento,valor:servicoSelecionado?.nome,cor:tema.text},
               {label:t.profissional,valor:profissionalSelecionado?.nome,cor:tema.text},
               {label:t.duracao,valor:(servicoSelecionado?.duracao_minutos||30)+' min',cor:tema.text},
-              {label:t.valor,valor:'R$ '+servicoSelecionado?.preco,cor:tema.accent},
+              {label:t.valor,valor:formatarPreco(servicoSelecionado?.preco),cor:tema.text},
             ].map(item=>(
               <div key={item.label}>
                 <p className="resumo-label">{item.label}</p>
@@ -752,11 +832,11 @@ export default function Agendar() {
           <div className="etapa3-cols">
             <div className="cal-wrap">
               <div className="cal-header">
-                <button className="cal-nav" onClick={()=>setMesAtual(new Date(mesAtual.getFullYear(),mesAtual.getMonth()-1,1))}>‹</button>
-                <p className="cal-mes">{mesAtual.toLocaleDateString('pt-BR',{month:'long',year:'numeric'})}</p>
-                <button className="cal-nav" onClick={()=>setMesAtual(new Date(mesAtual.getFullYear(),mesAtual.getMonth()+1,1))}>›</button>
+                <button className="cal-nav" aria-label={t.previousMonth} onClick={()=>setMesAtual(new Date(mesAtual.getFullYear(),mesAtual.getMonth()-1,1))}>‹</button>
+                <p className="cal-mes">{mesAtual.toLocaleDateString(idioma,{month:'long',year:'numeric'})}</p>
+                <button className="cal-nav" aria-label={t.nextMonth} onClick={()=>setMesAtual(new Date(mesAtual.getFullYear(),mesAtual.getMonth()+1,1))}>›</button>
               </div>
-              <div className="cal-dow">{['D','S','T','Q','Q','S','S'].map((d,i)=><div key={i} className="cal-dow-label">{d}</div>)}</div>
+              <div className="cal-dow">{Array.from({length:7},(_,i)=>new Date(2024,0,7+i).toLocaleDateString(idioma,{weekday:'short'})).map((d,i)=><div key={i} className="cal-dow-label">{d}</div>)}</div>
               <div className="cal-days">
                 {Array.from({length:primeiroDiaMes}).map((_,i)=><div key={'e'+i}/>)}
                 {Array.from({length:diasNoMes}).map((_,i)=>{
@@ -769,17 +849,17 @@ export default function Agendar() {
                   if(selecionado)cls+=' sel'
                   else if(disponivel&&ehHoje)cls+=' disp hoje'
                   else if(disponivel)cls+=' disp'
-                  return <button key={dia} disabled={!disponivel} onClick={()=>disponivel&&setDataSelecionada(dataStr)} className={cls}>{dia}</button>
+                  return <button key={dia} disabled={!disponivel} aria-pressed={selecionado} aria-label={formatarDataExtenso(dataStr)} onClick={()=>{if(disponivel&&dataSelecionada!==dataStr){consultaHorarios.current++;setCarregandoHorarios(true);setHorariosDisponiveis([]);setErro('');setHorarioSelecionado('');setDataSelecionada(dataStr)}}} className={cls}>{dia}</button>
                 })}
               </div>
             </div>
             <div className="horarios-wrap">
-              {!dataSelecionada&&<div className="horarios-placeholder"><p style={{fontSize:'13px',color:tema.textMuted,textAlign:'center',lineHeight:1.6}}>{t.selecioneUmaData}<br/>para ver os horários</p></div>}
+              {!dataSelecionada&&<div className="horarios-placeholder"><p style={{fontSize:'13px',color:tema.textMuted,textAlign:'center',lineHeight:1.6}}>{t.selecioneUmaData}</p></div>}
               {dataSelecionada&&(
                 <>
                   <p className="horarios-data-label">{formatarDataExtenso(dataSelecionada)}</p>
                   {carregandoHorarios&&<div className="horarios-empty"><p style={{fontSize:'13px',color:tema.textMuted}}>{t.buscandoHorarios}</p></div>}
-                  {!carregandoHorarios&&horariosDisponiveis.length===0&&<div className="horarios-empty"><CalendarX2 size={28} style={{opacity:.4,color:tema.textMuted}}/><p style={{fontSize:'13px',color:tema.textMuted,textAlign:'center',lineHeight:1.6}}>{t.nenhumHorarioDisponivel}<br/>nesta data.</p></div>}
+                  {!carregandoHorarios&&horariosDisponiveis.length===0&&<div className="horarios-empty"><CalendarX2 size={28} style={{opacity:.4,color:tema.textMuted}}/><p style={{fontSize:'13px',color:tema.textMuted,textAlign:'center',lineHeight:1.6}}>{t.nenhumHorarioDisponivel}</p></div>}
                   {!carregandoHorarios&&horariosDisponiveis.length>0&&(
                     <div>
                       {[
@@ -790,7 +870,7 @@ export default function Agendar() {
                         <div key={periodo.label} style={{marginBottom:'16px'}}>
                           <div className="periodo-label-row">{periodo.icon}<span className="periodo-label">{periodo.label}</span></div>
                           <div className="horarios-grid">
-                            {periodo.lista.map(h=><button key={h} onClick={()=>setHorarioSelecionado(h)} className={'h-btn'+(horarioSelecionado===h?' sel':'')}>{h}</button>)}
+                            {periodo.lista.map(h=><button key={h} aria-pressed={horarioSelecionado===h} onClick={()=>{setErro('');setHorarioSelecionado(h)}} className={'h-btn'+(horarioSelecionado===h?' sel':'')}>{h}</button>)}
                           </div>
                         </div>
                       ))}
@@ -802,7 +882,7 @@ export default function Agendar() {
           </div>
           <div className="nav-row">
             <button onClick={()=>setEtapa(2)} className="btn-voltar">{t.voltar}</button>
-            <button onClick={()=>{if(!dataSelecionada||!horarioSelecionado){setErro(t.selecioneDataEHorario);return}setErro('');setEtapa(4)}} disabled={!dataSelecionada||!horarioSelecionado} className={'btn-continuar '+(dataSelecionada&&horarioSelecionado?'on':'off')}>{t.continuar}</button>
+            <button onClick={()=>{if(!dataSelecionada||!horarioSelecionado){setErro(t.selecioneDataEHorario);return}setErro('');setEtapa(4)}} disabled={carregandoHorarios||!dataSelecionada||!horarioSelecionado} className={'btn-continuar '+(dataSelecionada&&horarioSelecionado?'on':'off')}>{t.continuar}</button>
           </div>
           {erro&&<p className="erro-msg">{erro}</p>}
         </div>
@@ -818,8 +898,8 @@ export default function Agendar() {
               {label:t.atendimento,valor:servicoSelecionado?.nome,cor:tema.text},
               {label:t.profissional,valor:profissionalSelecionado?.nome,cor:tema.text},
               {label:t.data,valor:formatarData(dataSelecionada),cor:tema.text},
-              {label:t.horario,valor:horarioSelecionado,cor:tema.accent},
-              {label:t.valor,valor:'R$ '+servicoSelecionado?.preco,cor:tema.accent},
+              {label:t.horario,valor:horarioSelecionado,cor:tema.text},
+              {label:t.valor,valor:formatarPreco(servicoSelecionado?.preco),cor:tema.text},
             ].map((item,idx,arr)=>(
               <div key={item.label}>
                 <div className="resumo-row"><span className="resumo-row-label">{item.label}</span><span className="resumo-row-valor" style={{color:item.cor}}>{item.valor}</span></div>
@@ -829,14 +909,13 @@ export default function Agendar() {
           </div>
           <div style={{display:'flex',flexDirection:'column',gap:'18px',marginBottom:'24px'}}>
             <div>
-              <label className="input-label">{t.seuNome} *</label>
-              <input type="text" placeholder="Ex: Maria Silva" value={clienteNome} onChange={e=>setClienteNome(e.target.value)} className="input-field"/>
+              <label htmlFor="booking-name" className="input-label">{t.seuNome} *</label>
+              <input id="booking-name" autoComplete="name" type="text" placeholder={t.namePlaceholder} value={clienteNome} onChange={e=>setClienteNome(e.target.value)} className="input-field"/>
             </div>
             <div>
-              <label className="input-label">{t.whatsapp} *</label>
-              <input type="tel" placeholder="(11) 99999-9999" value={clienteTelefone} onChange={e=>setClienteTelefone(aplicarMascaraTelefone(e.target.value))} className="input-field"/>
+              <label htmlFor="booking-phone" className="input-label">{t.whatsapp} *</label>
+              <input id="booking-phone" autoComplete="tel" type="tel" placeholder="(11) 99999-9999" value={clienteTelefone} onChange={e=>setClienteTelefone(aplicarMascaraTelefone(e.target.value))} className="input-field"/>
               <p style={{fontSize:'12px',color:tema.textMuted,marginTop:'6px'}}>{t.usadoApenasParaContato}</p>
-              <p style={{fontSize:'12px',color:tema.textMuted,marginTop:'12px',textAlign:'center',lineHeight:1.6}}>Seus dados serão usados apenas para confirmar este agendamento.</p>
             </div>
           </div>
           {erro&&<p className="erro-msg" style={{marginBottom:'12px'}}>{erro}</p>}
@@ -846,6 +925,7 @@ export default function Agendar() {
           </div>
         </div>
       )}
+      {rodape}
     </main>
   )
 }

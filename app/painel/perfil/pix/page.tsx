@@ -11,13 +11,13 @@ import { caminhoQr } from '../../../lib/qr'
 import { TIPOS_CHAVE, mascararChave, montarPixEstatico, validarPayloadPix } from '../../../lib/pix'
 import type { TipoChave } from '../../../lib/pix'
 
-const G = 'linear-gradient(135deg,#EC4899,#D946EF,#8B5CF6)'
-const CSS = `*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}html,body{overflow-x:hidden;width:100%;background:#08060A}input,select,textarea{color-scheme:dark}
-.pg{background:radial-gradient(circle at top left,rgba(139,92,246,.18),transparent 32%),linear-gradient(135deg,#08060A 0%,#120A14 45%,#08060A 100%);min-height:100vh}
+const G = '#332843'
+const CSS = `*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}html,body{overflow-x:hidden;width:100%;background:#0B0A10}input,select,textarea{color-scheme:dark}
+.pg{background:radial-gradient(circle at top left,rgba(139,92,246,.18),transparent 32%),linear-gradient(135deg,#0B0A10 0%,#15111B 45%,#0B0A10 100%);min-height:100vh}
 .bdy{max-width:760px;margin:0 auto;padding:28px 32px 80px;width:100%}
 .crd{background:radial-gradient(circle at top left,rgba(139,92,246,.10),transparent 38%),linear-gradient(145deg,rgba(24,16,27,.97),rgba(18,10,20,.99));border:1.5px solid #2A1A2F;border-radius:18px}
 .lbl{display:block;font-size:11px;font-weight:700;color:#B8AAB8;text-transform:uppercase;letter-spacing:.05em;margin-bottom:6px}
-.inp{width:100%;background:rgba(24,16,27,.92);border:1.5px solid #2A1A2F;border-radius:10px;padding:10px 12px;color:#F8F4F7;font-size:13px;font-family:inherit}.inp:focus{outline:none;border-color:rgba(236,72,153,.5)}
+.inp{width:100%;background:rgba(24,16,27,.92);border:1.5px solid #2A1A2F;border-radius:10px;padding:10px 12px;color:#F8F4F7;font-size:13px;font-family:inherit}.inp:focus{outline:none;border-color:rgba(149,82,245,.5)}
 .fg2{display:grid;grid-template-columns:1fr 1fr;gap:12px}@media(max-width:767px){.psb-main .bdy{padding:14px 14px 80px!important}.fg2{grid-template-columns:1fr!important}}`
 
 const ROTULO_CHAVE: Record<TipoChave, string> = { aleatoria: 'Chave aleatória (recomendada)', cpf: 'CPF', cnpj: 'CNPJ', telefone: 'Telefone', email: 'E-mail' }

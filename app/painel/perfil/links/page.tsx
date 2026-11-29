@@ -1,35 +1,20 @@
 'use client'
-import { useEffect, useState } from 'react'
+import { useEffect, useState, useRef } from 'react'
 import { supabase } from '../../../lib/supabase'
 import Link from 'next/link'
-import { ArrowLeft, ArrowUp, ArrowDown, Pencil, Trash2, Mail, MapPin, Link2, Music } from 'lucide-react'
+import { ArrowLeft, ArrowUp, ArrowDown, Pencil, Trash2, Mail, MapPin, Link2, Music, Plus, X, Check, UserRound } from 'lucide-react'
 import PainelSidebar from '@/app/components/PainelSidebar'
 import VerMiniPageButton from '@/app/components/VerMiniPageButton'
 import { useIdiomaGlobal } from '../../../components/IdiomaProviderGlobal'
-import { textosLinks } from '../../../lib/i18n-global/links'
+import { links35 } from '../../../lib/i18n-global/links-35'
+import { getTema } from '../../../lib/tema-publico'
+import './links-35.css'
 import { LINK_IMAGE_BUCKET, linkImageUrl } from '../../../lib/link-imagem'
 import LinkImagem from '../../../components/LinkImagem'
 import { obterLimiteLinksRapidos } from '../../../lib/planos'
-import { PLATAFORMAS_LINK, placeholderPlataforma, normalizarInstagram, normalizarFacebook, detectarTipoPorUrl, detectarTipoPorTitulo, escolherTipoDoIcone } from '../../../lib/plataformasLinks'
+import { PLATAFORMAS_LINK, normalizarInstagram, normalizarFacebook, detectarTipoPorUrl, detectarTipoPorTitulo, escolherTipoDoIcone } from '../../../lib/plataformasLinks'
 import { MARCAS, detectarOrigemDoLink, rotuloDaMarca, iconeDaMarca, corDaMarcaParaTema, escolhaManualValida } from '../../../lib/marcas'
 import IconeMarca from '../../../components/IconeMarca'
-
-const G = '#C9FA45'
-
-const CSS=`
-*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
-html,body{overflow-x:hidden;width:100%;max-width:100%;background:#0B0A10}
-input,select,textarea{color-scheme:dark}
-label:focus-within{outline:2px solid #C9FA45;outline-offset:2px}
-.pg{background:radial-gradient(circle at top left,rgba(91,60,130,.15),transparent 36%),#0B0A10;min-height:100vh}
-.bdy{max-width:820px;margin:0 auto;padding:28px 32px 80px;width:100%}
-.crd{background:#21182D;border:1px solid #40344B;border-radius:18px}
-.lbl{display:block;font-size:11px;font-weight:700;color:#C5BCD1;text-transform:uppercase;letter-spacing:.05em;margin-bottom:6px}
-.inp{width:100%;background:rgba(33,24,45,.92);border:1.5px solid #40344B;border-radius:10px;padding:10px 12px;color:#FFFFFF;font-size:13px;font-family:inherit}
-.inp:focus{outline:none;border-color:rgba(201,250,69,.62)}
-.fg2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
-@media(max-width:767px){.psb-main .bdy{padding:14px 14px 80px!important}.fg2{grid-template-columns:1fr!important}.top-actions{flex-direction:column;align-items:stretch!important}}
-`
 
 // Icone compacto por tipo de link, so pra identificacao visual rapida no card - nao precisa
 // ser tao elaborado quanto os icones da pagina publica. lucide-react (v1.47+) removeu os
@@ -49,7 +34,7 @@ function IconePlataforma({ tipo }: { tipo: string }) {
       </svg>
     )
     case 'instagram': return (
-      <svg width={tamanho} height={tamanho} viewBox="0 0 24 24" fill="none" stroke="#EC4899" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+      <svg width={tamanho} height={tamanho} viewBox="0 0 24 24" fill="none" stroke="#C4B5FD" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
         <rect x="2" y="2" width="20" height="20" rx="5" ry="5"/><path d="M16 11.37A4 4 0 1112.63 8 4 4 0 0116 11.37z"/><line x1="17.5" y1="6.5" x2="17.51" y2="6.5"/>
       </svg>
     )
@@ -92,12 +77,18 @@ function IconePlataforma({ tipo }: { tipo: string }) {
 
 export default function GerenciarLinks(){
   const {idioma}=useIdiomaGlobal()
-  const t=textosLinks[idioma]
+  const t=links35[idioma]
+  const lock=useRef(false)
+  const original=useRef<any>(null)
+  const [perfil,setPerfil]=useState<any>(null)
+  const [falha,setFalha]=useState(false)
+  const [mobile,setMobile]=useState<'edit'|'preview'>('edit')
+  const [extras,setExtras]=useState(false)
   const [imagemOk,setImagemOk]=useState(false)
   const [pendente,setPendente]=useState<{id:string;file:File;url:string}|null>(null)
   const [erro,setErro]=useState(false)
   const [userId,setUserId]=useState('')
-  const [planoTipo,setPlanoTipo]=useState('essencial')
+  const [planoTipo,setPlanoTipo]=useState('free')
   const [links,setLinks]=useState<any[]>([])
   const [carregando,setCarregando]=useState(true)
   const [msg,setMsg]=useState('')
@@ -127,19 +118,23 @@ export default function GerenciarLinks(){
   useEffect(()=>{supabase.from('pagina_links').select('icone_marca').limit(1).then(({error})=>setIconeManualOk(!error))},[])
 
   async function load(){
+    try{
     const {data:{user}}=await supabase.auth.getUser()
     if(!user){window.location.href='/login';return}
     setUserId(user.id)
-    const [{data},{data:perfil}]=await Promise.all([
+    const [lista,conta]=await Promise.all([
       supabase.from('pagina_links').select('*').eq('user_id',user.id).order('ordem'),
-      supabase.from('perfis').select('plano_tipo').eq('user_id',user.id).maybeSingle(),
+      supabase.from('perfis').select('*').eq('user_id',user.id).maybeSingle(),
     ])
-    if(perfil?.plano_tipo) setPlanoTipo(perfil.plano_tipo)
+    if(lista.error||conta.error||!conta.data){setFalha(true);setCarregando(false);return}
+    setFalha(false);setPerfil(conta.data);setPlanoTipo(conta.data.plano_tipo||'free')
+    const data=lista.data
     // Pro tipo email, a URL fica salva como "mailto:..." no banco (formato final que o link publico
     // usa) - mas na tela de edicao o usuario so deve ver/mexer no email puro, sem esse prefixo.
     const tratados=(data||[]).map((l:any)=> l.tipo==='email' && l.url?.startsWith('mailto:') ? {...l,url:l.url.replace('mailto:','')} : l)
     setLinks(tratados)
     setCarregando(false)
+    }catch{setFalha(true);setCarregando(false)}
   }
 
   async function validarSessao(){
@@ -150,17 +145,17 @@ export default function GerenciarLinks(){
   }
 
   function novoLink(){
-    if(salvandoId)return
-    setPendente(null)
+    if(lock.current||editandoId||falha)return
+    setPendente(null);setExtras(false);original.current=null
     const limite=obterLimiteLinksRapidos(planoTipo)
     if(links.length>=limite){
       setErro(true);setMsg(t.limit.replace('{n}',String(limite)))
-      setTimeout(()=>setMsg(''),5000)
+      
       return
     }
     const novoId='novo-'+Date.now()
-    setLinks(prev=>[{id:novoId,user_id:userId,tipo:'whatsapp',titulo:'',descricao:'',url:'',ativo:true,ordem:prev.length,_novo:true},...prev])
-    setEditandoId(novoId)
+    setLinks(prev=>[...prev,{id:novoId,user_id:userId,tipo:'outro',titulo:'',descricao:'',url:'',ativo:true,ordem:Math.max(-1,...prev.map(l=>Number(l.ordem)||0))+1,_novo:true}])
+    setMobile('edit');setEditandoId(novoId)
   }
   function editarLink(id:string,campo:string,valor:any){
     setLinks(prev=>prev.map(l=>l.id===id?{...l,[campo]:valor}:l))
@@ -176,7 +171,7 @@ export default function GerenciarLinks(){
       return `https://wa.me/${usuario}`
     }
     if(somenteDigitos){
-      const numero=somenteDigitos.startsWith('55')?somenteDigitos:`55${somenteDigitos}`
+      const numero=v.startsWith('+')||somenteDigitos.startsWith('55')?somenteDigitos:`55${somenteDigitos}`
       return `https://wa.me/${numero}`
     }
     return v
@@ -187,222 +182,114 @@ export default function GerenciarLinks(){
     return m&&PLATAFORMAS_LINK.some(p=>p.id===m)?m:null
   }
   function emailValido(e:string){return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test((e||'').trim())}
+  async function executar(id:string,fn:()=>Promise<void>){
+    if(lock.current||falha)return
+    lock.current=true;setSalvandoId(id);setMsg('');setErro(true)
+    try{if(await validarSessao())await fn()}catch{setMsg(t.saveError)}finally{lock.current=false;setSalvandoId('')}
+  }
   async function salvarLink(l:any){
-    if(salvandoId||!(await validarSessao()))return
-    setErro(true)
-    if(!l.titulo?.trim()){setMsg(t.needTitle);return}
-    if(l.tipo==='email'){
-      if(!emailValido(l.url)){setMsg(t.needEmail);return}
-    } else if(!l.url?.trim()){
-      setMsg(t.needLink);return
-    }
-    setSalvandoId(l.id)
-    // Cada tipo monta a URL final do jeito que precisa - o restante do sistema (pagina publica,
-    // etc) so precisa ler o campo "url" pronto, sem saber desses detalhes de cada rede.
-    let urlFinal=l.url.trim()
-    if(l.tipo==='whatsapp')urlFinal=montarLinkWhatsapp(l.url)
-    else if(l.tipo==='email')urlFinal=`mailto:${l.url.trim()}`
-    else if(l.tipo==='instagram')urlFinal=normalizarInstagram(l.url)
-    else if(l.tipo==='facebook')urlFinal=normalizarFacebook(l.url)
-    let imagemPath=l.imagem_path||null
-    if(imagemOk&&pendente&&pendente.id===l.id){
-      try{const blob=await prepararImagem(pendente.file);if(!(await validarSessao()))throw Error('session');const path=`${userId}/${crypto.randomUUID()}.webp`;const {error}=await supabase.storage.from(LINK_IMAGE_BUCKET).upload(path,blob,{contentType:'image/webp',upsert:false,cacheControl:'3600'});if(error)throw error;imagemPath=path}catch{setMsg(t.imageError);setSalvandoId('');return}
-    }
-    const payload={...(imagemOk?{imagem_path:imagemPath}:{}),user_id:userId,tipo:l.tipo||'outro',titulo:l.titulo.trim(),descricao:l.descricao?.trim()||null,url:urlFinal,ativo:!!l.ativo,ordem:l.ordem||0,...(iconeManualOk?{icone_marca:escolhaManualValida(l.icone_marca)||null}:{})}
-    if(l._novo){
-      const {data,error}=await supabase.from('pagina_links').insert(payload).select().single()
-      if(error){setMsg(t.saveError)}
-      else{
-        const dataExibicao=l.tipo==='email'&&data.url?.startsWith('mailto:')?{...data,url:data.url.replace('mailto:','')}:data
-        setLinks(prev=>prev.map(x=>x.id===l.id?dataExibicao:x));setErro(false);setMsg(t.saved);setPendente(null)
-        setEditandoId(null)
+    if(!l.titulo?.trim()){setErro(true);setMsg(t.needTitle);return}
+    if(l.tipo==='email'&&!emailValido(l.url)){setErro(true);setMsg(t.needEmail);return}
+    if(!l.url?.trim()){setErro(true);setMsg(t.needLink);return}
+    await executar(l.id,async()=>{
+      let urlFinal=l.url.trim()
+      if(l.tipo==='whatsapp')urlFinal=montarLinkWhatsapp(l.url)
+      else if(l.tipo==='email')urlFinal=`mailto:${l.url.trim()}`
+      else if(l.tipo==='instagram')urlFinal=normalizarInstagram(l.url)
+      else if(l.tipo==='facebook')urlFinal=normalizarFacebook(l.url)
+      let imagemPath=l.imagem_path||null
+      if(imagemOk&&pendente&&pendente.id===l.id){
+        try{const blob=await prepararImagem(pendente.file);if(!(await validarSessao()))throw Error('session');const path=`${userId}/${crypto.randomUUID()}.webp`;const {error}=await supabase.storage.from(LINK_IMAGE_BUCKET).upload(path,blob,{contentType:'image/webp',upsert:false,cacheControl:'3600'});if(error)throw error;imagemPath=path}catch{setMsg(t.imageError);return}
       }
-    } else {
-      const {error}=await supabase.from('pagina_links').update(payload).eq('id',l.id).eq('user_id',userId)
-      if(error){setMsg(t.saveError)}
-      else{editarLink(l.id,'imagem_path',imagemPath);setErro(false);setMsg(t.saved);setPendente(null);setEditandoId(null)}
-    }
-    setSalvandoId('')
-    setTimeout(()=>setMsg(''),3000)
+      const payload={...(imagemOk?{imagem_path:imagemPath}:{}),user_id:userId,tipo:l.tipo||'outro',titulo:l.titulo.trim(),descricao:l.descricao?.trim()||null,url:urlFinal,ativo:!!l.ativo,ordem:l.ordem||0,...(iconeManualOk?{icone_marca:escolhaManualValida(l.icone_marca)||null}:{})}
+      const result=l._novo?await supabase.from('pagina_links').insert(payload).select().single():await supabase.from('pagina_links').update(payload).eq('id',l.id).eq('user_id',userId).select().single()
+      if(result.error||!result.data){setMsg(t.saveError);return}
+      const d=result.data;const exibicao=d.tipo==='email'&&d.url?.startsWith('mailto:')?{...d,url:d.url.slice(7)}:d
+      setLinks(prev=>prev.map(x=>x.id===l.id?exibicao:x));setPendente(null);setEditandoId(null);original.current=null;setErro(false);setMsg(t.saved)
+    })
+  }
+  async function alternar(l:any){
+    if(editandoId)return
+    await executar(l.id,async()=>{
+      const {data,error}=await supabase.from('pagina_links').update({ativo:!l.ativo}).eq('id',l.id).eq('user_id',userId).select('id,ativo').single()
+      if(error||!data){setMsg(t.saveError);return}
+      editarLink(l.id,'ativo',data.ativo);setErro(false);setMsg(t.saved)
+    })
   }
   async function excluirLink(id:string){
-    if(salvandoId)return
-    setErro(true)
-    if(!(await validarSessao()))return
-    if(!id.startsWith('novo-')){
-      const {error}=await supabase.from('pagina_links').delete().eq('id',id).eq('user_id',userId)
-      if(error){setMsg(t.deleteError);return}
-    }
-    setLinks(prev=>prev.filter(l=>l.id!==id))
-    if(editandoId===id){setEditandoId(null);setPendente(null)}
+    if(editandoId||lock.current||!window.confirm(t.confirmDelete))return
+    await executar(id,async()=>{
+      const {data,error}=await supabase.from('pagina_links').delete().eq('id',id).eq('user_id',userId).select('id').single()
+      if(error||!data){setMsg(t.deleteError);return}
+      setLinks(prev=>prev.filter(l=>l.id!==id));setErro(false);setMsg(t.deleted)
+    })
   }
   async function mover(id:string,direcao:'up'|'down'){
-    if(salvandoId)return
-    const idx=links.findIndex(l=>l.id===id)
-    if(idx<0)return
-    const novoIdx=direcao==='up'?idx-1:idx+1
-    if(novoIdx<0||novoIdx>=links.length)return
-    const copia=[...links]
-    ;[copia[idx],copia[novoIdx]]=[copia[novoIdx],copia[idx]]
-    const comOrdem=copia.map((item,i)=>({...item,ordem:i}))
-    setLinks(comOrdem)
-    for(const item of comOrdem){
-      if(!item.id.startsWith('novo-')){
-        await supabase.from('pagina_links').update({ordem:item.ordem}).eq('id',item.id).eq('user_id',userId)
+    if(editandoId||lock.current)return
+    const idx=links.findIndex(l=>l.id===id), destino=idx+(direcao==='up'?-1:1)
+    if(idx<0||destino<0||destino>=links.length)return
+    const copia=[...links];[copia[idx],copia[destino]]=[copia[destino],copia[idx]]
+    await executar(id,async()=>{
+      const comOrdem=copia.map((l,i)=>({...l,ordem:i}))
+      for(const item of comOrdem){
+        if(links.find(l=>l.id===item.id)?.ordem===item.ordem)continue
+        const {data,error}=await supabase.from('pagina_links').update({ordem:item.ordem}).eq('id',item.id).eq('user_id',userId).select('id').single()
+        if(error||!data){await load();setMsg(t.orderError);return}
       }
-    }
+      setLinks(comOrdem);setErro(false);setMsg(t.saved)
+    })
   }
-  // Cancela a edicao de um item ja existente (descarta alteracoes nao salvas, recarrega do
-  // banco pra garantir que o card volta com os dados reais). Um item novo (_novo) que for
-  // cancelado e simplesmente removido da lista, ja que nunca foi persistido.
+  function abrir(l:any){if(lock.current||editandoId)return;original.current={...l};setPendente(null);setExtras(false);setEditandoId(l.id);setMsg('')}
   function cancelarEdicao(l:any){
-    if(salvandoId)return
-    setPendente(null)
-    if(l._novo){
-      setLinks(prev=>prev.filter(x=>x.id!==l.id))
-    } else {
-      load()
-    }
-    setEditandoId(null)
+    if(lock.current)return
+    const anterior=original.current
+    setLinks(prev=>l._novo?prev.filter(x=>x.id!==l.id):prev.map(x=>x.id===l.id&&anterior?anterior:x));setPendente(null);original.current=null;setEditandoId(null);setMsg('')
   }
+  const busy=!!salvandoId
+  const tema=getTema(({padrao:'modelo1',beleza:'modelo2',barbearia:'modelo3',minimal:'modelo4',saude:'modelo5'} as Record<string,string>)[perfil?.public_theme||perfil?.tema_publico||perfil?.tema_cor]||perfil?.public_theme||perfil?.tema_publico||perfil?.tema_cor||'modelo2')
+  const tipoLabel=(id:string,label:string)=>({site:t.site,curso:t.course,mentoria:t.mentoring,secreto:t.secret,outro:t.other,endereco:t.addressType,email:t.emailType} as Record<string,string>)[id]||label
+  const previewLinks=links.filter(l=>l.ativo&&l.titulo?.trim())
+  useEffect(()=>{if(!msg||erro)return;const timer=setTimeout(()=>setMsg(''),3000);return()=>clearTimeout(timer)},[msg,erro])
 
-  if(carregando)return(<div style={{minHeight:'100vh',background:'#0B0A10',display:'flex',alignItems:'center',justifyContent:'center',fontFamily:'system-ui'}}><p style={{color:'#C5BCD1',fontSize:'14px'}}>{t.loading}</p></div>)
-
-  return(
-    <div style={{display:'flex',minHeight:'100vh',background:'#0B0A10',fontFamily:'-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif',overflowX:'hidden',width:'100%'}}>
-      <style dangerouslySetInnerHTML={{__html:CSS}}/>
-      <PainelSidebar tituloMobile={t.links}/>
-      <div className="psb-main">
-        <div className="pg"><div className="bdy">
-
-          {msg&&(
-            <div style={{position:'fixed',top:'20px',left:'50%',transform:'translateX(-50%)',background:erro?'rgba(239,68,68,.16)':'rgba(34,197,94,.16)',border:`1px solid ${erro?'rgba(239,68,68,.36)':'rgba(34,197,94,.36)'}`,borderRadius:'10px',padding:'10px 20px',zIndex:99,color:erro?'#EF4444':'#22C55E',fontSize:'13px',fontWeight:700,backdropFilter:'blur(20px)',whiteSpace:'nowrap'}}>
-              {msg}
-            </div>
-          )}
-
-          <Link href="/painel/perfil" style={{display:'inline-flex',alignItems:'center',gap:'6px',fontSize:'13px',color:'#C5BCD1',textDecoration:'none',marginBottom:'18px'}}><ArrowLeft size={15}/>{t.backSettings}</Link>
-
-          <div className="top-actions" style={{display:'flex',alignItems:'center',justifyContent:'space-between',flexWrap:'wrap',gap:'12px',marginBottom:'8px'}}>
-            <p style={{fontSize:'22px',fontWeight:800,color:'#FFFFFF',letterSpacing:'-0.02em'}}>{t.links}</p>
-            <div style={{display:'flex',gap:'10px',flexWrap:'wrap'}}>
-              <VerMiniPageButton label={t.view} localPreview/>
-              <Link href="/painel/perfil/pix" style={{background:'rgba(33,24,45,.9)',color:'#FFFFFF',border:'1px solid #40344B',borderRadius:'10px',padding:'10px 18px',fontSize:'13px',fontWeight:700,textDecoration:'none',fontFamily:'inherit'}}>{t.pix}</Link>
-              <button type="button" onClick={novoLink} style={{background:G,color:'#0B0A10',border:'1px solid rgba(255,255,255,.12)',borderRadius:'10px',padding:'10px 18px',fontSize:'13px',fontWeight:700,cursor:'pointer',fontFamily:'inherit'}}>{t.new}</button>
-            </div>
-          </div>
-          <p style={{fontSize:'13px',color:'#C5BCD1',marginBottom:'24px'}}>{t.intro}</p>
-
-          {links.length===0&&<p style={{fontSize:'13px',color:'#C5BCD1',padding:'12px 0'}}>{t.empty}</p>}
-
-          <div style={{display:'flex',flexDirection:'column',gap:'12px'}}>
-            {links.map((l,i)=>{
-              const tipoSugerido=(l.tipo==='outro'||!l.tipo)?detectarTipoPelaUrl(l.url):null
-              const emEdicao=editandoId===l.id
-
-              // ===== CARD COMPACTO (padrao de exibicao) =====
-              if(!emEdicao){
-                return (
-                  <div key={l.id} className="crd" style={{padding:'14px 16px',display:'flex',alignItems:'center',gap:'12px'}}>
-                    <div style={{display:'flex',flexDirection:'column',gap:'3px',flexShrink:0}}>
-                      <button type="button" aria-label={t.up} onClick={()=>mover(l.id,'up')} disabled={!!salvandoId||i===0} style={{width:'22px',height:'22px',borderRadius:'6px',background:'rgba(33,24,45,.9)',border:'1px solid #40344B',color:i===0?'#6A6075':'#C5BCD1',cursor:i===0?'not-allowed':'pointer',display:'flex',alignItems:'center',justifyContent:'center'}}><ArrowUp size={12}/></button>
-                      <button type="button" aria-label={t.down} onClick={()=>mover(l.id,'down')} disabled={!!salvandoId||i===links.length-1} style={{width:'22px',height:'22px',borderRadius:'6px',background:'rgba(33,24,45,.9)',border:'1px solid #40344B',color:i===links.length-1?'#6A6075':'#C5BCD1',cursor:i===links.length-1?'not-allowed':'pointer',display:'flex',alignItems:'center',justifyContent:'center'}}><ArrowDown size={12}/></button>
-                    </div>
-                    <div style={{width:'36px',height:'36px',borderRadius:'10px',background:'rgba(255,255,255,.04)',display:'flex',alignItems:'center',justifyContent:'center',flexShrink:0}}>
-                      <LinkImagem src={linkImageUrl(l.imagem_path,userId)}><IconePlataforma tipo={iconeDoLink(l)}/></LinkImagem>
-                    </div>
-                    <div style={{flex:1,minWidth:0}}>
-                      <p style={{fontSize:'14px',fontWeight:700,color:'#FFFFFF',whiteSpace:'nowrap',overflow:'hidden',textOverflow:'ellipsis'}}>{l.titulo||t.untitled}</p>
-                      {l.descricao&&<p style={{fontSize:'12px',color:'#C5BCD1',whiteSpace:'nowrap',overflow:'hidden',textOverflow:'ellipsis'}}>{l.descricao}</p>}
-                    </div>
-                    <button type="button" onClick={()=>editarLink(l.id,'ativo',!l.ativo)} style={{background:l.ativo?'rgba(34,197,94,.14)':'#40344B',border:'1px solid '+(l.ativo?'rgba(34,197,94,.25)':'#40344B'),borderRadius:10,padding:'6px 12px',fontSize:11,fontWeight:700,color:l.ativo?'#22C55E':'#C5BCD1',cursor:'pointer',fontFamily:'inherit',flexShrink:0}}>{l.ativo?t.active:t.hidden}</button>
-                    <div style={{display:'flex',gap:'6px',flexShrink:0}}>
-                      <button type="button" disabled={!!salvandoId} onClick={()=>{setPendente(null);setEditandoId(l.id)}} aria-label={t.edit} style={{width:'32px',height:'32px',borderRadius:'8px',background:'rgba(33,24,45,.9)',border:'1px solid #40344B',color:'#C5BCD1',cursor:'pointer',display:'flex',alignItems:'center',justifyContent:'center'}}><Pencil size={14}/></button>
-                      <button type="button" onClick={()=>excluirLink(l.id)} aria-label={t.delete} style={{width:'32px',height:'32px',borderRadius:'8px',background:'rgba(239,68,68,.10)',border:'1px solid rgba(239,68,68,.25)',color:'#EF4444',cursor:'pointer',display:'flex',alignItems:'center',justifyContent:'center'}}><Trash2 size={14}/></button>
-                    </div>
-                  </div>
-                )
-              }
-
-              // ===== FORMULARIO COMPLETO (so o item em edicao) =====
-              return (
-              <div key={l.id} className="crd" style={{padding:'16px',display:'flex',gap:'12px'}}>
-                <div style={{display:'flex',flexDirection:'column',gap:'4px',flexShrink:0,paddingTop:'2px'}}>
-                  <button type="button" aria-label={t.up} onClick={()=>mover(l.id,'up')} disabled={!!salvandoId||i===0} style={{width:'28px',height:'28px',borderRadius:'8px',background:'rgba(33,24,45,.9)',border:'1px solid #40344B',color:i===0?'#6A6075':'#C5BCD1',cursor:i===0?'not-allowed':'pointer',display:'flex',alignItems:'center',justifyContent:'center'}}><ArrowUp size={14}/></button>
-                  <button type="button" aria-label={t.down} onClick={()=>mover(l.id,'down')} disabled={!!salvandoId||i===links.length-1} style={{width:'28px',height:'28px',borderRadius:'8px',background:'rgba(33,24,45,.9)',border:'1px solid #40344B',color:i===links.length-1?'#6A6075':'#C5BCD1',cursor:i===links.length-1?'not-allowed':'pointer',display:'flex',alignItems:'center',justifyContent:'center'}}><ArrowDown size={14}/></button>
-                </div>
-                <div style={{flex:1,minWidth:0}}>
-                  <div className="fg2" style={{marginBottom:'10px'}}>
-                    <div>
-                      <label className="lbl">{t.kind}</label>
-                      <select className="inp" style={{cursor:'pointer'}} value={l.tipo||'outro'} onChange={e=>editarLink(l.id,'tipo',e.target.value)}>
-                        {PLATAFORMAS_LINK.map(p=><option key={p.id} value={p.id}>{({site:t.site,curso:t.course,mentoria:t.mentoring,secreto:t.secret,outro:t.other,endereco:t.addressType,email:t.emailType} as Record<string,string>)[p.id]||p.label}</option>)}
-                      </select>
-                    </div>
-                    <div><label className="lbl">{t.title}</label><input className="inp" autoFocus={!!l._novo} value={l.titulo||''} onChange={e=>editarLink(l.id,'titulo',e.target.value)} placeholder="TikTok"/></div>
-                  </div>
-                  <div style={{marginBottom:'10px'}}><label className="lbl">{t.description}</label><input className="inp" value={l.descricao||''} onChange={e=>editarLink(l.id,'descricao',e.target.value)} placeholder="@usuario"/></div>
-                  <div style={{marginBottom:'12px'}}>
-                    <label className="lbl">{l.tipo==='whatsapp'?t.whatsapp:l.tipo==='endereco'?t.address:l.tipo==='email'?t.email:l.tipo==='secreto'?t.destination:t.url}</label>
-                    <input className="inp" type={l.tipo==='email'?'email':'text'} value={l.url||''} onChange={e=>editarLink(l.id,'url',e.target.value)} placeholder={l.tipo==='whatsapp'?'+55 11 99999-9999':l.tipo==='endereco'?t.addressType:l.tipo==='email'?'name@example.com':l.tipo==='tinder'?'https://...':placeholderPlataforma(l.tipo).replace(' ou ',' / ')}/>
-                    {l.tipo==='whatsapp'&&<p style={{fontSize:'11px',color:'#C5BCD1',marginTop:'6px'}}>{t.whatsHelp}</p>}
-                    {l.tipo==='endereco'&&<p style={{fontSize:'11px',color:'#C5BCD1',marginTop:'6px'}}>{t.addressHelp}</p>}
-                    {l.tipo==='email'&&<p style={{fontSize:'11px',color:'#C5BCD1',marginTop:'6px'}}>{t.emailHelp}</p>}
-                    {tipoSugerido&&(
-                      <button type="button" onClick={()=>editarLink(l.id,'tipo',tipoSugerido)} style={{marginTop:'8px',background:'rgba(201,250,69,.08)',border:'1px solid rgba(201,250,69,.25)',color:'#C9FA45',borderRadius:'8px',padding:'6px 12px',fontSize:'11px',fontWeight:700,cursor:'pointer',fontFamily:'inherit'}}>
-                        {t.suggest.replace('{name}',rotuloDaMarca(tipoSugerido)||tipoSugerido)}
-                      </button>
-                    )}
-                  </div>
-                  {(()=>{
-                    const o=detectarOrigemDoLink(l.url)
-                    const sugestao=rotuloDaMarca(o.marca||'')||(l.tipo&&l.tipo!=='outro'?rotuloDaMarca(l.tipo):null)
-                    return (
-                      <div style={{marginBottom:'12px'}}>
-                        <div style={{display:'flex',alignItems:'center',gap:'10px',flexWrap:'wrap',marginBottom:'8px'}}>
-                          <div style={{width:'36px',height:'36px',borderRadius:'10px',background:'rgba(255,255,255,.04)',display:'flex',alignItems:'center',justifyContent:'center',flexShrink:0}}><IconePlataforma tipo={iconeDoLink(l)}/></div>
-                          <p style={{fontSize:'12px',color:'#C5BCD1',flex:'1 1 200px',lineHeight:1.5}}>
-                            {o.marca&&rotuloDaMarca(o.marca)?<>{t.recognized} <strong style={{color:'#FFFFFF'}}>{rotuloDaMarca(o.marca)}</strong>. {t.autoHint}</>:o.motivo==='encurtador'?t.shortened:l.url?t.unknown:t.paste}
-                          </p>
-                        </div>
-                        {!l.titulo?.trim()&&sugestao&&(
-                          <button type="button" onClick={()=>editarLink(l.id,'titulo',sugestao)} style={{marginBottom:'8px',background:'rgba(201,250,69,.08)',border:'1px solid rgba(201,250,69,.25)',color:'#C9FA45',borderRadius:'8px',padding:'6px 12px',fontSize:'11px',fontWeight:700,cursor:'pointer',fontFamily:'inherit'}}>{t.useTitle.replace('{name}',sugestao)}</button>
-                        )}
-                        <label className="lbl">{t.icon}</label>
-                        <select className="inp" style={{cursor:iconeManualOk?'pointer':'not-allowed'}} disabled={!iconeManualOk} value={l.icone_marca||''} onChange={e=>editarLink(l.id,'icone_marca',e.target.value||null)}>
-                          <option value="">{t.auto}</option>
-                          <option value="generico">{t.generic}</option>
-                          {MARCAS_COM_ICONE.map(m=><option key={m.id} value={m.id}>{m.rotulo}</option>)}
-                        </select>
-                        {!iconeManualOk&&<p style={{fontSize:'11px',color:'#C5BCD1',marginTop:'6px'}}>{t.iconPending}</p>}
-                      </div>
-                    )
-                  })()}
-                  <div style={{marginBottom:14}}>
-                    <label className="lbl">{t.image}</label>
-                    <div style={{display:'flex',alignItems:'center',gap:10,flexWrap:'wrap'}}>
-                      <div style={{width:56,height:56,background:'#17111F',border:'1px solid #51405F',borderRadius:12,display:'flex',alignItems:'center',justifyContent:'center',overflow:'hidden',flexShrink:0}}><LinkImagem src={(pendente!==null&&pendente.id===l.id)?pendente.url:linkImageUrl(l.imagem_path,userId)}><IconePlataforma tipo={iconeDoLink(l)}/></LinkImagem></div>
-                      <label style={{border:'1px dashed #655778',borderRadius:8,padding:'8px 12px',fontSize:12,color:'#C5BCD1',cursor:imagemOk&&!salvandoId?'pointer':'not-allowed',position:'relative',overflow:'hidden'}}>{(pendente!==null&&pendente.id===l.id)||l.imagem_path?t.replace:t.upload}<input type="file" aria-label={t.upload} accept="image/jpeg,image/png,image/webp" disabled={!imagemOk||!!salvandoId} onChange={e=>{selecionarImagem(l.id,e.currentTarget.files?.[0]);e.currentTarget.value=''}} style={{position:'absolute',inset:0,width:'100%',height:'100%',opacity:0,cursor:'inherit'}}/></label>
-                      {((pendente!==null&&pendente.id===l.id)||l.imagem_path)&&<button type="button" disabled={!!salvandoId||!imagemOk} onClick={()=>{setPendente(null);editarLink(l.id,'imagem_path',null)}} style={{background:'transparent',border:'1px solid #655778',borderRadius:8,padding:8,color:'#C5BCD1',fontSize:12,cursor:'pointer'}}>{t.remove}</button>}
-                    </div>
-                    <p style={{fontSize:11,color:'#C5BCD1',marginTop:6}}>{imagemOk?t.imageHelp:t.imagePending}</p>
-                  </div>
-                  <div style={{display:'flex',alignItems:'center',justifyContent:'space-between',gap:'8px',flexWrap:'wrap'}}>
-                    <button type="button" onClick={()=>editarLink(l.id,'ativo',!l.ativo)} style={{background:l.ativo?'rgba(34,197,94,.14)':'#40344B',border:'1px solid '+(l.ativo?'rgba(34,197,94,.25)':'#40344B'),borderRadius:10,padding:'6px 14px',fontSize:12,fontWeight:700,color:l.ativo?'#22C55E':'#C5BCD1',cursor:'pointer',fontFamily:'inherit'}}>{l.ativo?t.active:t.hidden}</button>
-                    <div style={{display:'flex',gap:'8px'}}>
-                      <button type="button" onClick={()=>cancelarEdicao(l)} style={{background:'rgba(33,24,45,.9)',border:'1px solid #40344B',color:'#C5BCD1',borderRadius:'8px',padding:'8px 14px',fontSize:'12px',fontWeight:600,cursor:'pointer',fontFamily:'inherit'}}>{t.back}</button>
-                      <button type="button" onClick={()=>excluirLink(l.id)} style={{background:'rgba(239,68,68,.10)',border:'1px solid rgba(239,68,68,.25)',color:'#EF4444',borderRadius:'8px',padding:'8px 14px',fontSize:'12px',fontWeight:600,cursor:'pointer',fontFamily:'inherit'}}>{t.delete}</button>
-                      <button type="button" onClick={()=>salvarLink(l)} disabled={salvandoId===l.id} style={{background:G,color:'#0B0A10',border:'1px solid rgba(255,255,255,.12)',borderRadius:'8px',padding:'8px 16px',fontSize:'12px',fontWeight:700,cursor:'pointer',fontFamily:'inherit',opacity:salvandoId===l.id?.7:1}}>{salvandoId===l.id?t.saving:t.save}</button>
-                    </div>
-                  </div>
-                </div>
-              </div>
-              )
-            })}
-          </div>
-
-        </div></div>
-      </div>
-    </div>
-  )
+  return <div className="mp35-root">
+    <PainelSidebar tituloMobile={t.links}/>
+    <main className="psb-main"><div className="mp35-page">
+      <Link className="mp35-back" href="/painel/perfil"><ArrowLeft size={16}/>{t.backSettings}</Link>
+      <header className="mp35-head"><h1>{t.links}</h1><div className="mp35-actions"><Link className="mp35-btn" href="/painel/perfil/pix">{t.pix}</Link><VerMiniPageButton label={t.view} localPreview/><button className="mp35-btn mp35-primary" type="button" disabled={busy||!!editandoId||carregando||falha} onClick={novoLink}><Plus size={18}/>{t.new}</button></div></header>
+      {msg&&<div className={'mp35-msg '+(erro?'mp35-error':'')} role={erro?'alert':'status'}>{msg}<button className="mp35-icon" type="button" aria-label={t.close} onClick={()=>setMsg('')}><X size={16}/></button></div>}
+      {carregando?<p role="status" className="mp35-note">{t.loading}</p>:falha?<div role="alert" className="mp35-card">{t.loadError} <button className="mp35-btn" onClick={()=>void load()}>{t.retry}</button></div>:<>
+      <div className="mp35-mobile-tabs"><button type="button" aria-pressed={mobile==='edit'} onClick={()=>setMobile('edit')}>{t.edit}</button><button type="button" aria-pressed={mobile==='preview'} onClick={()=>setMobile('preview')}>{t.preview}</button></div>
+      <div className={'mp35-grid mp35-show-'+mobile}>
+        <section className="mp35-list" aria-label={t.links}>
+          {!links.length&&<div className="mp35-card mp35-note">{t.empty}</div>}
+          {links.map((l,i)=>{
+            const emEdicao=editandoId===l.id, disabled=busy||!!editandoId
+            const sugerido=(l.tipo==='outro'||!l.tipo)?detectarTipoPelaUrl(l.url||''):null
+            const sugestao=rotuloDaMarca(detectarOrigemDoLink(l.url||'').marca||'')||(l.tipo&&l.tipo!=='outro'?rotuloDaMarca(l.tipo):null)
+            const imagem=pendente && pendente.id===l.id?pendente.url:linkImageUrl(l.imagem_path,userId)
+            const icone=<LinkImagem src={imagem}><IconePlataforma tipo={iconeDoLink(l)}/></LinkImagem>
+            if(!emEdicao)return <article className="mp35-card mp35-row" key={l.id}>
+              <div className="mp35-order"><button className="mp35-icon" type="button" title={t.up} aria-label={t.up} disabled={disabled||i===0} onClick={()=>void mover(l.id,'up')}><ArrowUp size={15}/></button><button className="mp35-icon" type="button" title={t.down} aria-label={t.down} disabled={disabled||i===links.length-1} onClick={()=>void mover(l.id,'down')}><ArrowDown size={15}/></button></div>
+              <div className="mp35-thumb">{icone}</div><div className="mp35-info"><strong>{l.titulo||t.untitled}</strong>{l.descricao&&<small>{l.descricao}</small>}</div>
+              <div className="mp35-row-actions"><button className="mp35-switch" type="button" role="switch" aria-checked={!!l.ativo} aria-label={t.visibility+' '+(l.titulo||'')} title={l.ativo?t.active:t.hidden} disabled={disabled} onClick={()=>void alternar(l)}><span/></button><button className="mp35-icon" type="button" aria-label={t.edit} title={t.edit} disabled={disabled} onClick={()=>abrir(l)}><Pencil size={16}/></button><button className="mp35-icon mp35-delete" type="button" aria-label={t.delete} title={t.delete} disabled={disabled} onClick={()=>void excluirLink(l.id)}><Trash2 size={16}/></button></div>
+            </article>
+            return <article className="mp35-card mp35-edit" key={l.id}>
+              <div className="mp35-edit-head"><div className="mp35-thumb">{icone}</div><strong>{l._novo?t.new:t.edit}</strong><button className="mp35-icon" type="button" disabled={busy} title={t.cancel} aria-label={t.cancel} onClick={()=>cancelarEdicao(l)}><X size={18}/></button></div>
+              <fieldset disabled={busy}><div className="mp35-fields"><label>{t.kind}<select value={l.tipo||'outro'} onChange={e=>editarLink(l.id,'tipo',e.target.value)}>{PLATAFORMAS_LINK.map(p=><option key={p.id} value={p.id}>{tipoLabel(p.id,p.label)}</option>)}</select></label><label>{t.title}<input autoFocus={!!l._novo} value={l.titulo||''} onChange={e=>editarLink(l.id,'titulo',e.target.value)} placeholder={t.title}/></label></div>
+              <label>{l.tipo==='whatsapp'?t.whatsapp:l.tipo==='endereco'?t.address:l.tipo==='email'?t.email:l.tipo==='secreto'?t.destination:t.url}<input type={l.tipo==='email'?'email':'text'} value={l.url||''} onChange={e=>editarLink(l.id,'url',e.target.value)} placeholder={l.tipo==='whatsapp'?'+00 123456789':l.tipo==='endereco'?t.address:l.tipo==='email'?'name@example.com':l.tipo==='instagram'?'@username':'https://...'}/></label>
+              {l.tipo==='whatsapp'&&<small className="mp35-note">{t.whatsHelp}</small>}
+              {sugerido&&<button className="mp35-btn mp35-suggestion" type="button" onClick={()=>editarLink(l.id,'tipo',sugerido)}>{t.suggest.replace('{name}',rotuloDaMarca(sugerido)||sugerido)}</button>}
+              {!l.titulo?.trim()&&sugestao&&<button className="mp35-btn mp35-suggestion" type="button" onClick={()=>editarLink(l.id,'titulo',sugestao)}>{t.useTitle.replace('{name}',sugestao)}</button>}
+              <details className="mp35-extras" open={extras} onToggle={e=>setExtras(e.currentTarget.open)}><summary>{t.options}</summary><div className="mp35-extra-fields">
+              <label>{t.description}<input value={l.descricao||''} onChange={e=>editarLink(l.id,'descricao',e.target.value)}/></label>
+              <label>{t.icon}<select disabled={!iconeManualOk} value={l.icone_marca||''} onChange={e=>editarLink(l.id,'icone_marca',e.target.value||null)}><option value="">{t.auto}</option><option value="generico">{t.generic}</option>{MARCAS_COM_ICONE.map(m=><option key={m.id} value={m.id}>{m.rotulo}</option>)}</select></label>{!iconeManualOk&&<small className="mp35-note">{t.iconPending}</small>}
+              <div className="mp35-label">{t.image}</div><div className="mp35-image-actions"><div className="mp35-thumb mp35-thumb-large">{icone}</div><label className="mp35-btn mp35-upload" aria-disabled={!imagemOk}>{imagem?t.replace:t.upload}<input type="file" aria-label={t.upload} accept="image/jpeg,image/png,image/webp" disabled={!imagemOk} onChange={e=>{selecionarImagem(l.id,e.currentTarget.files?.[0]);e.currentTarget.value=''}}/></label>{(pendente?.id===l.id||l.imagem_path)&&<button className="mp35-btn" type="button" disabled={!imagemOk} onClick={()=>{setPendente(null);editarLink(l.id,'imagem_path',null)}}>{t.remove}</button>}</div><small className="mp35-note">{imagemOk?'JPG, PNG, WebP · 5 MB':t.imagePending}</small>
+              </div></details>
+              <div className="mp35-edit-footer"><button type="button" className="mp35-switch-label" role="switch" aria-checked={!!l.ativo} onClick={()=>editarLink(l.id,'ativo',!l.ativo)}><span className="mp35-switch" data-active={!!l.ativo}><span/></span>{l.ativo?t.active:t.hidden}</button><button className="mp35-btn mp35-primary" type="button" onClick={()=>void salvarLink(l)}><Check size={17}/>{busy?t.saving:t.save}</button></div></fieldset>
+            </article>
+          })}
+        </section>
+        <aside className="mp35-card mp35-preview"><h2>{t.preview}</h2><div className="mp35-phone"><div className="mp35-public" style={{background:tema.bg,color:tema.text}}><div className="mp35-avatar" style={{background:tema.surface2,borderColor:tema.accent}}>{perfil?.foto_perfil_url?<img src={perfil.foto_perfil_url} alt=""/>:<UserRound size={28}/>}</div><strong>{perfil?.nome_negocio||''}</strong>{perfil?.slug&&<small style={{color:tema.textMuted}}>@{perfil.slug}</small>}<div className="mp35-public-links">{previewLinks.map(l=><div className="mp35-public-link" style={{background:tema.card,borderColor:tema.cardBorder}} key={l.id}><div className="mp35-thumb"><LinkImagem src={pendente && pendente.id===l.id?pendente.url:linkImageUrl(l.imagem_path,userId)}><IconePlataforma tipo={iconeDoLink(l)}/></LinkImagem></div><div><strong>{l.titulo}</strong>{l.descricao&&<small style={{color:tema.textMuted}}>{l.descricao}</small>}</div></div>)}</div>{!previewLinks.length&&<small style={{color:tema.textMuted}}>{t.empty}</small>}</div></div><p className="mp35-note">{editandoId?t.draftPreview:t.previewNote}</p></aside>
+      </div></>}
+    </div></main></div>
 }
