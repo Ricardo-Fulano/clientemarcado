@@ -4,7 +4,7 @@ import { NextRequest, NextResponse } from 'next/server'
 // e integrações no domínio legado continuam no mesmo host.
 const ROTAS_LEGADAS = new Set([
   'api', 'auth', 'oauth', 'painel', 'login', 'cadastro', 'aceite-plano',
-  'pos-confirmacao', 'redefinir-senha', 'contato-inicial', 'contrato-de-adesao',
+  'pos-confirmacao', 'redefinir-senha', 'contato-inicial', 
   'convite', 'parceiro', 'demo', 'paddle-sandbox-teste', 'cartao',
   'brand', 'banners', 'images', 'assets', 'static', 'public', '_next',
 ])
