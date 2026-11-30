@@ -33,11 +33,11 @@ function Previa({ nome, foto }: { nome: string; foto: string | null }) {
   return (
     <div aria-hidden="true" style={{ width: '200px', borderRadius: '26px', border: '2px solid #3A2B4C', background: 'radial-gradient(circle at 15% 0%,rgba(149,82,245,.18),transparent 45%),linear-gradient(160deg,#0B0A10,#21182D)', padding: '18px 14px 16px', textAlign: 'center', boxShadow: '0 16px 40px rgba(0,0,0,.45)', flexShrink: 0 }}>
       <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', gap: '5px', marginBottom: '12px' }}>
-        <img src="/brand/minipage-cartao-v2-192.png" alt="" width={24} height={24} style={{ display: 'block', borderRadius: '6px' }} />
+        <img src="/brand/minipage-cartao-v3-192.png" alt="" width={24} height={24} style={{ display: 'block', borderRadius: '6px' }} />
         <span style={{ color: '#FFFFFF', fontSize: '11px', fontWeight: 800 }}>MiniPage <span style={{ color: '#C9FA45' }}>Pro</span></span>
       </div>
       <div style={{ width: '58px', height: '58px', borderRadius: contaDaMarca ? '14px' : '50%', padding: contaDaMarca ? 0 : '2px', background: contaDaMarca ? 'transparent' : '#C9FA45', margin: '0 auto 8px', overflow: 'hidden' }}>
-        {contaDaMarca ? <img src="/brand/minipage-cartao-v2-192.png" alt="" style={{ width: '100%', height: '100%', objectFit: 'contain' }} /> : foto ? <img src={foto} alt="" referrerPolicy="no-referrer" style={{ width: '100%', height: '100%', borderRadius: '50%', objectFit: 'cover', background: '#21182D' }} /> : <div style={{ width: '100%', height: '100%', borderRadius: '50%', background: '#21182D', color: '#FFFFFF', fontWeight: 800, fontSize: '22px', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>{(nome.trim()[0] || 'M').toUpperCase()}</div>}
+        {contaDaMarca ? <img src="/brand/minipage-cartao-v3-192.png" alt="" style={{ width: '100%', height: '100%', objectFit: 'contain' }} /> : foto ? <img src={foto} alt="" referrerPolicy="no-referrer" style={{ width: '100%', height: '100%', borderRadius: '50%', objectFit: 'cover', background: '#21182D' }} /> : <div style={{ width: '100%', height: '100%', borderRadius: '50%', background: '#21182D', color: '#FFFFFF', fontWeight: 800, fontSize: '22px', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>{(nome.trim()[0] || 'M').toUpperCase()}</div>}
       </div>
       <p style={{ fontSize: '13px', fontWeight: 800, color: '#FFFFFF', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{nome}</p>
       <p style={{ fontSize: '10px', color: '#C5BCD0', margin: '2px 0 10px' }}>Seu cartão de visitas digital</p>
@@ -117,6 +117,7 @@ export default function MeuCartaoPage() {
       {instalarAberto && perfil && (
         <div onClick={() => setInstalarAberto(false)} style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,.66)', zIndex: 50, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '16px' }}>
           <div role="dialog" aria-modal="true" aria-labelledby="inst-t" onClick={(e) => e.stopPropagation()} className="crd" style={{ width: '100%', maxWidth: '440px', padding: '24px', maxHeight: '90vh', overflowY: 'auto' }}>
+            <img src="/brand/minipage-cartao-v3-192.png" alt="" width={64} height={64} style={{ display: 'block', borderRadius: '14px', margin: '0 auto 14px' }} />
             <p id="inst-t" style={{ fontSize: '18px', fontWeight: 800, color: '#FFFFFF', marginBottom: '6px' }}>Adicionar à tela inicial</p>
             <p style={{ fontSize: '13px', color: '#C5BCD0', lineHeight: 1.6, marginBottom: '14px' }}>Faça isso no seu celular, com o cartão aberto:</p>
             <div style={{ display: 'flex', gap: '16px', alignItems: 'center', flexWrap: 'wrap', marginBottom: '14px' }}>

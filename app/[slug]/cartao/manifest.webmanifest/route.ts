@@ -15,10 +15,6 @@ export async function GET(_req: Request, ctx: { params: Promise<{ slug: string }
     ...manifesto,
     background_color: '#0B0A10',
     theme_color: '#0B0A10',
-    icons: [
-      { src: '/brand/minipage-cartao-v2-192.png', sizes: '192x192', type: 'image/png', purpose: 'any' },
-      { src: '/brand/minipage-cartao-v2-512.png', sizes: '512x512', type: 'image/png', purpose: 'any' },
-    ],
   }
   return new Response(JSON.stringify(manifestoAtualizado), {
     headers: {

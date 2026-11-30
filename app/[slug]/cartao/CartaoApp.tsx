@@ -174,11 +174,11 @@ export default function CartaoApp(p: CartaoProps) {
         {/* ----------------------------------------------------------- TELA 1: MEU CARTAO */}
         <section className="cd-panel" aria-label="Meu cartão" inert={ativo !== 0}>
           <div className="cd-brand" aria-label="MiniPage Pro">
-            <img src="/brand/minipage-cartao-v2-192.png" alt="" width={28} height={28} style={{ borderRadius: '6px' }} />
+            <img src="/brand/minipage-cartao-v3-192.png" alt="" width={28} height={28} style={{ borderRadius: '6px' }} />
             <span>MiniPage <strong>Pro</strong></span>
           </div>
           <div className={contaDaMarca ? 'cd-avatar cd-brand-avatar' : 'cd-avatar'}>
-            {contaDaMarca ? <img className="cd-avatar-in" src="/brand/minipage-cartao-v2-512.png" alt="Ícone MiniPage Pro" /> : p.fotoUrl ? <img className="cd-avatar-in" src={p.fotoUrl} alt="" referrerPolicy="no-referrer" /> : <div className="cd-avatar-in" aria-hidden="true">{inicial}</div>}
+            {contaDaMarca ? <img className="cd-avatar-in" src="/brand/minipage-cartao-v3-512.png" alt="Ícone MiniPage Pro" /> : p.fotoUrl ? <img className="cd-avatar-in" src={p.fotoUrl} alt="" referrerPolicy="no-referrer" /> : <div className="cd-avatar-in" aria-hidden="true">{inicial}</div>}
           </div>
           <h1 className="cd-nome">{p.nome}</h1>
           <p className="cd-desc">Seu cartão de visitas digital</p>

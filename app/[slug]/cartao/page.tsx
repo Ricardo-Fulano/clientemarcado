@@ -39,10 +39,10 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   return {
     title: `${nome} | Cartão digital`,
     description: `Cartão digital de ${nome}: QR Code, contato e MiniPage.`,
-    manifest: `${origem}/${s}/cartao/manifest.webmanifest`,
+    manifest: `${origem}/${s}/cartao/manifest.webmanifest?v=3`,
     icons: {
-      icon: [{ url: `${origem}/brand/minipage-cartao-v2-192.png`, sizes: '192x192', type: 'image/png' }, { url: `${origem}/brand/minipage-cartao-v2-512.png`, sizes: '512x512', type: 'image/png' }],
-      apple: [{ url: `${origem}/brand/minipage-cartao-v2-180.png`, sizes: '180x180', type: 'image/png' }],
+      icon: [{ url: `${origem}/brand/minipage-cartao-v3-192.png`, sizes: '192x192', type: 'image/png' }, { url: `${origem}/brand/minipage-cartao-v3-512.png`, sizes: '512x512', type: 'image/png' }],
+      apple: [{ url: `${origem}/brand/minipage-cartao-v3-180.png`, sizes: '180x180', type: 'image/png' }],
     },
     appleWebApp: { capable: true, title: curto, statusBarStyle: 'black-translucent' },
     robots: { index: false, follow: false }, // a pagina que deve ranquear e a MiniPage publica, nao o cartao

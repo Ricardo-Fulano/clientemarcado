@@ -209,12 +209,12 @@ export function montarManifesto({ slug, nome }: ManifestoEntrada): Record<string
     theme_color: '#08060A',
     categories: ['business', 'social'],
     icons: [
-      { src: '/cartao/icon-192.png', sizes: '192x192', type: 'image/png', purpose: 'any' },
-      { src: '/cartao/icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'any' },
-      { src: '/cartao/icon-maskable-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
+      { src: '/brand/minipage-cartao-v3-192.png', sizes: '192x192', type: 'image/png', purpose: 'any' },
+      { src: '/brand/minipage-cartao-v3-512.png', sizes: '512x512', type: 'image/png', purpose: 'any' },
+      { src: '/brand/minipage-cartao-v3-maskable-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
     ],
     shortcuts: [
-      { name: 'Meu QR Code', short_name: 'QR Code', url: `/${s}/cartao?origem=atalho&painel=qr`, icons: [{ src: '/cartao/icon-192.png', sizes: '192x192', type: 'image/png' }] },
+      { name: 'Meu QR Code', short_name: 'QR Code', url: `/${s}/cartao?origem=atalho&painel=qr`, icons: [{ src: '/brand/minipage-cartao-v3-192.png', sizes: '192x192', type: 'image/png' }] },
     ],
   }
 }
