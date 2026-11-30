@@ -1,17 +1,48 @@
 import { NextRequest, NextResponse } from 'next/server'
 
-// So atua na raiz do dominio minipage.pro (o link curto das paginas publicas).
-// Todas as outras rotas (incluindo /@slug e /slug) passam direto, sem nenhuma alteracao.
-// clientemarcado.com.br nunca entra nesse bloco, entao continua 100% como estava.
+// Bloco 54: migração pública controlada pela flag existente. Rotas de operação
+// e integrações no domínio legado continuam no mesmo host.
+const ROTAS_LEGADAS = new Set([
+  'api', 'auth', 'oauth', 'painel', 'login', 'cadastro', 'aceite-plano',
+  'pos-confirmacao', 'redefinir-senha', 'contato-inicial', 'contrato-de-adesao',
+  'convite', 'parceiro', 'demo', 'paddle-sandbox-teste', 'cartao',
+  'brand', 'banners', 'images', 'assets', 'static', 'public', '_next',
+])
+const SLUG_PUBLICA = /^[a-z0-9_][a-z0-9_-]*$/i
+
+// Somente a raiz, páginas públicas de um segmento (incluindo páginas institucionais),
+// agenda pública e vCard. Cartões/PWA antigos preservam sua origem de instalação.
+function caminhoPublicoMigravel(pathname: string): string | null {
+  if (pathname === '/') return '/'
+  const partes = pathname.replace(/\/$/, '').split('/').slice(1)
+  const slug = (partes[0] || '').replace(/^@/, '')
+  if (!SLUG_PUBLICA.test(slug) || ROTAS_LEGADAS.has(slug.toLowerCase())) return null
+  if (partes.length === 1) return `/${slug}`
+  if (partes.length === 2 && ['agendar', 'contato.vcf'].includes(partes[1])) {
+    return `/${slug}/${partes[1]}`
+  }
+  return null
+}
+
 export function middleware(request: NextRequest) {
   const host = request.headers.get('host') || ''
   const hostLower = host.toLowerCase()
   const ehMinipage = hostLower === 'minipage.pro' || hostLower === 'www.minipage.pro'
-  const pathname = decodeURIComponent(request.nextUrl.pathname)
+  let pathname: string
+  try { pathname = decodeURIComponent(request.nextUrl.pathname) }
+  catch { return NextResponse.next() }
   const ehRaiz = pathname === '/'
   const dominioAntigo = hostLower === 'clientemarcado.com.br' || hostLower === 'www.clientemarcado.com.br'
-  if (dominioAntigo && ehRaiz && process.env.MINIPAGE_DOMINIO_UNICO_ENABLED === 'true') {
-    return NextResponse.redirect('https://minipage.pro/', 307)
+  if (dominioAntigo && process.env.MINIPAGE_DOMINIO_UNICO_ENABLED === 'true' &&
+      (request.method === 'GET' || request.method === 'HEAD')) {
+    const caminho = caminhoPublicoMigravel(pathname)
+    // Não transforme separadores codificados em novos segmentos de rota.
+    if (caminho && !/%(?:2f|5c)/i.test(request.nextUrl.pathname)) {
+      const destino = new URL('https://minipage.pro')
+      destino.pathname = caminho
+      destino.search = request.nextUrl.search
+      return NextResponse.redirect(destino, 301)
+    }
   }
 
   // www.minipage.pro/{slug} deve virar minipage.pro/{slug} (redirect permanente) - evita
@@ -52,8 +83,7 @@ export function middleware(request: NextRequest) {
   return NextResponse.next()
 }
 
-// Roda pra todas as rotas, exceto arquivos estaticos/internos do Next — a logica interna
-// acima ja garante que so a raiz do minipage.pro e as rotas /@slug sofrem redirecionamento.
+// Exclui arquivos internos do Next. As regras acima delimitam os redirecionamentos.
 export const config = {
   matcher: ['/((?!_next/static|_next/image|favicon.ico).*)'],
 }
