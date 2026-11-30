@@ -1,0 +1,16 @@
+/* Controles administrativos isolados do tema escolhido na slug. */
+.mp52-bar{position:fixed;inset:0 0 auto;z-index:1000;box-sizing:border-box;background:#111016;color:#fff;border-bottom:1px solid #302d38;box-shadow:0 4px 20px #0004;padding:calc(10px + env(safe-area-inset-top,0px)) max(14px,env(safe-area-inset-right,0px)) 10px max(14px,env(safe-area-inset-left,0px));font:inherit}
+.mp52-bar .mp52-inner{max-width:1160px;margin:auto;display:flex;align-items:center;justify-content:space-between;gap:12px;min-width:0}
+.mp52-bar .mp52-brand{display:flex;align-items:center;gap:8px;min-width:0;color:#fff}
+.mp52-bar .mp52-brand img{flex:none;object-fit:contain}
+.mp52-bar .mp52-brand strong{display:block;font-size:14px;font-weight:750;line-height:1.2;white-space:nowrap;color:#fff}
+.mp52-bar .mp52-brand b{color:#c9fa45}
+.mp52-bar .mp52-brand small{display:block;font-size:11px;line-height:1.25;color:#bdb7c6;overflow-wrap:anywhere}
+.mp52-bar .mp52-actions{display:flex;gap:7px;align-items:stretch;min-width:0}
+.mp52-bar :is(.mp52-active,.mp52-control){display:flex;align-items:center;justify-content:center;gap:7px;padding:8px 12px;min-width:0;min-height:44px;font-family:inherit;font-size:13px;line-height:1.2;font-weight:650;text-align:center;overflow-wrap:anywhere;text-decoration:none;border-radius:10px;border:1px solid #34313c;background:#17151e;color:#e3dfe8}
+.mp52-bar .mp52-control{cursor:pointer}
+.mp52-bar .mp52-active{background:#22291a;border-color:#46552e;color:#c9fa45}
+.mp52-bar .mp52-control:hover{background:#24222b;color:white}
+.mp52-bar svg{flex:none}
+.mp52-bar :is(a,button):focus-visible{outline:2px solid #c9fa45;outline-offset:2px}
+@media(max-width:767px){.mp52-bar .mp52-inner{flex-direction:column;align-items:stretch;gap:8px}.mp52-bar .mp52-brand{justify-content:center}.mp52-bar .mp52-actions{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}.mp52-bar :is(.mp52-active,.mp52-control){flex-direction:column;gap:4px;font-size:11px;padding:7px 3px;min-height:49px}.mp52-bar .mp52-brand small{font-size:10px}.mp52-bar .mp52-brand img{width:24px;height:24px}}

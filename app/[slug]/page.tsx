@@ -1,6 +1,6 @@
 import type { Metadata } from 'next'
 import InscricaoSlug from '../components/InscricaoSlug'
-import CompartilharMiniPage from '../components/CompartilharMiniPage'
+import { CompartilharPublico52, NavegacaoProprietario52 } from '../components/NavegacaoProprietario52'
 import { CARD_VERTICAL_WIDTH, permiteInscricaoSlug } from '../lib/slug-recursos'
 import { leadSlugAtivo } from '../lib/slug-recursos-servidor'
 import type { ReactNode } from 'react'
@@ -17,9 +17,6 @@ import { linkImageUrl } from '../lib/link-imagem'
 import EmailLinkCard from '../components/EmailLinkCard'
 import CatalogoItemCard from '../components/CatalogoItemCard'
 import VideoItemCard from '../components/VideoItemCard'
-import RegistrarPageView from '../components/RegistrarPageView'
-import RegistradorDeCliques from '../components/RegistradorDeCliques'
-import PixelsPublicos from '../components/PixelsPublicos'
 import BannerVideo from '../components/BannerVideo'
 import DestaqueItemCard from '../components/DestaqueItemCard'
 import AlbumFaixa from '../components/AlbumFaixa'
@@ -783,11 +780,7 @@ export default async function PaginaPublica({ params }: { params: Promise<{ slug
           <div className="modo-imersivo-overlay" aria-hidden="true" />
         </>
       )}
-      <RegistrarPageView perfilId={perfil.id} />
-      <RegistradorDeCliques perfilId={perfil.id} />
-      {!isPlanoFree && (
-        <PixelsPublicos slug={perfil.slug || slug} metaPixelId={perfil.meta_pixel_id} ga4Id={perfil.ga4_measurement_id} idioma={idiomaVisitante} />
-      )}
+      <NavegacaoProprietario52 perfilId={perfil.id} slug={perfil.slug || slug} nome={nomeBusiness} idiomaVisitante={idiomaVisitante} permitirPixels={!isPlanoFree} metaPixelId={perfil.meta_pixel_id} ga4Id={perfil.ga4_measurement_id} />
 
       {/* CONTEUDO */}
       <div className="wrap" style={{ paddingTop: '20px', paddingBottom: '60px' }}>
@@ -1413,7 +1406,7 @@ return blocosParaRenderizar.map(bloco => {
             <a href="https://minipage.pro/modelos" target="_blank" rel="noopener noreferrer" className="rodape-cta-action" style={{ background: tema.accent, color: tema.btnText, border: '1px solid transparent' }}>
               {t.crieSuaMiniPagePro} →
             </a>
-            <CompartilharMiniPage slug={slug} nome={nomeBusiness} idioma={idiomaVisitante}/>
+            <CompartilharPublico52 slug={slug} nome={nomeBusiness} idioma={idiomaVisitante} className="rodape-cta-action rodape-cta-share"/>
           </div>
         </footer>
         </div>

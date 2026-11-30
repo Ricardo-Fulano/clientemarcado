@@ -1,191 +1,71 @@
 'use client'
-import { useEffect, useRef, useState, type CSSProperties } from 'react'
+import { useCallback, useEffect, useId, useRef, useState, type CSSProperties } from 'react'
+import { createPortal } from 'react-dom'
 import { supabase } from '../lib/supabase'
+import { useIdiomaGlobal } from './IdiomaProviderGlobal'
+import { notificacoes51 } from '../lib/i18n-global/notificacoes-51'
+import type { Idioma } from '../lib/i18n-global/idiomas'
+import './notificacoes-51.css'
 
-type Notificacao = {
-  id: string
-  tipo: string
-  titulo: string
-  mensagem: string
-  link: string | null
-  lida: boolean
-  created_at: string
+type Notificacao = { id:string; tipo:string; titulo:string; mensagem:string; link:string|null; lida:boolean; created_at:string }
+type Erro = 'loadError' | 'saveError' | null
+const EVENTO = 'minipage:notificacoes-atualizadas'
+function Icon({name,size=20}:{name:'bell'|'close'|'check'|'calendar'|'arrow'|'refresh';size?:number}) {
+ const paths = {bell:<><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></>,close:<path d="m6 6 12 12M18 6 6 18"/>,check:<><path d="m3 12 4 4L17 6M11 16l10-10"/></>,calendar:<><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 10h18m-12 5 2 2 4-4"/></>,arrow:<path d="m9 18 6-6-6-6"/>,refresh:<><path d="M20 7v5h-5M4 17v-5h5"/><path d="M5 9a8 8 0 0 1 13-4l2 2M4 17l2 2a8 8 0 0 0 13-4"/></>}
+ return <svg aria-hidden="true" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">{paths[name]}</svg>
 }
-
-function tempoRelativo(iso: string) {
-  const agora = new Date()
-  const data = new Date(iso)
-  const diffMs = agora.getTime() - data.getTime()
-  const diffMin = Math.floor(diffMs / 60000)
-  if (diffMin < 1) return 'agora'
-  if (diffMin < 60) return `há ${diffMin} min`
-  const diffH = Math.floor(diffMin / 60)
-  if (diffH < 24) return `há ${diffH}h`
-  const diffD = Math.floor(diffH / 24)
-  if (diffD < 7) return `há ${diffD}d`
-  return data.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' })
+function tempo(iso:string,idioma:Idioma){
+ const data=new Date(iso); if(!Number.isFinite(data.getTime()))return notificacoes51[idioma].dateUnknown
+ const min=Math.max(0,Math.floor((Date.now()-data.getTime())/60000)); const r=new Intl.RelativeTimeFormat(idioma,{numeric:'always',style:'short'})
+ if(min<1)return notificacoes51[idioma].now
+ if(min<60)return r.format(-min,'minute')
+ if(min<1440)return r.format(-Math.floor(min/60),'hour')
+ if(min<10080)return r.format(-Math.floor(min/1440),'day')
+ return new Intl.DateTimeFormat(idioma,{day:'numeric',month:'short',...(data.getFullYear()!==new Date().getFullYear()?{year:'numeric'}:{})}).format(data)
 }
-
-export default function NotificacoesSino({ alinhamento = 'right' }: { alinhamento?: 'left' | 'right' }) {
-  const [aberto, setAberto] = useState(false)
-  const [notificacoes, setNotificacoes] = useState<Notificacao[]>([])
-  const [naoLidas, setNaoLidas] = useState(0)
-  const [loading, setLoading] = useState(false)
-  const ref = useRef<HTMLDivElement>(null)
-  // Posicao calculada em tela (position:fixed), pra escapar do overflow:hidden da sidebar
-  // (o dropdown antes usava position:absolute e ficava cortado, preso dentro da sidebar).
-  const [pos, setPos] = useState<{ top: number; left?: number; right?: number }>({ top: 0 })
-
-  function atualizarPosicao() {
-    if (!ref.current) return
-    const rect = ref.current.getBoundingClientRect()
-    if (alinhamento === 'left') {
-      setPos({ top: rect.bottom + 8, left: rect.left })
-    } else {
-      setPos({ top: rect.bottom + 8, right: Math.max(8, window.innerWidth - rect.right) })
-    }
-  }
-
-  function alternarAberto() {
-    setAberto(a => {
-      const proximo = !a
-      if (proximo) atualizarPosicao()
-      return proximo
-    })
-  }
-
-  async function carregar() {
-    const { data: { session } } = await supabase.auth.getSession()
-    const token = session?.access_token
-    if (!token) return
-    try {
-      const res = await fetch('/api/notificacoes', { headers: { Authorization: 'Bearer ' + token } })
-      const data = await res.json()
-      if (res.ok) {
-        setNotificacoes(data.notificacoes || [])
-        setNaoLidas(data.naoLidas || 0)
-      }
-    } catch (e) { console.warn('Erro ao carregar notificacoes:', e) }
-  }
-
-  useEffect(() => {
-    carregar()
-    const intervalo = setInterval(carregar, 60000) // atualiza a cada 1 min
-    return () => clearInterval(intervalo)
-  }, [])
-
-  useEffect(() => {
-    function fecharSeClicarFora(e: MouseEvent) {
-      if (ref.current && !ref.current.contains(e.target as Node)) setAberto(false)
-    }
-    document.addEventListener('mousedown', fecharSeClicarFora)
-    return () => document.removeEventListener('mousedown', fecharSeClicarFora)
-  }, [])
-
-  // Mantem o dropdown alinhado ao sino se a tela rolar/redimensionar enquanto estiver aberto
-  useEffect(() => {
-    if (!aberto) return
-    atualizarPosicao()
-    window.addEventListener('resize', atualizarPosicao)
-    window.addEventListener('scroll', atualizarPosicao, true)
-    return () => {
-      window.removeEventListener('resize', atualizarPosicao)
-      window.removeEventListener('scroll', atualizarPosicao, true)
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [aberto])
-
-  async function marcarLida(id: string) {
-    setNotificacoes(prev => prev.map(n => n.id === id ? { ...n, lida: true } : n))
-    setNaoLidas(prev => Math.max(0, prev - 1))
-    const { data: { session } } = await supabase.auth.getSession()
-    const token = session?.access_token
-    if (!token) return
-    try {
-      await fetch('/api/notificacoes/marcar-lida', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token },
-        body: JSON.stringify({ id }),
-      })
-    } catch (e) { console.warn('Erro ao marcar como lida:', e) }
-  }
-
-  async function marcarTodasLidas() {
-    setLoading(true)
-    setNotificacoes(prev => prev.map(n => ({ ...n, lida: true })))
-    setNaoLidas(0)
-    const { data: { session } } = await supabase.auth.getSession()
-    const token = session?.access_token
-    if (token) {
-      try {
-        await fetch('/api/notificacoes/marcar-todas-lidas', {
-          method: 'POST',
-          headers: { Authorization: 'Bearer ' + token },
-        })
-      } catch (e) { console.warn('Erro ao marcar todas como lidas:', e) }
-    }
-    setLoading(false)
-  }
-
-  function abrirNotificacao(n: Notificacao) {
-    if (!n.lida) marcarLida(n.id)
-    if (n.link) window.location.href = n.link
-    setAberto(false)
-  }
-
-  return (
-    <div ref={ref} style={{ position: 'relative' }}>
-      <button
-        onClick={alternarAberto}
-        aria-label="Notificações"
-        style={{ position: 'relative', width: '38px', height: '38px', borderRadius: '10px', background: 'rgba(24,16,27,.85)', border: '1px solid #2A1A2F', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#B8AAB8' }}
-      >
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-          <path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9" />
-          <path d="M10.3 21a1.94 1.94 0 0 0 3.4 0" />
-        </svg>
-        {naoLidas > 0 && (
-          <span style={{ position: 'absolute', top: '-4px', right: '-4px', minWidth: '17px', height: '17px', padding: '0 4px', borderRadius: '999px', background: 'linear-gradient(135deg,#EC4899,#D946EF)', color: '#fff', fontSize: '10px', fontWeight: 800, display: 'flex', alignItems: 'center', justifyContent: 'center', boxShadow: '0 0 0 2px #08060A' }}>
-            {naoLidas > 9 ? '9+' : naoLidas}
-          </span>
-        )}
-      </button>
-
-      {aberto && (
-        <div style={{ position: 'fixed', top: pos.top, ...(alinhamento === 'left' ? { left: pos.left } : { right: pos.right }), width: '340px', maxWidth: '90vw', maxHeight: '440px', overflowY: 'auto', background: '#18101B', border: '1.5px solid #2A1A2F', borderRadius: '16px', boxShadow: '0 20px 48px rgba(0,0,0,.45)', zIndex: 9999 } as CSSProperties}>
-          <div style={{ padding: '14px 16px', borderBottom: '1px solid #2A1A2F', display: 'flex', justifyContent: 'space-between', alignItems: 'center', position: 'sticky', top: 0, background: '#18101B', zIndex: 1 }}>
-            <p style={{ fontSize: '14px', fontWeight: 700, color: '#F8F4F7' }}>Notificações</p>
-            {naoLidas > 0 && (
-              <button onClick={marcarTodasLidas} disabled={loading} style={{ background: 'none', border: 'none', color: '#EC4899', fontSize: '12px', fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>
-                Marcar todas como lidas
-              </button>
-            )}
-          </div>
-
-          {notificacoes.length === 0 && (
-            <p style={{ padding: '28px 16px', textAlign: 'center' as const, fontSize: '13px', color: '#B8AAB8' }}>Nenhuma notificação por enquanto.</p>
-          )}
-
-          {notificacoes.length > 0 && naoLidas === 0 && (
-            <p style={{ padding: '10px 16px', textAlign: 'center' as const, fontSize: '12px', color: '#B8AAB8', borderBottom: '1px solid #2A1A2F' }}>Você está em dia. ✓</p>
-          )}
-
-          {notificacoes.map(n => (
-            <div
-              key={n.id}
-              onClick={() => abrirNotificacao(n)}
-              style={{ padding: '12px 16px', borderBottom: '1px solid rgba(255,255,255,.05)', cursor: 'pointer', background: n.lida ? 'transparent' : 'rgba(236,72,153,.05)', display: 'flex', gap: '10px', alignItems: 'flex-start' }}
-            >
-              {!n.lida && <span style={{ width: '7px', height: '7px', borderRadius: '50%', background: '#EC4899', flexShrink: 0, marginTop: '5px' }} />}
-              <div style={{ flex: 1, minWidth: 0 }}>
-                <p style={{ fontSize: '13px', fontWeight: n.lida ? 500 : 700, color: '#F8F4F7', marginBottom: '2px' }}>{n.titulo}</p>
-                <p style={{ fontSize: '12px', color: '#B8AAB8', lineHeight: 1.4, marginBottom: '3px' }}>{n.mensagem}</p>
-                <p style={{ fontSize: '11px', color: '#8B7A8B' }}>{tempoRelativo(n.created_at)}</p>
-              </div>
-            </div>
-          ))}
-        </div>
-      )}
-    </div>
-  )
+export default function NotificacoesSino({alinhamento='right'}:{alinhamento?:'left'|'right'}){
+ const {idioma}=useIdiomaGlobal();const t=notificacoes51[idioma];const id=useId()
+ const [montado,setMontado]=useState(false),[aberto,setAberto]=useState(false),[notificacoes,setNotificacoes]=useState<Notificacao[]>([]),[naoLidas,setNaoLidas]=useState(0),[filtro,setFiltro]=useState<'all'|'unread'>('all'),[carregando,setCarregando]=useState(true),[erro,setErro]=useState<Erro>(null),[ocupado,setOcupado]=useState(false)
+ const [pos,setPos]=useState({left:12,top:12})
+ const sino=useRef<HTMLButtonElement>(null),dialog=useRef<HTMLDialogElement>(null),ativo=useRef(false),mutacao=useRef(false),versao=useRef(0)
+ const carregar=useCallback(async()=>{
+  if(mutacao.current||!ativo.current)return
+  const atual=++versao.current
+  try{
+   const {data:{session}}=await supabase.auth.getSession();if(!session?.access_token)throw new Error('session')
+   const r=await fetch('/api/notificacoes',{headers:{Authorization:'Bearer '+session.access_token},cache:'no-store'});if(!r.ok)throw new Error('request')
+   const d=await r.json();if(!ativo.current||atual!==versao.current||mutacao.current)return
+   setNotificacoes(Array.isArray(d.notificacoes)?d.notificacoes:[]);setNaoLidas(typeof d.naoLidas==='number'?d.naoLidas:0);setErro(e=>e==='loadError'?null:e)
+  }catch{if(ativo.current&&atual===versao.current&&!mutacao.current)setErro('loadError')}
+  finally{if(ativo.current&&atual===versao.current&&!mutacao.current)setCarregando(false)}
+ },[])
+ useEffect(()=>{ativo.current=true;setMontado(true);void carregar();const timer=window.setInterval(()=>void carregar(),60000);const atualizar=()=>void carregar();window.addEventListener(EVENTO,atualizar);return()=>{ativo.current=false;++versao.current;window.clearInterval(timer);window.removeEventListener(EVENTO,atualizar)}},[carregar])
+ const posicionar=useCallback(()=>{const r=sino.current?.getBoundingClientRect();if(!r)return;const w=Math.min(420,window.innerWidth-24);const h=Math.min(540,window.innerHeight-24);const left=alinhamento==='left'?r.left:r.right-w;setPos({left:Math.max(12,Math.min(left,window.innerWidth-w-12)),top:Math.max(12,Math.min(r.bottom+10,window.innerHeight-h-12))})},[alinhamento])
+ function abrir(){if(!dialog.current||dialog.current.open)return;posicionar();setFiltro('all');setAberto(true);dialog.current.showModal();void carregar()}
+ function fechar(){dialog.current?.close();setAberto(false)}
+ useEffect(()=>{if(!aberto)return;posicionar();window.addEventListener('resize',posicionar);window.addEventListener('scroll',posicionar,true);return()=>{window.removeEventListener('resize',posicionar);window.removeEventListener('scroll',posicionar,true)}},[aberto,posicionar])
+ useEffect(()=>{if(!aberto)return;const anterior=document.body.style.overflow;document.body.style.overflow='hidden';return()=>{document.body.style.overflow=anterior}},[aberto])
+ async function marcar(n?:Notificacao){
+  if(mutacao.current)return false
+  if(n?.lida)return true
+  mutacao.current=true;++versao.current;setOcupado(true);setErro(null)
+  try{
+   const {data:{session}}=await supabase.auth.getSession();if(!session?.access_token)throw new Error('session')
+   const r=await fetch('/api/notificacoes/'+(n?'marcar-lida':'marcar-todas-lidas'),{method:'POST',headers:{Authorization:'Bearer '+session.access_token,...(n?{'Content-Type':'application/json'}:{})},...(n?{body:JSON.stringify({id:n.id})}:{})});if(!r.ok)throw new Error('request')
+   if(ativo.current){setNotificacoes(prev=>prev.map(x=>!n||x.id===n.id?{...x,lida:true}:x));setNaoLidas(prev=>n?Math.max(0,prev-1):0)}
+   return true
+  }catch{if(ativo.current)setErro('saveError');return false}
+  finally{mutacao.current=false;if(ativo.current){setOcupado(false);setCarregando(false);window.dispatchEvent(new Event(EVENTO))}}
+ }
+ async function selecionar(n:Notificacao){if(!(await marcar(n)))return;if(n.link){fechar();window.location.href=n.link}}
+ const lista=filtro==='unread'?notificacoes.filter(n=>!n.lida):notificacoes
+ return <><span className="mp51-trigger"><button ref={sino} type="button" className="mp51-bell" aria-label={`${t.title}${naoLidas?` (${naoLidas})`:''}`} aria-haspopup="dialog" aria-expanded={aberto} onClick={abrir}><Icon name="bell" size={19}/>{naoLidas>0&&<span className="mp51-badge" aria-hidden="true">{naoLidas>9?'9+':naoLidas}</span>}</button></span>
+ {montado&&createPortal(<dialog ref={dialog} className="mp51-dialog" aria-labelledby={id} style={{'--mp51-left':`${pos.left}px`,'--mp51-top':`${pos.top}px`} as CSSProperties} onClose={()=>{setAberto(false);sino.current?.focus({preventScroll:true})}} onClick={e=>{if(e.target===e.currentTarget){const r=e.currentTarget.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)fechar()}}}>
+  <div className="mp51-head"><span className="mp51-head-icon"><Icon name="bell"/></span><div className="mp51-heading"><h2 id={id}>{t.title}</h2><p>{t.unread}: {naoLidas}</p></div><button type="button" className="mp51-close" aria-label={t.close} onClick={fechar}><Icon name="close"/></button></div>
+  <div className="mp51-tools"><div className="mp51-filters" role="group" aria-label={t.title}><button type="button" aria-pressed={filtro==='all'} onClick={()=>setFiltro('all')}>{t.all}</button><button type="button" aria-pressed={filtro==='unread'} onClick={()=>setFiltro('unread')}>{t.unread}</button></div><button type="button" className="mp51-mark" disabled={ocupado||naoLidas===0} onClick={()=>void marcar()}><Icon name="check" size={17}/><span>{t.markAll}</span></button></div>
+  {erro&&<div className="mp51-error" role="alert">{t[erro]}{erro==='loadError'&&<button type="button" onClick={()=>void carregar()}>{t.retry}</button>}</div>}
+  <div className="mp51-list" aria-busy={carregando||ocupado}>
+   {carregando?<p className="mp51-empty" role="status">{t.loading}</p>:lista.length===0?!erro&&<div className="mp51-empty"><Icon name="bell" size={26}/><p>{filtro==='unread'?t.emptyUnread:t.empty}</p></div>:lista.map(n=><article key={n.id} className={`mp51-item${n.lida?'':' mp51-unread'}`}><button type="button" disabled={ocupado} className="mp51-item-main" onClick={()=>void selecionar(n)}><span className="mp51-item-icon"><Icon name={/agend|atendimento|realizado|cancel|reagend/i.test(n.tipo||'')?'calendar':'bell'} size={19}/></span><span className="mp51-item-text"><strong>{n.titulo}</strong><span className="mp51-message">{n.mensagem}</span><time dateTime={n.created_at}>{tempo(n.created_at,idioma)}</time></span>{n.link&&<span className="mp51-arrow"><Icon name="arrow" size={16}/></span>}</button>{!n.lida&&<button type="button" className="mp51-read-one" disabled={ocupado} title={t.markOne} aria-label={`${t.markOne}: ${n.titulo}`} onClick={()=>void marcar(n)}><span/></button>}</article>)}
+  </div><div className="mp51-footer">{t.recent}</div>
+ </dialog>,document.body)}</>
 }
