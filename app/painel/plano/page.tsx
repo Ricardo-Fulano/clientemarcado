@@ -8,13 +8,13 @@ import { inadimplencia26Extra, inadimplencia26Copy } from '../../lib/i18n-global
 import { planos46 } from '../../lib/i18n-global/planos-46'
 import { textoCheckout } from '../../lib/i18n-global/checkout-copy'
 import { consultarPrecoInternacionalUnico } from '../../lib/billing/stripe/catalogo-internacional-unico'
-import { normalizarPlano, obterNomePlano, obterLimiteProfissionais, obterLimiteCatalogos, type PlanoTipo } from '../../lib/planos'
+import { normalizarPlano, obterNomePlano, obterLimiteProfissionais, obterLimiteCatalogos, permiteFinanceiro, type PlanoTipo } from '../../lib/planos'
 import './premium-46.css'
 
 const WPP='5511941059063'
 const ORDER: PlanoTipo[]=['free','minipage','agenda','loja','essencial','equipe']
-type FeatureKey = 'freeFeature'|'basicLinks'|'basicStats'|'premium'|'media'|'leads'|'bookings'|'products'|'productStats'|'finance'|'team'
-const FEATURES: Record<PlanoTipo, readonly FeatureKey[]>={free:['freeFeature','basicLinks','basicStats'],minipage:['premium','media','leads'],agenda:['bookings'],loja:['products','productStats'],essencial:['finance'],equipe:['team']} as const
+type FeatureKey = 'freeFeature'|'basicLinks'|'basicStats'|'premium'|'media'|'analytics'|'leads'|'bookings'|'products'|'productStats'|'finance'|'team'
+const FEATURES: Record<PlanoTipo, readonly FeatureKey[]>={free:['freeFeature','basicLinks','basicStats'],minipage:['premium','media','analytics'],agenda:['bookings','finance'],loja:['products','productStats','leads'],essencial:[],equipe:['team']} as const
 const STATUS = {ativo:['active','good'],trial:['trial','neutral'],em_atraso:['overdue','warning'],bloqueado:['blocked','danger'],cancelado:['cancelled','danger'],aguardando_pagamento:['pending','warning']} as const
 const wpp=(msg:string)=>`https://wa.me/${WPP}?text=${encodeURIComponent(msg)}`
 type Cycle='mensal'|'anual'
@@ -64,6 +64,7 @@ export default function MeuPlano(){
   const status=perfil?STATUS[perfil.status_acesso as keyof typeof STATUS]:undefined
   const limit=plan?obterLimiteProfissionais(plan):0
   const catalogs=plan?obterLimiteCatalogos(plan):0
+  const finance=plan!==null&&permiteFinanceiro(plan)
   const late=plan==='free'&&perfil?.motivo_downgrade==='inadimplencia'
   const existing=!!(perfil?.primeiro_pagamento_confirmado||perfil?.gateway||perfil?.gateway_customer_id||perfil?.gateway_subscription_id||perfil?.mp_subscription_id)
   const canStart=plan==='free'&&!late&&!existing&&['ativo','aguardando_pagamento'].includes(perfil?.status_acesso)
@@ -89,6 +90,7 @@ export default function MeuPlano(){
             {plan!=='free'&&['mensal','anual'].includes(perfil.billing_cycle)&&<div><dt>{c.cycle}</dt><dd>{textoCheckout(idioma,perfil.billing_cycle==='anual'?33:32)}</dd></div>}
             {plan!=='free'&&perfil.plano_ativo_ate&&<div><dt>{c.until}</dt><dd>{date(perfil.plano_ativo_ate)}</dd></div>}
             <div><dt>{c.catalogs}</dt><dd>{catalogs===Infinity?c.unlimited:catalogs}</dd></div>
+            {finance&&<div><dt>{c.finance}</dt><dd><Link href="/painel/financeiro" style={{color:"#C9FA45"}}>{c.openFinance}</Link></dd></div>}
             {limit>0&&<div><dt>{c.professionals}</dt><dd>{count===null?`— / ${limit}`:`${count} ${c.of} ${limit}`}</dd></div>}
           </dl>
           {plan!=='free'&&<p className="mp46-muted">{c.priceUnknown}</p>}
@@ -103,8 +105,8 @@ export default function MeuPlano(){
             return <article className={`mp46-offer ${p===plan?'is-current':''} ${p===selected?'is-selected':''}`} key={p}>
               <div className="mp46-row"><h3>{obterNomePlano(p)}</h3>{p===selected&&p!==plan&&<small>{c.selected}</small>}</div>
               {p==='free'?<strong className="mp46-price">{c.free}</strong>:p==='equipe'?<span className="mp46-muted">{c.legacy}</span>:price?<div><strong className="mp46-price">{new Intl.NumberFormat(idioma,{style:'currency',currency:price.currency,currencyDisplay:'code'}).format(price.amountMinor/100)}</strong><p className="mp46-muted">{textoCheckout(idioma,cycle==='anual'?5:4)}</p></div>:<p className="mp46-muted">{market?textoCheckout(idioma,6):c.billingMarket}</p>}
-              {i>0&&<p className="mp46-muted">{c.includes} {obterNomePlano(ORDER[i-1])}</p>}
-              <ul className="mp46-features">{FEATURES[p].map(k=><li key={k}>{c[k]}</li>)}{obterLimiteProfissionais(p)>0&&<li>{c.limit}: {obterLimiteProfissionais(p)}</li>}</ul>
+              {i>0&&<p className="mp46-muted">{c.includes} {obterNomePlano(ORDER[i-1])}</p>}{p==='essencial'&&<p className="mp46-muted">{c.proPending}</p>}
+              <ul className="mp46-features">{FEATURES[p].map(k=><li key={k}>{c[k]}</li>)}{permiteFinanceiro(p)&&!FEATURES[p].includes("finance")&&<li>{c.finance}</li>}{obterLimiteProfissionais(p)>0&&<li>{c.upToProfessionals.replace("{n}",String(obterLimiteProfissionais(p)))}</li>}</ul>
               <div className="mp46-action">{action(p)}</div>
             </article>
           })}</div>

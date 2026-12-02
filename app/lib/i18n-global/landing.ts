@@ -757,6 +757,10 @@ const landing: Record<Exclude<Idioma, 'pt-BR'>, Record<string,string>> = {
 /** PT original e fallback seguro para novos textos ainda nao traduzidos. */
 const ajustes: Record<string, Record<string,string>> = {
   "en-US": {
+    "Financeiro de atendimentos": "Appointment finances",
+    "Agendamentos, financeiro de atendimentos e até 3 profissionais.": "Bookings, appointment finances and up to 3 professionals.",
+    "criadores, afiliados e negócios": "Creators, affiliates and businesses",
+    "Inclui todos os recursos do Loja. Diferenciais avançados da MiniPage 3.0 em desenvolvimento.": "Includes all Store features. Advanced MiniPage 3.0 features are in development.",
     "MiniPage Loja": "MiniPage Store",
     "quem vende e também recebe agendamentos": "Businesses that sell and accept bookings",
     "Catálogos, produtos, cursos e agendamento online para seu negócio.": "Catalogs, products, courses and online bookings for your business.",
@@ -772,6 +776,10 @@ const ajustes: Record<string, Record<string,string>> = {
     "Modelo": "Template"
   },
   "es-ES": {
+    "Financeiro de atendimentos": "Finanzas de citas",
+    "Agendamentos, financeiro de atendimentos e até 3 profissionais.": "Reservas, finanzas de citas y hasta 3 profesionales.",
+    "criadores, afiliados e negócios": "Creadores, afiliados y negocios",
+    "Inclui todos os recursos do Loja. Diferenciais avançados da MiniPage 3.0 em desenvolvimento.": "Incluye todas las funciones de Tienda. Las funciones avanzadas de MiniPage 3.0 están en desarrollo.",
     "MiniPage Loja": "MiniPage Tienda",
     "quem vende e também recebe agendamentos": "Negocios que venden y reciben reservas",
     "Catálogos, produtos, cursos e agendamento online para seu negócio.": "Catálogos, productos, cursos y reservas online para tu negocio.",
@@ -787,6 +795,10 @@ const ajustes: Record<string, Record<string,string>> = {
     "Modelo": "Modelo"
   },
   "fr-FR": {
+    "Financeiro de atendimentos": "Finances des prestations",
+    "Agendamentos, financeiro de atendimentos e até 3 profissionais.": "Rendez-vous, finances des prestations et jusqu’à 3 professionnels.",
+    "criadores, afiliados e negócios": "Créateurs, affiliés et entreprises",
+    "Inclui todos os recursos do Loja. Diferenciais avançados da MiniPage 3.0 em desenvolvimento.": "Inclut toutes les fonctions Boutique. Les fonctions avancées de MiniPage 3.0 sont en développement.",
     "MiniPage Loja": "MiniPage Boutique",
     "quem vende e também recebe agendamentos": "Entreprises qui vendent et prennent des réservations",
     "Catálogos, produtos, cursos e agendamento online para seu negócio.": "Catalogues, produits, cours et réservations en ligne pour votre activité.",
@@ -802,6 +814,10 @@ const ajustes: Record<string, Record<string,string>> = {
     "Modelo": "Modèle"
   },
   "de-DE": {
+    "Financeiro de atendimentos": "Leistungsfinanzen",
+    "Agendamentos, financeiro de atendimentos e até 3 profissionais.": "Termine, Leistungsfinanzen und bis zu 3 Fachkräfte.",
+    "criadores, afiliados e negócios": "Creator, Affiliates und Unternehmen",
+    "Inclui todos os recursos do Loja. Diferenciais avançados da MiniPage 3.0 em desenvolvimento.": "Enthält alle Shop-Funktionen. Erweiterte MiniPage-3.0-Funktionen sind in Entwicklung.",
     "MiniPage Loja": "MiniPage Shop",
     "quem vende e também recebe agendamentos": "Unternehmen mit Verkauf und Terminbuchung",
     "Catálogos, produtos, cursos e agendamento online para seu negócio.": "Kataloge, Produkte, Kurse und Online-Terminbuchung für dein Unternehmen.",
@@ -817,6 +833,10 @@ const ajustes: Record<string, Record<string,string>> = {
     "Modelo": "Vorlage"
   },
   "it-IT": {
+    "Financeiro de atendimentos": "Finanze degli appuntamenti",
+    "Agendamentos, financeiro de atendimentos e até 3 profissionais.": "Prenotazioni, finanze degli appuntamenti e fino a 3 professionisti.",
+    "criadores, afiliados e negócios": "Creator, affiliati e aziende",
+    "Inclui todos os recursos do Loja. Diferenciais avançados da MiniPage 3.0 em desenvolvimento.": "Include tutte le funzioni Negozio. Le funzioni avanzate di MiniPage 3.0 sono in sviluppo.",
     "MiniPage Loja": "MiniPage Negozio",
     "quem vende e também recebe agendamentos": "Attività che vendono e ricevono prenotazioni",
     "Catálogos, produtos, cursos e agendamento online para seu negócio.": "Cataloghi, prodotti, corsi e prenotazioni online per la tua attività.",

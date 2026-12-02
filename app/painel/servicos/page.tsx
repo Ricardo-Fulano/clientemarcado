@@ -1,7 +1,7 @@
 'use client'
 import { useEffect, useState } from 'react'
 import { supabase } from '../../lib/supabase'
-import { ehPlanoMiniPage, ehPlanoComGestao } from '../../lib/planos'
+import { ehPlanoMiniPage, permiteFinanceiro } from '../../lib/planos'
 import { Sparkles, Search, Plus, Pencil, Power, Trash2, Wallet } from 'lucide-react'
 import Link from 'next/link'
 import { useIdiomaGlobal } from '@/app/components/IdiomaProviderGlobal'
@@ -81,7 +81,7 @@ export default function Servicos(){
   const [fCat,setFCat]=useState('Beleza')
   const [fProfTipo,setFProfTipo]=useState<'todos'|'especificos'>('especificos')
   const [fProfIds,setFProfIds]=useState<string[]>([])
-  const financeiroCentral = !!perfil && ehPlanoComGestao(perfil.plano_tipo)
+  const financeiroCentral = !!perfil && permiteFinanceiro(perfil.plano_tipo)
   // Compatibilidade para contas legadas que nao possuem acesso ao Financeiro.
   // Resumo operacional: leitura direta dos agendamentos, sem criar recebimentos.
   const [finPeriodo,setFinPeriodo]=useState<'hoje'|'semana'|'mes'|'historico'>('hoje')
@@ -236,7 +236,7 @@ export default function Servicos(){
           <div style={{minHeight:'60vh',display:'flex',alignItems:'center',justifyContent:'center',padding:'24px'}}>
             <div style={{maxWidth:'460px',textAlign:'center',background:'radial-gradient(circle at top left,rgba(201,250,69,0.09),transparent 60%),linear-gradient(145deg,#17151E,#17151E)',border:'1.5px solid #302D38',borderRadius:'22px',padding:'44px 32px'}}>
               <p style={{fontSize:'19px',fontWeight:800,color:'#F8F4F7',marginBottom:'10px'}}>{tr("Este recurso está disponível no Plano Profissional.")}</p>
-              <p style={{fontSize:'14px',color:'#AAA6B3',lineHeight:1.6,marginBottom:'26px'}}>{tr("Sua MiniPage está ativa, mas agenda, clientes, financeiro e relatórios fazem parte de um plano com mais recursos.")}</p>
+              <p style={{fontSize:'14px',color:'#AAA6B3',lineHeight:1.6,marginBottom:'26px'}}>{tr("Sua MiniPage está ativa. Agendamento, serviços e Financeiro de atendimentos estão disponíveis a partir do plano Agenda.")}</p>
               <div style={{display:'flex',gap:'10px',justifyContent:'center',flexWrap:'wrap'}}>
                 <a href="/painel/plano" style={{background:'#C9FA45',color:'#101010',border:'1px solid rgba(255,255,255,.12)',borderRadius:'12px',padding:'12px 24px',fontSize:'14px',fontWeight:700,textDecoration:'none',display:'inline-block'}}>{tr("Ver planos")}</a>
                 <a href="/painel" style={{background:'rgba(24,16,27,.92)',color:'#F8F4F7',border:'1px solid rgba(201,250,69,0.22)',borderRadius:'12px',padding:'12px 24px',fontSize:'14px',fontWeight:600,textDecoration:'none',display:'inline-block'}}>{tr("Voltar ao início")}</a>

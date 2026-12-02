@@ -11,7 +11,7 @@ import BannerPagamentoSucesso from '../components/BannerPagamentoSucesso'
 import {diasCalendarioAtraso,dataBrasilia} from '../lib/inadimplencia'
 import AvisoPagamentoPendente, { SUPORTE_REGULARIZACAO } from '../components/AvisoPagamentoPendente'
 import BloqueioPorPlano from '../components/BloqueioPorPlano'
-import { normalizarPlano, ehPlanoComGestao, permiteAgenda, podeUsarProfissionais, ehPlanoFree, ehAguardandoPagamento, statusPermiteAcessoCompleto, statusPrecisaFinalizarCheckout, obterNomePlano, obterPrecoPlanoPorCiclo, normalizarBillingCycle, bloqueioPorRotaDoPainel } from '../lib/planos'
+import { normalizarPlano, permiteFinanceiro, permiteAgenda, podeUsarProfissionais, ehPlanoFree, ehAguardandoPagamento, statusPermiteAcessoCompleto, statusPrecisaFinalizarCheckout, obterNomePlano, obterPrecoPlanoPorCiclo, normalizarBillingCycle, bloqueioPorRotaDoPainel } from '../lib/planos'
 
 const G = 'linear-gradient(135deg,#3B82F6,#7C3AED)'
 // Nomes amigaveis pra mensagem de erro refletir o plano real da pessoa (antes ficava fixo
@@ -190,16 +190,17 @@ export default function PainelLayoutClient({ children }: { children: React.React
   // planos com gestao completa (Pro/Equipe) ou exclusivamente pro plano Equipe. Sempre via
   // funcoes centralizadas de app/lib/planos.ts - nunca comparacao solta tipo plano==='x'.
   const planoAtual = normalizarPlano(planoTipo)
-  // Agenda, Loja e Pro podem operar horarios/servicos. Financeiro e gestao administrativa
-  // continuam exclusivos de Pro/Equipe. Nao ampliar podeUsarProfissionais aqui:
-  // cadastros e logins de equipe exigem verificacao separada dos limites e da RLS.
+  // Agenda e superiores: horarios, servicos, profissionais e financeiro de atendimentos.
+  // Rotas antigas de orcamentos/cobrancas/relatorio redirecionam ao Financeiro.
+  // Clientes legado nao recebe permissao ampliada.
   const ROTAS_AGENDA = ['/painel/agendamentos', '/painel/servicos', '/painel/perfil/agenda']
-  const ROTAS_GESTAO = ['/painel/clientes', '/painel/orcamentos', '/painel/cobrancas', '/painel/financeiro', '/painel/relatorio']
+  const ROTAS_GESTAO = ['/painel/orcamentos', '/painel/cobrancas', '/painel/financeiro', '/painel/relatorio']
+  const clienteLegado = pathname === '/painel/clientes' || pathname.startsWith('/painel/clientes/')
   const ROTAS_PROFISSIONAIS = ['/painel/profissionais']
   const precisaAgenda = ROTAS_AGENDA.some(r => pathname === r || pathname.startsWith(r + '/'))
   const precisaGestao = ROTAS_GESTAO.some(r => pathname === r || pathname.startsWith(r + '/'))
   const precisaProfissionais = ROTAS_PROFISSIONAIS.some(r => pathname === r || pathname.startsWith(r + '/'))
-  const bloqueadoPorPlano = (precisaAgenda && !permiteAgenda(planoAtual)) || (precisaGestao && !ehPlanoComGestao(planoAtual)) || (precisaProfissionais && !podeUsarProfissionais(planoAtual))
+  const bloqueadoPorPlano = (precisaAgenda && !permiteAgenda(planoAtual)) || (precisaGestao && !permiteFinanceiro(planoTipo)) || (precisaProfissionais && !podeUsarProfissionais(planoAtual)) || (clienteLegado && planoAtual !== 'essencial' && planoAtual !== 'equipe')
   // Rotas dos modulos da pagina (albuns, cards, Spotify, destaques, videos, eventos, catalogo): barra a URL direta conforme o plano
   const bloqueioModulo = bloqueioPorRotaDoPainel(pathname, planoAtual)
 
@@ -279,8 +280,8 @@ export default function PainelLayoutClient({ children }: { children: React.React
   if (bloqueadoPorPlano) return (
     <BloqueioPorPlano
       permitido={false}
-      titulo={precisaAgenda ? 'Recurso disponível no MiniPage Agenda' : 'Recurso disponível no MiniPage Pro'}
-      descricao={precisaAgenda ? 'Agendamentos e serviços estão incluídos nos planos Agenda, Loja e Pro.' : 'Clientes e financeiro básico são recursos do MiniPage Pro.'}
+      titulo={clienteLegado ? ({'pt-BR':'Recurso legado','en-US':'Legacy feature','es-ES':'Función anterior','fr-FR':'Ancienne fonctionnalité','de-DE':'Alte Funktion','it-IT':'Funzione precedente'}[idioma]) : ({'pt-BR':'Recurso disponível no MiniPage Agenda','en-US':'Available with MiniPage Agenda','es-ES':'Disponible con MiniPage Agenda','fr-FR':'Disponible avec MiniPage Agenda','de-DE':'Verfügbar mit MiniPage Agenda','it-IT':'Disponibile con MiniPage Agenda'}[idioma])}
+      descricao={clienteLegado ? ({'pt-BR':'Use a agenda para organizar seus atendimentos.','en-US':'Use the calendar to organize appointments.','es-ES':'Usa la agenda para organizar tus citas.','fr-FR':'Utilisez l’agenda pour organiser vos rendez-vous.','de-DE':'Nutze den Kalender für deine Termine.','it-IT':'Usa l’agenda per organizzare gli appuntamenti.'}[idioma]) : ({'pt-BR':'Agendamentos, serviços, profissionais e Financeiro de atendimentos estão incluídos no Agenda e superiores.','en-US':'Bookings, services, professionals and appointment finances are included in Agenda and higher plans.','es-ES':'Reservas, servicios, profesionales y finanzas de citas están incluidos en Agenda y planes superiores.','fr-FR':'Rendez-vous, services, professionnels et finances des prestations sont inclus dès Agenda.','de-DE':'Termine, Leistungen, Fachkräfte und Leistungsfinanzen sind ab Agenda enthalten.','it-IT':'Prenotazioni, servizi, professionisti e finanze degli appuntamenti sono inclusi da Agenda.'}[idioma])}
     >
       {null}
     </BloqueioPorPlano>

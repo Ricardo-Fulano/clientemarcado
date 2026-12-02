@@ -8,7 +8,7 @@ import { useIdiomaGlobal } from './IdiomaProviderGlobal'
 import { inicioTexto } from '../lib/i18n-global/inicio-31'
 import NotificacoesSino from './NotificacoesSino'
 import InicioIcon from './InicioIcon'
-import { ehPlanoComGestao, permiteAgenda, podeUsarProfissionais } from '../lib/planos'
+import { permiteFinanceiro, permiteAgenda, podeUsarProfissionais } from '../lib/planos'
 // Navegação compartilhada pelo início e pelas páginas legadas; as permissões reais continuam no layout e no backend.
 const ADMIN_IDS=['618aedd1-f174-4419-b4b2-b81b8dd1c47e','f2203e3c-9d23-4635-9d14-b990b5198b8a']
 type Item={h:string,l:string,i:string,show?:boolean}
@@ -27,7 +27,7 @@ export default function InicioSidebar({nome,plano,profissional=false,legacy=fals
  const items: {title?:string; links:Item[]}[]=profissional?[{links:[{h:'/painel/minha-agenda',l:'Minha agenda',i:'calendar'},{h:'/painel/meu-desempenho',l:'Meu desempenho',i:'chart'},{h:'/painel/alterar-senha',l:'Alterar senha',i:'settings'}]}]:[
   {links:[{h:'/painel',l:'Início',i:'home'}]},
   {title:'MINHA MINIPAGE',links:[{h:'/painel/perfil',l:'Minha MiniPage',i:'edit'},{h:'/painel/cartao',l:'Meu cartão',i:'card'},{h:'/painel/desempenho',l:'Desempenho',i:'chart'},{h:'/painel/integracoes',l:'Integrações',i:'link'},{h:'/painel/vendas-externas',l:'Vendas externas',i:'bag'}]},
-  {title:'GESTÃO',links:[{h:'/painel/agendamentos',l:'Agenda',i:'calendar',show:permiteAgenda(plano)},{h:'/painel/financeiro',l:'Financeiro',i:'chart',show:ehPlanoComGestao(plano)},{h:'/painel/servicos',l:'Serviços',i:'settings',show:permiteAgenda(plano)},{h:'/painel/profissionais',l:'Profissionais',i:'users',show:podeUsarProfissionais(plano)}]},
+  {title:'GESTÃO',links:[{h:'/painel/agendamentos',l:'Agenda',i:'calendar',show:permiteAgenda(plano)},{h:'/painel/financeiro',l:'Financeiro',i:'chart',show:permiteFinanceiro(plano)},{h:'/painel/servicos',l:'Serviços',i:'settings',show:permiteAgenda(plano)},{h:'/painel/profissionais',l:'Profissionais',i:'users',show:podeUsarProfissionais(plano)}]},
   {title:'AFILIADOS',links:[{h:'/painel/afiliado',l:'Meu painel de afiliado',i:'users',show:afiliado}]},
   {title:'CONTA',links:[{h:'/painel/parceiros',l:'Parceiros',i:'users',show:admin},{h:'/painel/plano',l:'Meu plano',i:'card'},{h:'/painel/alterar-senha',l:'Conta e acesso',i:'settings'},{h:'/painel/suporte',l:'Suporte',i:'help'}]}
  ]
