@@ -1,0 +1,19 @@
+/* B105: scoped controls, no changes to existing grid or cards. */
+.mp89 .mp105-collections{display:grid;gap:8px;padding:12px;border:1px solid #37323e;border-radius:12px;background:#17151e;min-width:0}
+.mp89 .mp105-tools,.mp89-dialog .mp105-tools{display:flex;align-items:center;gap:8px;min-width:0;flex-wrap:wrap}
+.mp89 .mp105-tools input,.mp89 .mp105-tools select,.mp89-dialog .mp105-tools input,.mp89-dialog .mp105-tools select{flex:1;min-width:120px;max-width:100%;background:#0b0a10;border:1px solid #393540;border-radius:8px;color:inherit;padding:9px;font:inherit}
+.mp89 .mp105-tools .mp89-choice,.mp89-dialog .mp105-tools .mp89-choice{width:auto;min-height:36px;padding:8px;display:inline-flex;align-items:center;gap:5px}
+.mp89 .mp105-card-tools{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:4px}.mp89 .mp105-heart,.mp89 .mp105-folder{flex:1;min-width:0;min-height:34px;color:#d1cdd7;display:inline-flex;align-items:center;justify-content:center;gap:5px;border:1px solid #393540;border-radius:8px;padding:5px 7px;text-decoration:none}
+.mp89 .mp105-heart.is-saved{color:#c9fa45}.mp89 .mp105-folder-tag{display:flex;align-items:center;gap:4px;overflow-wrap:anywhere;color:#c9fa45}
+.mp89 .mp105-capture{align-self:flex-start;text-decoration:none;display:inline-flex;gap:6px;align-items:center}
+@media(max-width:440px){.mp89 .mp105-tools input,.mp89-dialog .mp105-tools input{min-width:100%;flex-basis:100%}.mp89 .mp105-heart,.mp89 .mp105-folder{min-width:32px}}
+
+/* B105A: private folders as independent tab and compact cards. */
+.mp89 .mp105-tabs button{display:inline-flex;align-items:center;gap:6px}
+.mp89 .mp105-folder-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,180px),1fr));gap:8px}
+.mp89 .mp105-folder-card{display:flex;align-items:center;gap:10px;text-align:left;min-width:0;min-height:62px;padding:12px;border:1px solid #393540;border-radius:10px;background:#0b0a10;color:inherit;font:inherit;cursor:pointer}
+.mp89 .mp105-folder-card svg,.mp89 .mp105-folder-current svg{color:#c9fa45;flex-shrink:0}
+.mp89 .mp105-folder-card span,.mp89 .mp105-folder-current{overflow-wrap:anywhere;min-width:0}
+.mp89 .mp105-folder-card:hover,.mp89 .mp105-folder-card:focus-visible{border-color:#c9fa45}
+.mp89 .mp105-folder-current{display:flex;align-items:center;gap:7px;flex:1}
+.mp89-dialog .mp105-tools .mp89-primary{width:100%}

@@ -714,12 +714,12 @@ const textos: Record<string,[string,string,string,string,string]> = {
     "Fachkräfte ab dem Agenda-Tarif verfügbar.",
     "Professionisti disponibili dal piano Agenda."
   ],
-  "Cadastre o responsável pelos agendamentos no plano Agenda, Loja ou Pro. Financeiro e gestão administrativa exigem outros recursos.": [
-    "Add the appointment manager with Agenda, Loja or Pro. Other features require suitable plans.",
-    "Registra al responsable con Agenda, Loja o Pro. Otras funciones requieren planes adecuados.",
-    "Ajoutez un responsable avec Agenda, Loja ou Pro. Les autres fonctions nécessitent un forfait adapté.",
-    "Fügen Sie eine zuständige Person mit Agenda, Loja oder Pro hinzu. Weitere Funktionen erfordern passende Tarife.",
-    "Aggiungi un responsabile con Agenda, Loja o Pro. Altre funzioni richiedono piani adeguati."
+  "Cadastre até 3 profissionais e use o Financeiro de atendimentos nos planos Agenda, Loja e Pro.": [
+    "Register up to 3 professionals and use appointment finances with Agenda, Loja and Pro.",
+    "Registra hasta 3 profesionales y usa las finanzas de citas con Agenda, Loja y Pro.",
+    "Ajoutez jusqu’à 3 professionnels et utilisez les finances des prestations avec Agenda, Loja et Pro.",
+    "Registriere bis zu 3 Fachkräfte und nutze die Leistungsfinanzen mit Agenda, Loja und Pro.",
+    "Registra fino a 3 professionisti e usa le finanze degli appuntamenti con Agenda, Loja e Pro."
   ],
   "Este recurso está disponível no Plano Profissional.": [
     "This feature requires an eligible plan.",
@@ -728,7 +728,7 @@ const textos: Record<string,[string,string,string,string,string]> = {
     "Diese Funktion erfordert einen geeigneten Tarif.",
     "Questa funzione richiede un piano compatibile."
   ],
-  "Sua MiniPage está ativa, mas agenda, clientes, financeiro e relatórios fazem parte de um plano com mais recursos.": [
+  "Sua MiniPage está ativa. Agendamento, serviços e Financeiro de atendimentos estão disponíveis a partir do plano Agenda.": [
     "Your MiniPage is active. Upgrade for scheduling features.",
     "Tu MiniPage está activa. Mejora tu plan para gestionar citas.",
     "Votre MiniPage est active. Changez de forfait pour gérer les rendez-vous.",

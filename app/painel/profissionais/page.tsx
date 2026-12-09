@@ -317,7 +317,7 @@ export default function Profissionais(){
   const ini=(nome||'P').charAt(0).toUpperCase()
   const planoAtual = String(perfil?.plano_tipo || 'free').toLowerCase().trim()
   const limitePlano = obterLimiteProfissionais(planoAtual)
-  const planoIndividual = planoAtual === 'agenda' || planoAtual === 'loja'
+  const planoIndividual = limitePlano === 1
   const noLimite = profs.length >= limitePlano
 
   if(loading)return(<div style={{minHeight:'100vh',background:'#0B0A10',display:'flex',alignItems:'center',justifyContent:'center',fontFamily:'system-ui'}}><p style={{color:'#AAA6B3',fontSize:'14px'}}>{tr("Carregando...")}</p></div>)
@@ -330,7 +330,7 @@ export default function Profissionais(){
           <div style={{minHeight:'60vh',display:'flex',alignItems:'center',justifyContent:'center',padding:'24px'}}>
             <div style={{maxWidth:'460px',textAlign:'center',background:'radial-gradient(circle at top left,rgba(201,250,69,0.09),transparent 60%),linear-gradient(145deg,#17151E,#17151E)',border:'1.5px solid #302D38',borderRadius:'22px',padding:'44px 32px'}}>
               <p style={{fontSize:'19px',fontWeight:800,color:'#F8F4F7',marginBottom:'10px'}}>{tr("Profissionais disponíveis a partir do Plano Agenda.")}</p>
-              <p style={{fontSize:'14px',color:'#AAA6B3',lineHeight:1.6,marginBottom:'26px'}}>{tr("Cadastre o responsável pelos agendamentos no plano Agenda, Loja ou Pro. Financeiro e gestão administrativa exigem outros recursos.")}</p>
+              <p style={{fontSize:'14px',color:'#AAA6B3',lineHeight:1.6,marginBottom:'26px'}}>{tr("Cadastre até 3 profissionais e use o Financeiro de atendimentos nos planos Agenda, Loja e Pro.")}</p>
               <div style={{display:'flex',gap:'10px',justifyContent:'center',flexWrap:'wrap'}}>
                 <a href="/painel/plano" style={{background:'#C9FA45',color:'#101010',border:'1px solid rgba(255,255,255,.12)',borderRadius:'12px',padding:'12px 24px',fontSize:'14px',fontWeight:700,textDecoration:'none',display:'inline-block'}}>{tr("Ver planos")}</a>
                 <a href="/painel" style={{background:'rgba(24,16,27,.92)',color:'#F8F4F7',border:'1px solid rgba(201,250,69,0.22)',borderRadius:'12px',padding:'12px 24px',fontSize:'14px',fontWeight:600,textDecoration:'none',display:'inline-block'}}>{tr("Voltar ao início")}</a>

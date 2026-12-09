@@ -1,5 +1,5 @@
 'use client'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { supabase } from '../../../lib/supabase'
 import Link from 'next/link'
 import { ArrowLeft, ArrowUp, ArrowDown, Pencil, Trash2 } from 'lucide-react'
@@ -11,6 +11,7 @@ import { useIdiomaGlobal } from '@/app/components/IdiomaProviderGlobal'
 import { catalogo39 } from '@/app/lib/i18n-global/catalogo-39'
 import { Preview39 } from './Preview39'
 import './catalogo-39.css'
+import {handoffId,handoffSuffix,handoffText} from '../../../lib/mp3/commerce-handoff'
 
 export default function ListaCatalogos(){
   const {idioma}=useIdiomaGlobal()
@@ -30,7 +31,11 @@ export default function ListaCatalogos(){
   const [subtituloForm,setSubtituloForm]=useState('')
   const [salvando,setSalvando]=useState(false)
 
-  useEffect(()=>{load()},[])
+  const [handoff,setHandoff]=useState<string|null>(null)
+  const [createFromCommerce,setCreateFromCommerce]=useState(false)
+  const createOpened=useRef(false)
+  useEffect(()=>{const id=handoffId(window.location.hash);setHandoff(id);setCreateFromCommerce(!!id&&new URLSearchParams(window.location.hash.slice(1)).get('newCatalog')==='1');load()},[])
+  useEffect(()=>{if(!carregando&&handoff&&createFromCommerce&&!createOpened.current&&podeUsarCatalogo(planoTipo)){createOpened.current=true;abrirNovo()}},[carregando,handoff,createFromCommerce,planoTipo])
 
   async function load(){
     const {data:{user}}=await supabase.auth.getUser()
@@ -99,7 +104,7 @@ export default function ListaCatalogos(){
       const payload={user_id:userId,titulo:tituloForm.trim(),subtitulo:subtituloForm.trim()||null,ativo:true,ordem:catalogos.length}
       const {data,error}=await supabase.from('pagina_catalogos').insert(payload).select().single()
       if(error){setMsg(t.error)}
-      else{setCatalogos(prev=>[...prev,data]);setMsg(t.created);fecharForm()}
+      else{setCatalogos(prev=>[...prev,data]);setMsg(t.created);fecharForm();if(handoff&&createFromCommerce&&data?.id){window.location.assign('/painel/perfil/catalogo/'+encodeURIComponent(data.id)+handoffSuffix(handoff));return}}
     } else {
       const payload={titulo:tituloForm.trim(),subtitulo:subtituloForm.trim()||null}
       const {error}=await supabase.from('pagina_catalogos').update(payload).eq('id',editando.id).eq('user_id',userId)
@@ -149,13 +154,14 @@ export default function ListaCatalogos(){
     <Link className="mp39-back" href="/painel/perfil"><ArrowLeft size={15}/>{t.profile}</Link>
     <header className="mp39-header"><h1>{t.page}</h1>{allowed&&<div className="mp39-row">{perfilPreview?.slug&&<a className="mp39-btn" href={'/'+encodeURIComponent(perfilPreview.slug)} target="_blank" rel="noopener noreferrer">{t.viewPage} ↗</a>}<button className="mp39-primary" disabled={busy||!!editando} onClick={abrirNovo}>+ {t.newSection}</button></div>}</header>
     {msg&&<div className="mp39-msg" role="status">{msg}</div>}
+    {allowed&&handoff&&<div className="mp39-card mp39-stack"><strong>{handoffText(idioma,'choose')}</strong><Link href="/painel/commerce">{handoffText(idioma,'back')}</Link></div>}
     {!allowed?<div className="mp39-card mp39-stack"><h2>{t.needPlan}</h2><p>{t.planDesc}</p><Link className="mp39-btn mp39-primary" href="/painel/plano">{t.upgrade}</Link></div>:<>
     {Number.isFinite(limite)&&<small>{catalogos.length} / {limite}</small>}
     <div className="mp39-tabs"><button aria-pressed={mode==='edit'} onClick={()=>setMode('edit')}>{t.editMode}</button><button aria-pressed={mode==='preview'} onClick={()=>setMode('preview')}>{t.viewMode}</button></div>
     <div className="mp39-grid" data-mode={mode}><div className="mp39-stack">
     {editando&&<div className="mp39-card mp39-stack"><div className="mp39-row"><h2 className="mp39-grow">{editando.novo?t.newSection:t.editSection}</h2><button className="mp39-icon" disabled={busy} aria-label={t.close} onClick={fecharForm}>×</button></div><div><label htmlFor="cat-title">{t.title}</label><input id="cat-title" value={tituloForm} autoFocus onChange={e=>setTituloForm(e.target.value)}/></div><details><summary>{t.optional}</summary><div><label htmlFor="cat-subtitle">{t.subtitle}</label><input id="cat-subtitle" value={subtituloForm} onChange={e=>setSubtituloForm(e.target.value)}/></div></details><div className="mp39-row mp39-actions"><button className="mp39-primary" disabled={busy} onClick={()=>runAction(salvarCatalogo)}>{salvando?t.saving:t.save}</button></div></div>}
     {!catalogos.length&&!editando&&<div className="mp39-card">{t.emptySections}</div>}
-    {catalogos.map((c,i)=><div className="mp39-card mp39-stack" key={c.id}><div className="mp39-cardhead"><div className="mp39-grow"><strong>{c.titulo}</strong>{c.subtitulo&&<div><small>{c.subtitulo}</small></div>}<small>{contagemItens[c.id]||0} · {t.products}</small></div><div className="mp39-controls"><div className="mp39-arrows"><button disabled={busy||!!editando||i===0} aria-label={t.up} onClick={()=>runAction(()=>mover(c.id,'up'))}><ArrowUp size={14}/></button><button disabled={busy||!!editando||i===catalogos.length-1} aria-label={t.down} onClick={()=>runAction(()=>mover(c.id,'down'))}><ArrowDown size={14}/></button></div><button className="mp39-switch" role="switch" aria-checked={!!c.ativo} aria-label={c.ativo?t.active:t.hidden} disabled={busy||!!editando} onClick={()=>runAction(()=>toggleAtivo(c))}><span/></button><button className="mp39-icon" disabled={busy||!!editando} aria-label={t.edit} title={t.edit} onClick={()=>abrirEditar(c)}><Pencil size={16}/></button><button className="mp39-icon" disabled={busy||!!editando} aria-label={t.delete} title={t.delete} onClick={()=>runAction(()=>excluirCatalogo(c))}><Trash2 size={16}/></button></div></div>{!editando&&!busy&&<Link className="mp39-btn" href={'/painel/perfil/catalogo/'+encodeURIComponent(c.id)}>{t.manage} ›</Link>}</div>)}
+    {catalogos.map((c,i)=><div className="mp39-card mp39-stack" key={c.id}><div className="mp39-cardhead"><div className="mp39-grow"><strong>{c.titulo}</strong>{c.subtitulo&&<div><small>{c.subtitulo}</small></div>}<small>{contagemItens[c.id]||0} · {t.products}</small></div><div className="mp39-controls"><div className="mp39-arrows"><button disabled={busy||!!editando||i===0} aria-label={t.up} onClick={()=>runAction(()=>mover(c.id,'up'))}><ArrowUp size={14}/></button><button disabled={busy||!!editando||i===catalogos.length-1} aria-label={t.down} onClick={()=>runAction(()=>mover(c.id,'down'))}><ArrowDown size={14}/></button></div><button className="mp39-switch" role="switch" aria-checked={!!c.ativo} aria-label={c.ativo?t.active:t.hidden} disabled={busy||!!editando} onClick={()=>runAction(()=>toggleAtivo(c))}><span/></button><button className="mp39-icon" disabled={busy||!!editando} aria-label={t.edit} title={t.edit} onClick={()=>abrirEditar(c)}><Pencil size={16}/></button><button className="mp39-icon" disabled={busy||!!editando} aria-label={t.delete} title={t.delete} onClick={()=>runAction(()=>excluirCatalogo(c))}><Trash2 size={16}/></button></div></div>{!editando&&!busy&&(handoff?<a className="mp39-btn" href={'/painel/perfil/catalogo/'+encodeURIComponent(c.id)+handoffSuffix(handoff)}>{handoffText(idioma,'mini')} ›</a>:<Link className="mp39-btn" href={'/painel/perfil/catalogo/'+encodeURIComponent(c.id)}>{t.manage} ›</Link>)}</div>)}
     </div><Preview39 perfil={perfilPreview} catalogos={preview.filter(c=>c.ativo).filter(c=>itensPreview.some(it=>it.catalogo_id===c.id&&it.ativo)).slice(0,limite)} itens={itensPreview} t={t} draft={!!editando}/></div></>}
   </div></main></div></div>
 }

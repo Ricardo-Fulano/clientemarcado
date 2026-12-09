@@ -1,0 +1,148 @@
+/* B89: a compact chronological opportunity stream. Scoped to this module. */
+.mp89,.mp89-dialog{--mp89-bg:#0B0A10;--mp89-card:#17151e;--mp89-violet:#21182D;--mp89-border:#302c39;--mp89-text:#f7f6fa;--mp89-muted:#b9b4c2;--mp89-accent:#C9FA45;box-sizing:border-box;color:var(--mp89-text);color-scheme:dark;font-family:inherit}
+.mp89{width:100%;max-width:880px;margin:0 auto;display:grid;gap:12px;min-width:0}
+.mp89 *,.mp89-dialog *{box-sizing:border-box;min-width:0}
+.mp89 h2{font-size:1.3rem;letter-spacing:-.025em;margin:0 0 3px;font-weight:700}
+.mp89 small,.mp89-dialog small{display:block;color:var(--mp89-muted);font-size:.78rem;line-height:1.45;overflow-wrap:anywhere}
+.mp89 button,.mp89 a,.mp89-dialog button,.mp89-dialog a{font:inherit;text-decoration:none;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:6px;color:var(--mp89-text);background:var(--mp89-violet);border:1px solid var(--mp89-border);border-radius:10px;padding:9px 12px;min-height:40px;font-size:.83rem;line-height:1.2;font-weight:550;text-align:center;overflow-wrap:anywhere}
+.mp89 button svg,.mp89 a svg,.mp89-dialog button svg,.mp89-dialog a svg{flex:none}
+.mp89 button:disabled,.mp89-dialog button:disabled{opacity:.48;cursor:not-allowed}
+.mp89 button:focus-visible,.mp89 a:focus-visible,.mp89 input:focus-visible,.mp89 textarea:focus-visible,.mp89 summary:focus-visible,.mp89-dialog button:focus-visible,.mp89-dialog a:focus-visible,.mp89-dialog input:focus-visible,.mp89-dialog textarea:focus-visible,.mp89-dialog summary:focus-visible{outline:2px solid var(--mp89-accent);outline-offset:2px}
+.mp89 input,.mp89 textarea,.mp89 select,.mp89-dialog input,.mp89-dialog textarea{display:block;width:100%;min-height:42px;border:1px solid var(--mp89-border);background:var(--mp89-bg);border-radius:10px;padding:10px 12px;color:var(--mp89-text);font:inherit;font-size:.9rem;outline:none;resize:vertical}
+.mp89 input::placeholder,.mp89 textarea::placeholder{color:#a9a3b3}
+.mp89 .mp89-primary,.mp89-dialog .mp89-primary{background:var(--mp89-accent);color:var(--mp89-bg);border-color:var(--mp89-accent);font-weight:720;min-height:43px}
+.mp89 .mp89-quiet,.mp89-dialog .mp89-quiet{background:transparent;border-color:transparent;color:var(--mp89-muted);padding:5px 7px;min-height:34px;font-size:.78rem}
+.mp89 .mp89-icon,.mp89-dialog .mp89-icon{background:transparent;border-color:transparent;border-radius:50%;padding:7px;width:40px;min-width:40px;height:40px;min-height:40px;color:var(--mp89-muted)}
+.mp89 .mp89-head,.mp89-dialog .mp89-head{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.mp89-compose{padding:10px;background:var(--mp89-card);border:1px solid var(--mp89-border);border-radius:16px;display:grid;gap:7px}
+.mp89-compose-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:end}
+.mp89-compose-row textarea{resize:none;max-height:108px;min-height:46px;line-height:1.4;padding-top:12px;padding-bottom:11px}
+.mp89 .mp89-send{min-height:46px;padding:0 13px}
+.mp89 .mp89-consent{font-size:.68rem;color:var(--mp89-muted);padding:0 3px}
+.mp89-compose-info{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:2px 3px}
+.mp89-compose-info>div{display:flex;align-items:center;gap:7px;flex-wrap:wrap}
+.mp89-compose-info strong{font-size:.84rem;font-weight:650;overflow-wrap:anywhere}
+.mp89-price-mini{color:var(--mp89-accent);font-weight:700;white-space:nowrap;font-size:.85rem}
+.mp89-adjust{display:grid;gap:8px;padding:9px 3px 3px;border-top:1px solid var(--mp89-border)}
+.mp89 label,.mp89-dialog label{display:grid;gap:4px;font-size:.78rem;color:var(--mp89-muted)}
+.mp89-pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+.mp89-search{display:flex;align-items:center;gap:4px;border:1px solid var(--mp89-border);background:var(--mp89-card);border-radius:12px;padding:3px 8px;color:var(--mp89-muted)}
+.mp89-search>svg{margin-left:5px;flex:none}
+.mp89-search input{flex:1;background:transparent;border:0;padding:8px;min-height:39px}
+.mp89-search .mp89-icon{width:34px;min-width:34px;height:34px;min-height:34px}
+.mp89-cats{display:flex;gap:7px;overflow-x:auto;scrollbar-width:thin;padding:2px 0 6px;overscroll-behavior-x:contain}
+.mp89-cats button{flex:none;white-space:nowrap;min-height:34px;border-radius:999px;padding:7px 13px;background:var(--mp89-card);font-size:.8rem;color:var(--mp89-muted)}
+.mp89-cats button[aria-pressed=true]{background:var(--mp89-accent);color:var(--mp89-bg);border-color:var(--mp89-accent);font-weight:720}
+.mp89-feed,.mp89-entry{display:grid;gap:9px}
+.mp89-day{display:flex;align-items:center;justify-content:center;gap:10px;margin:7px 0 1px;font-size:.7rem;color:var(--mp89-muted)}
+.mp89-day::before,.mp89-day::after{content:'';height:1px;background:var(--mp89-border);flex:1}
+.mp89-day span{background:var(--mp89-violet);padding:4px 11px;border-radius:99px}
+.mp89-card{display:grid;gap:10px;padding:13px 15px;background:var(--mp89-card);border:1px solid var(--mp89-border);border-radius:16px}
+.mp89-meta{display:flex;align-items:center;gap:8px;color:var(--mp89-muted);font-size:.73rem}
+.mp89-meta>span:first-child{color:var(--mp89-accent);font-weight:550;overflow-wrap:anywhere}
+.mp89-time{margin-left:auto;white-space:nowrap}
+.mp89-menu{position:relative;flex:none}
+.mp89-menu summary{cursor:pointer;list-style:none;display:grid;place-items:center;width:32px;height:30px;border-radius:8px;color:var(--mp89-muted)}
+.mp89-menu summary::-webkit-details-marker{display:none}
+.mp89-menu[open] summary{background:var(--mp89-violet)}
+.mp89-menu>div{position:absolute;right:0;top:100%;z-index:10;background:#211d2a;border:1px solid var(--mp89-border);padding:4px;border-radius:10px;min-width:150px;width:max-content;max-width:230px;display:grid;box-shadow:0 8px 24px #0008}
+.mp89-menu>div>button{justify-content:flex-start;text-align:left;background:transparent;border:0;padding:8px 10px;font-size:.76rem;min-height:36px}
+.mp89-offer{display:flex;align-items:flex-start;gap:13px}
+.mp89-thumb{display:block;width:clamp(86px,19vw,132px);aspect-ratio:1;object-fit:contain;flex:none;border-radius:10px;background:#24212c}
+.mp89-thumb[hidden]{display:none}
+.mp89-offer-data{flex:1;display:grid;gap:6px}
+.mp89-name{font-size:.98rem;line-height:1.4;font-weight:650;overflow-wrap:anywhere}
+.mp89-prices{display:flex;align-items:baseline;flex-wrap:wrap;gap:6px 9px}
+.mp89-price{font-size:1.48rem;letter-spacing:-.035em;line-height:1.1;color:var(--mp89-accent);font-weight:750;white-space:nowrap}
+.mp89-prices del{color:var(--mp89-muted);font-size:.79rem;white-space:nowrap}
+.mp89-discount{color:var(--mp89-accent)!important;font-size:.7rem!important;font-weight:650;white-space:nowrap}
+.mp89-actions{display:flex;align-items:center;justify-content:space-between;gap:7px;flex-wrap:wrap;border-top:1px solid #ffffff0d;padding-top:8px}
+.mp89-actions .mp89-primary{min-height:38px;font-size:.8rem;padding:8px 12px}
+.mp89-past .mp89-price{color:#b9b4c2}.mp89-past .mp89-discount{color:#b9b4c2!important}.mp89-past .mp89-meta>span:first-child{color:var(--mp89-muted)}
+.mp89-old{font-weight:550}.mp89-empty{display:grid;gap:8px;place-items:center;text-align:center;padding:30px 12px;background:var(--mp89-card);border:1px solid var(--mp89-border);border-radius:14px;color:var(--mp89-muted);font-size:.88rem}
+.mp89 .mp89-load{margin:1px auto 0;padding-inline:24px}
+.mp89-status{margin:0;font-size:.8rem;color:var(--mp89-muted);overflow-wrap:anywhere}
+.mp89-dialog{position:fixed;inset:0;margin:auto;width:min(440px,calc(100% - 28px));max-width:calc(100% - 28px);max-height:calc(100dvh - 28px);padding:0;overflow:auto;overscroll-behavior:contain;background:var(--mp89-card);border:1px solid var(--mp89-border);border-radius:22px;box-shadow:0 22px 80px #0009}
+.mp89-dialog::backdrop{background:#000b;backdrop-filter:blur(3px)}
+.mp89-sheet{display:grid;gap:12px;padding:15px 17px;min-width:0}
+.mp89-sheet>header{border-bottom:1px solid var(--mp89-border);padding-bottom:6px}
+.mp89-sheet>header>strong{font-size:1rem;font-weight:650}
+.mp89-dialog-product{display:grid;gap:5px;overflow-wrap:anywhere;font-size:.88rem;line-height:1.4}
+.mp89-returned,.mp89-manual-row{display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap}
+.mp89-returned strong{color:var(--mp89-accent);font-size:.83rem}
+.mp89-manual-row>*{flex:1 1 130px}
+.mp89-coupon{border-top:1px solid var(--mp89-border);border-bottom:1px solid var(--mp89-border);padding:3px 0}
+.mp89-coupon summary{display:flex;align-items:center;gap:8px;cursor:pointer;list-style:none;color:var(--mp89-muted);min-height:38px;font-size:.82rem}
+.mp89-coupon summary::-webkit-details-marker{display:none}
+.mp89-coupon summary svg:last-child{margin-left:auto}
+.mp89-coupon[open] summary svg:last-child{transform:rotate(180deg)}
+.mp89-coupon[open] label{padding-bottom:8px}
+.mp89-dialog .mp89-coupon-summary{display:flex;align-items:center;gap:6px;color:var(--mp89-accent)}
+.mp89-converting{display:flex;align-items:center;gap:9px;padding:10px 0;font-size:.87rem;color:var(--mp89-muted)}
+.mp89-spinner{width:19px;height:19px;border:2px solid var(--mp89-border);border-top-color:var(--mp89-accent);border-radius:50%;animation:mp89-spin .8s linear infinite;flex:none}
+@keyframes mp89-spin{to{transform:rotate(360deg)}}
+.mp89-share-compact{display:grid;gap:8px}
+.mp89-destinations{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.mp89-dialog .mp89-destinations a{display:flex;flex-direction:column;gap:6px;min-height:67px;font-size:.76rem;padding:7px 4px}
+.mp89-destinations .mp3-share-brand{width:25px;height:25px}
+.mp89-edit-link{justify-self:center}.mp89-dialog .mp89-technical{font-size:.72rem}
+@media(max-width:600px){.mp89{gap:10px}.mp89-card{padding:11px 12px;gap:8px}.mp89-compose{padding:9px}.mp89-send span{display:none}.mp89 .mp89-send{width:46px;padding:0}.mp89-compose-info{align-items:flex-start}.mp89-compose-info>div{gap:4px}.mp89-search button[type=submit]{padding-inline:5px}.mp89-name{font-size:.91rem}.mp89-price{font-size:1.36rem}.mp89-actions .mp89-quiet{font-size:.73rem;padding-left:0}.mp89-actions .mp89-primary{font-size:.76rem}.mp89-dialog{inset:auto 0 0;margin:0;width:100%;max-width:100%;max-height:94dvh;border-radius:22px 22px 0 0}.mp89-sheet{padding:12px 14px calc(15px + env(safe-area-inset-bottom,0px))}}
+@media(prefers-reduced-motion:reduce){.mp89-spinner{animation:none}}
+
+/* B90: previews resemble messages, with no gallery or import form. */
+.mp90-settings{border:1px solid var(--mp89-border);border-radius:14px;padding:12px;background:var(--mp89-card)}
+.mp90-settings summary{cursor:pointer;font-size:.9rem;font-weight:650}.mp90-settings>small{margin-top:9px}.mp90-stores{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:12px}.mp90-store{padding:12px;border:1px solid var(--mp89-border);border-radius:11px;background:var(--mp89-bg)}.mp90-store summary small{margin-top:4px;font-weight:400}.mp90-store form{display:grid;gap:8px;padding-top:10px}.mp90-store label{font-size:.75rem}.mp90-settings-actions{display:flex;gap:6px}.mp89 .mp90-image-link{padding:0;min-height:0;display:block;background:transparent;border:0;flex:none;width:min(100%,280px);margin:auto}.mp89 .mp90-image-link .mp89-thumb{width:100%;height:auto;max-height:280px;object-fit:contain}.mp89 .mp89-offer{display:grid;gap:10px}.mp89 .mp89-card{max-width:560px;width:100%;margin:0 auto}.mp89 .mp89-entry{width:100%}@media(max-width:580px){.mp90-stores{grid-template-columns:1fr}.mp89 .mp90-image-link{width:min(100%,260px)}}
+
+/* B91 — selected pills remain outlined despite global dashboard button styles. */
+.mp89 .mp89-cats button[aria-pressed="true"],.mp89 .mp89-cats button[aria-pressed="true"]:hover,.mp89-dialog .mp89-choice-selected{background:#17151e!important;border:1px solid #C9FA45!important;color:#C9FA45!important;-webkit-text-fill-color:#C9FA45!important;box-shadow:none!important}
+.mp89 .mp89-cats button[aria-pressed="false"]{color:#f7f6fa!important;-webkit-text-fill-color:#f7f6fa!important}
+.mp89 .mp89-compose-row{align-items:center}
+.mp89 .mp89-compose-row textarea{height:42px!important;min-height:42px!important;max-height:42px!important;resize:none!important;overflow:auto;white-space:pre;line-height:20px;padding:10px 12px;scrollbar-width:none}
+.mp89 .mp89-send{height:42px;min-height:42px}
+.mp89 .mp89-consent{font-size:.68rem}
+.mp89 .mp89-card{max-width:100%;width:100%}
+.mp89 .mp90-image-link{width:min(100%,320px);margin:0 auto}
+.mp89 .mp90-image-link .mp89-thumb{max-height:320px;object-fit:contain}
+.mp89-dialog .mp91-manual{display:block;border:1px solid var(--mp89-border);border-radius:10px;padding:10px;font-size:.82rem}
+.mp89-dialog .mp91-manual summary{cursor:pointer;color:var(--mp89-text)}
+.mp89-dialog .mp91-manual[open] label{margin:10px 0}
+.mp89-dialog .mp89-choice{background:transparent;color:var(--mp89-text)}
+.mp89-dialog .mp89-primary{color:#0B0A10!important;-webkit-text-fill-color:#0B0A10!important}
+
+/* B92: one compact preview in the existing dialog, never a gallery. */
+.mp89-dialog .mp92-preview-image{display:block;width:100%;max-height:160px;object-fit:contain;border-radius:9px;background:#0B0A10}
+.mp89-dialog .mp92-preview-image[hidden]{display:none}
+
+/* B96: use available panel width, never viewport width alone. Mobile single-column is unchanged. */
+.mp89{container-type:inline-size;max-width:1240px}
+.mp89 .mp96-grid{grid-template-columns:minmax(0,1fr);align-items:stretch}
+.mp89 .mp96-day{grid-column:1/-1}
+.mp89 .mp96-grid .mp89-entry{min-width:0;align-content:stretch}
+.mp89 .mp96-grid .mp89-card{min-width:0;grid-template-rows:auto 1fr auto}
+.mp89 .mp96-share-icon{border:1px solid var(--mp89-border);border-radius:10px;color:var(--mp89-text);flex:none;min-width:36px;min-height:36px}
+.mp89 .mp96-feed-action{border:1px solid var(--mp89-border);border-radius:10px;min-height:36px;padding:6px 9px}
+.mp89-dialog .mp96-copy-panel{display:grid;gap:7px}
+.mp89-dialog .mp96-copy-panel textarea{min-height:95px;max-height:145px;resize:vertical;font-size:.84rem;line-height:1.4}
+@container (min-width:650px){
+ .mp89 .mp96-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+ .mp89 .mp96-grid .mp90-image-link{width:100%;max-width:100%;height:190px;display:grid;place-items:center}
+ .mp89 .mp96-grid .mp90-image-link .mp89-thumb{height:190px;width:100%;max-height:190px;object-fit:contain}
+ .mp89 .mp96-grid .mp89-name{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+ .mp89 .mp96-grid .mp89-actions{align-self:end;justify-content:flex-start}
+ .mp89 .mp96-grid .mp89-price{font-size:1.35rem}
+}
+@container (min-width:1060px){.mp89 .mp96-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+
+/* B97: scoped Share dialog; offer grid and capture layout unchanged. */
+.mp89-dialog .mp97-destinations{display:grid;gap:7px;padding-top:8px;border-top:1px solid var(--mp89-border)}
+.mp89-dialog .mp97-option{display:flex;align-items:center;gap:10px;min-height:36px;padding:7px 9px;border:1px solid var(--mp89-border);border-radius:9px;color:var(--mp89-text);cursor:pointer;font-size:.84rem}
+.mp89-dialog .mp97-option:has(input:checked){border-color:var(--mp89-accent);color:var(--mp89-accent)}
+.mp89-dialog .mp97-option input[type=checkbox]{display:inline-block;width:17px;height:17px;min-height:0;padding:0;margin:0;accent-color:var(--mp89-accent);flex:none;appearance:auto}
+.mp89-dialog .mp97-option input[type=checkbox]:focus-visible{outline:2px solid var(--mp89-accent);outline-offset:3px}
+.mp89-dialog .mp97-destinations select{width:100%;min-height:38px;border:1px solid var(--mp89-border);border-radius:9px;background:var(--mp89-bg);color:var(--mp89-text);font:inherit;padding:7px}
+.mp89-dialog .mp97-note{display:grid;gap:4px}
+.mp89-dialog textarea[data-b97-copy]{min-height:90px;resize:vertical;font-size:.84rem}
+
+/* B98: compact, visible removal for own publications; keep existing responsive grid. */
+.mp89 .mp98-delete{flex:none;width:32px;height:30px;min-height:30px;color:var(--mp89-muted);background:transparent;border:1px solid transparent;border-radius:8px;padding:0;display:grid;place-items:center}
+.mp89 .mp98-delete:hover,.mp89 .mp98-delete:focus-visible{color:#f0a3a3;border-color:var(--mp89-border)}

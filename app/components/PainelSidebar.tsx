@@ -1,6 +1,7 @@
 'use client'
 import { useEffect, useState } from 'react'
 import { supabase } from '../lib/supabase'
+import {readUi} from '../lib/mp3/ui-read'
 import { useIdiomaGlobal } from './IdiomaProviderGlobal'
 import { inicioTexto } from '../lib/i18n-global/inicio-31'
 import InicioSidebar from './InicioSidebar'
@@ -25,13 +26,13 @@ export default function PainelSidebar({ nome = '' }: Props) {
         if (error || !user) throw error || new Error('Sessão indisponível')
         const { data: { session } } = await supabase.auth.getSession()
         const token = session?.access_token
-        if (!token) throw new Error('Sessão indisponível')
+        if (!token || session?.user.id!==user.id) throw new Error('Sessão indisponível')
         const { data: perfil, error: erroPerfil } = await supabase.from('perfis').select('plano_tipo,nome_negocio').eq('user_id', user.id).maybeSingle()
         if (erroPerfil) throw erroPerfil
         let profissional = false
         let nomeProfissional = ''
         try {
-          const res = await fetch('/api/equipe/meu-vinculo', { headers: { Authorization: 'Bearer ' + token } })
+          const res = await readUi('team',token)
           const vinculo = await res.json()
           profissional = res.ok && vinculo?.role === 'profissional' && Boolean(vinculo?.ativo)
           if (profissional) nomeProfissional = vinculo.nome_profissional || ''

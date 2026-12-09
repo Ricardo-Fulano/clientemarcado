@@ -23,9 +23,9 @@ const conteudos:Record<string,Copy> = {
  objectiveNames:['Começar de graça','Divulgar meu trabalho e conteúdos','Divulgar e receber agendamentos','Divulgar, vender e agendar','Gerenciar tudo em um único painel'],
  plans:{free:{name:'Free',inheritance:'Comece gratuitamente',details:'Comece com foto, biografia, redes sociais, até 5 links e temas básicos — gratuitamente.'},
  minipage:{name:'MiniPage',inheritance:'Tudo do Free +',details:'Tudo do Free + capa, vídeos, destaques, Spotify, links ilimitados e personalização profissional.'},
- agenda:{name:'MiniPage Agenda',inheritance:'Tudo do MiniPage +',details:'Tudo do MiniPage + agendamento online, serviços, gestão de horários e um responsável pelos atendimentos.'},
+ agenda:{name:'MiniPage Agenda',inheritance:'Tudo do MiniPage +',details:'Tudo do MiniPage, com agendamentos, serviços, Financeiro de atendimentos e até 3 profissionais.'},
  loja:{name:'MiniPage Loja',inheritance:'Tudo do Agenda +',details:'Tudo do Agenda + catálogos de produtos e cursos, preços e links de compra externos.'},
- essencial:{name:'MiniPage Pro',inheritance:'Tudo do Loja +',details:'Tudo do Loja + gestão de clientes, financeiro, cobranças e relatórios em um único painel.'}}
+ essencial:{name:'MiniPage Pro',inheritance:'Tudo do Loja',details:'Inclui todos os recursos do Loja. Diferenciais avançados da MiniPage 3.0 em desenvolvimento.'}}
 },
 'en-US':{
  continueFree:"Continue with Free — no charge",continueCurrent:"Continue with my current plan",
@@ -35,9 +35,9 @@ const conteudos:Record<string,Copy> = {
  objectiveNames:['Start for free','Showcase my work and content','Promote my work and accept bookings','Showcase products, sell and take bookings','Manage everything in one dashboard'],
  plans:{free:{name:'Free',inheritance:'Start for free',details:'Get started at no cost with a photo, bio, social profiles, up to five links and basic themes.'},
  minipage:{name:'MiniPage',inheritance:'Everything in Free +',details:'Everything in Free + cover, videos, highlights, Spotify, unlimited links and professional customization.'},
- agenda:{name:'MiniPage Agenda',inheritance:'Everything in MiniPage +',details:'Everything in MiniPage + online bookings, services, schedule management and one service professional.'},
+ agenda:{name:'MiniPage Agenda',inheritance:'Everything in MiniPage +',details:'Everything in MiniPage, plus bookings, services, appointment finances and up to 3 professionals.'},
  loja:{name:'MiniPage Store',inheritance:'Everything in Agenda +',details:'Everything in Agenda + product and course catalogs, prices and links to external checkout pages.'},
- essencial:{name:'MiniPage Pro',inheritance:'Everything in Store +',details:'Everything in Store + customer management, finances, billing and reports in one dashboard.'}}
+ essencial:{name:'MiniPage Pro',inheritance:'Everything in Store',details:'Includes all Store features. Advanced MiniPage 3.0 features are in development.'}}
 },
 'es-ES':{
  continueFree:"Continuar con Free — sin cobro",continueCurrent:"Continuar con mi plan actual",
@@ -47,9 +47,9 @@ const conteudos:Record<string,Copy> = {
  objectiveNames:['Empezar gratis','Mostrar mi trabajo y contenido','Promocionarme y recibir reservas','Mostrar productos, vender y recibir reservas','Gestionar todo en un solo panel'],
  plans:{free:{name:'Free',inheritance:'Empieza gratis',details:'Empieza gratis con foto, biografía, redes sociales, hasta cinco enlaces y temas básicos.'},
  minipage:{name:'MiniPage',inheritance:'Todo Free +',details:'Todo Free + portada, vídeos, destacados, Spotify, enlaces ilimitados y personalización profesional.'},
- agenda:{name:'MiniPage Agenda',inheritance:'Todo MiniPage +',details:'Todo MiniPage + reservas online, servicios, gestión de horarios y un profesional responsable.'},
+ agenda:{name:'MiniPage Agenda',inheritance:'Todo MiniPage +',details:'Todo MiniPage, más reservas, servicios, finanzas de citas y hasta 3 profesionales.'},
  loja:{name:'MiniPage Tienda',inheritance:'Todo Agenda +',details:'Todo Agenda + catálogos de productos y cursos, precios y enlaces a pagos externos.'},
- essencial:{name:'MiniPage Pro',inheritance:'Todo Tienda +',details:'Todo Tienda + gestión de clientes, finanzas, cobros e informes en un único panel.'}}
+ essencial:{name:'MiniPage Pro',inheritance:'Todo Tienda',details:'Incluye todas las funciones de Tienda. Las funciones avanzadas de MiniPage 3.0 están en desarrollo.'}}
 },
 'fr-FR':{
  continueFree:"Continuer avec Free — sans frais",continueCurrent:"Continuer avec ma formule actuelle",
@@ -59,9 +59,9 @@ const conteudos:Record<string,Copy> = {
  objectiveNames:['Commencer gratuitement','Présenter mon travail et mes contenus','Présenter mon activité et prendre des rendez-vous','Vendre, présenter des produits et gérer les rendez-vous','Tout gérer depuis un seul tableau de bord'],
  plans:{free:{name:'Free',inheritance:'Démarrez gratuitement',details:'Commencez sans frais avec photo, bio, réseaux sociaux, jusqu’à cinq liens et thèmes de base.'},
  minipage:{name:'MiniPage',inheritance:'Tout Free +',details:'Tout Free + couverture, vidéos, contenus à la une, Spotify, liens illimités et personnalisation professionnelle.'},
- agenda:{name:'MiniPage Agenda',inheritance:'Tout MiniPage +',details:'Tout MiniPage + réservations en ligne, services, gestion des horaires et un professionnel.'},
+ agenda:{name:'MiniPage Agenda',inheritance:'Tout MiniPage +',details:'Tout MiniPage, plus rendez-vous, services, finances des prestations et jusqu’à 3 professionnels.'},
  loja:{name:'MiniPage Boutique',inheritance:'Tout Agenda +',details:'Tout Agenda + catalogues de produits et de cours, prix et liens vers des paiements externes.'},
- essencial:{name:'MiniPage Pro',inheritance:'Tout Boutique +',details:'Tout Boutique + gestion des clients, finances, facturation et rapports dans un même espace.'}}
+ essencial:{name:'MiniPage Pro',inheritance:'Tout Boutique',details:'Inclut toutes les fonctions Boutique. Les fonctions avancées de MiniPage 3.0 sont en développement.'}}
 },
 'de-DE':{
  continueFree:"Mit Free fortfahren — kostenlos",continueCurrent:"Mit meinem aktuellen Tarif fortfahren",
@@ -71,9 +71,9 @@ const conteudos:Record<string,Copy> = {
  objectiveNames:['Kostenlos starten','Meine Arbeit und Inhalte präsentieren','Meine Arbeit zeigen und Termine annehmen','Produkte präsentieren, verkaufen und Termine annehmen','Alles in einem Dashboard verwalten'],
  plans:{free:{name:'Free',inheritance:'Kostenlos beginnen',details:'Kostenlos starten mit Foto, Bio, sozialen Netzwerken, bis zu fünf Links und Basisthemes.'},
  minipage:{name:'MiniPage',inheritance:'Alles aus Free +',details:'Alles aus Free + Titelbild, Videos, Highlights, Spotify, unbegrenzte Links und professionelle Gestaltung.'},
- agenda:{name:'MiniPage Agenda',inheritance:'Alles aus MiniPage +',details:'Alles aus MiniPage + Online-Buchungen, Leistungen, Terminverwaltung und eine zuständige Fachkraft.'},
+ agenda:{name:'MiniPage Agenda',inheritance:'Alles aus MiniPage +',details:'Alles aus MiniPage, plus Termine, Leistungen, Leistungsfinanzen und bis zu 3 Fachkräfte.'},
  loja:{name:'MiniPage Shop',inheritance:'Alles aus Agenda +',details:'Alles aus Agenda + Produkt- und Kurskataloge, Preise und Links zu externen Kaufseiten.'},
- essencial:{name:'MiniPage Pro',inheritance:'Alles aus Shop +',details:'Alles aus Shop + Kundenverwaltung, Finanzen, Abrechnung und Berichte in einem Dashboard.'}}
+ essencial:{name:'MiniPage Pro',inheritance:'Alles aus Shop',details:'Enthält alle Shop-Funktionen. Erweiterte MiniPage-3.0-Funktionen sind in Entwicklung.'}}
 },
 'it-IT':{
  continueFree:"Continua con Free — senza costi",continueCurrent:"Continua con il mio piano attuale",
@@ -83,9 +83,9 @@ const conteudos:Record<string,Copy> = {
  objectiveNames:['Iniziare gratis','Mostrare il mio lavoro e i contenuti','Promuovermi e ricevere prenotazioni','Mostrare prodotti, vendere e prenotare','Gestire tutto in un unico pannello'],
  plans:{free:{name:'Free',inheritance:'Inizia gratis',details:'Inizia gratis con foto, bio, social, fino a cinque link e temi base.'},
  minipage:{name:'MiniPage',inheritance:'Tutto Free +',details:'Tutto Free + copertina, video, contenuti in evidenza, Spotify, link illimitati e personalizzazione professionale.'},
- agenda:{name:'MiniPage Agenda',inheritance:'Tutto MiniPage +',details:'Tutto MiniPage + prenotazioni online, servizi, gestione degli orari e un professionista responsabile.'},
+ agenda:{name:'MiniPage Agenda',inheritance:'Tutto MiniPage +',details:'Tutto MiniPage, più appuntamenti, servizi, finanze degli appuntamenti e fino a 3 professionisti.'},
  loja:{name:'MiniPage Negozio',inheritance:'Tutto Agenda +',details:'Tutto Agenda + cataloghi di prodotti e corsi, prezzi e link ad acquisti esterni.'},
- essencial:{name:'MiniPage Pro',inheritance:'Tutto Negozio +',details:'Tutto Negozio + gestione clienti, finanza, addebiti e report in un unico pannello.'}}
+ essencial:{name:'MiniPage Pro',inheritance:'Tutto Negozio',details:'Include tutte le funzioni Negozio. Le funzioni avanzate di MiniPage 3.0 sono in sviluppo.'}}
 }}
 const TELA = {
 'pt-BR':{planos:'Planos',pagamento:'Pagamento',pais:'País de cobrança',anual:'Anual',mensal:'Mensal',semCobranca:'Sem cobrança',porAno:'por ano',porMes:'por mês',referencia:' · referência',selecionado:'✓ Selecionado',selecionar:'Selecionar plano',precoPendente:'Preço regional em definição',btnPagamento:'Continuar para pagamento',btnPreparacao:'Continuar — preço em preparação',titlePagamento:'Forma de pagamento',introPagamento:'Seu plano já foi escolhido. Agora selecione apenas como deseja pagar.',planoEscolhido:'PLANO ESCOLHIDO',comoPagar:'Escolha a forma de pagamento',semMetodo:'Nenhum método recorrente habilitado para esta combinação. Sua MiniPage pode ser concluída no plano atual.',pendencia:'Checkout em homologação: EBANX e Stripe ainda não estão ativos. Selecionar a forma de pagamento não cria assinatura nem cobrança.',confirmacao:'Assinar agora — aguardando habilitação',voltar:'← Voltar aos planos',salvar:'Concluir minha MiniPage no plano atual, sem cobrança',avisoSalvar:'A conta mantém o plano atual. A escolha paga é somente um interesse e não concede recursos Premium.',avisosBR:'Valores brasileiros informativos. Pagamentos ainda não habilitados.',avisosExt:'Os preços dos 19 países da V1 estão aprovados na Stripe. Para os demais países, os preços ainda estão em definição. Pagamentos permanecem desabilitados.'},
@@ -137,7 +137,7 @@ const AJUDA:Record<string,{
    minipage:'Para criadores e profissionais que querem transmitir confiança, divulgar vídeos e conteúdos e organizar todos os links, sem precisar de agenda online.',
    agenda:'Para profissionais que trabalham com horário marcado e querem receber agendamentos pelo link da própria MiniPage.',
    loja:'Para quem precisa mostrar produtos, cursos e serviços em um catálogo e também receber agendamentos. As compras são concluídas em páginas externas.',
-   essencial:'Para quem quer reunir divulgação, agendamentos e catálogo com gestão de clientes, cobranças, financeiro e relatórios.'
+   essencial:'Inclui todos os recursos do Loja. Diferenciais avançados da MiniPage 3.0 em desenvolvimento.'
   },
   comparar:'Comparar os recursos de cada plano',
   heranca:'Cada plano inclui os recursos dos anteriores. Loja inclui Agenda; Pro inclui Loja.',
@@ -146,43 +146,43 @@ const AJUDA:Record<string,{
    {nome:'Página profissional, banner, vídeos e links ilimitados',desde:1},
    {nome:'Agendamento automático, serviços e horários',desde:2},
    {nome:'Catálogos de produtos e cursos, links externos para venda',desde:3},
-   {nome:'Clientes, financeiro, cobranças e relatórios',desde:4}
+   {nome:'Financeiro de atendimentos e até 3 profissionais',desde:2}
   ],naoPerde:'Você não perde os recursos de um plano inferior ao escolher um superior.'
  },
  'en-US':{
   pergunta:'What will you use MiniPage for?',explicacao:'Choose your goal and we will highlight a suitable plan. The final choice is yours.',
   recomendado:'Suggested plan:',porque:'Why this plan?',
-  exemplos:{free:'For anyone who wants one link for contacts and social profiles, with no subscription fee.',minipage:'For creators and professionals who want a trustworthy page for videos, content and all their links, without needing appointments.',agenda:'For service professionals who want customers to book appointments directly through their MiniPage link.',loja:'For professionals presenting products, courses and services alongside bookings. Customers purchase through external checkout links.',essencial:'For businesses combining content, bookings and catalogs with customer, billing, finance and reporting tools.'},
+  exemplos:{free:'For anyone who wants one link for contacts and social profiles, with no subscription fee.',minipage:'For creators and professionals who want a trustworthy page for videos, content and all their links, without needing appointments.',agenda:'For service professionals who want customers to book appointments directly through their MiniPage link.',loja:'For professionals presenting products, courses and services alongside bookings. Customers purchase through external checkout links.',essencial:'Includes all Store features. Advanced MiniPage 3.0 features are in development.'},
   comparar:'Compare features by plan',heranca:'Each plan includes the preceding ones. Store includes Booking; Pro includes Store.',legendaComparacao:'Included starting with this tier',
-  linhas:[{nome:'Professional page, cover, videos and unlimited links',desde:1},{nome:'Online booking, services and schedules',desde:2},{nome:'Product and course catalogs, external purchase links',desde:3},{nome:'Customers, finances, billing and reports',desde:4}],naoPerde:'Upgrading keeps the features of the lower plans.'
+  linhas:[{nome:'Professional page, cover, videos and unlimited links',desde:1},{nome:'Online booking, services and schedules',desde:2},{nome:'Product and course catalogs, external purchase links',desde:3},{nome:'Appointment finances and up to 3 professionals',desde:2}],naoPerde:'Upgrading keeps the features of the lower plans.'
  },
  'es-ES':{
   pergunta:'¿Para qué usarás MiniPage?',explicacao:'Elige tu objetivo: destacaremos el plan adecuado, pero tú decides.',
   recomendado:'Plan sugerido:',porque:'¿Por qué este plan?',
-  exemplos:{free:'Para reunir contactos y redes sociales en un solo enlace, sin pagar una suscripción.',minipage:'Para creadores y profesionales que necesitan una página confiable para vídeos, contenidos y enlaces, sin gestionar reservas.',agenda:'Para profesionales que quieren que sus clientes reserven desde el enlace de su MiniPage.',loja:'Para mostrar productos, cursos y servicios con catálogo y reservas. Las compras se hacen mediante enlaces de pago externos.',essencial:'Para quienes quieren unir contenidos, reservas y catálogos con clientes, cobros, finanzas e informes.'},
+  exemplos:{free:'Para reunir contactos y redes sociales en un solo enlace, sin pagar una suscripción.',minipage:'Para creadores y profesionales que necesitan una página confiable para vídeos, contenidos y enlaces, sin gestionar reservas.',agenda:'Para profesionales que quieren que sus clientes reserven desde el enlace de su MiniPage.',loja:'Para mostrar productos, cursos y servicios con catálogo y reservas. Las compras se hacen mediante enlaces de pago externos.',essencial:'Incluye todas las funciones de Tienda. Las funciones avanzadas de MiniPage 3.0 están en desarrollo.'},
   comparar:'Comparar funciones de los planes',heranca:'Cada plan incluye los anteriores. Tienda incluye Agenda; Pro incluye Tienda.',legendaComparacao:'Incluido a partir del nivel indicado',
-  linhas:[{nome:'Página profesional, portada, vídeos y enlaces ilimitados',desde:1},{nome:'Reservas online, servicios y horarios',desde:2},{nome:'Catálogos y enlaces de compra externos',desde:3},{nome:'Clientes, finanzas, cobros e informes',desde:4}],naoPerde:'Al elegir un plan superior conservas las funciones anteriores.'
+  linhas:[{nome:'Página profesional, portada, vídeos y enlaces ilimitados',desde:1},{nome:'Reservas online, servicios y horarios',desde:2},{nome:'Catálogos y enlaces de compra externos',desde:3},{nome:'Finanzas de citas y hasta 3 profesionales',desde:2}],naoPerde:'Al elegir un plan superior conservas las funciones anteriores.'
  },
  'fr-FR':{
   pergunta:'Quel est votre objectif avec MiniPage ?',explicacao:'Choisissez votre besoin et nous mettrons en avant une formule adaptée. Vous restez libre de choisir.',
   recomendado:'Formule conseillée :',porque:'Pourquoi cette formule ?',
-  exemplos:{free:'Pour réunir contacts et réseaux sociaux en un seul lien, sans abonnement payant.',minipage:'Pour les créateurs et professionnels souhaitant une page crédible pour vidéos, contenus et liens, sans gestion de rendez-vous.',agenda:'Pour les prestataires souhaitant permettre à leurs clients de réserver depuis leur lien MiniPage.',loja:'Pour présenter produits, formations et services avec catalogue et réservation. Les achats passent par des liens externes.',essencial:'Pour réunir contenus, rendez-vous et catalogues avec gestion clients, facturation, finances et rapports.'},
+  exemplos:{free:'Pour réunir contacts et réseaux sociaux en un seul lien, sans abonnement payant.',minipage:'Pour les créateurs et professionnels souhaitant une page crédible pour vidéos, contenus et liens, sans gestion de rendez-vous.',agenda:'Pour les prestataires souhaitant permettre à leurs clients de réserver depuis leur lien MiniPage.',loja:'Pour présenter produits, formations et services avec catalogue et réservation. Les achats passent par des liens externes.',essencial:'Inclut toutes les fonctions Boutique. Les fonctions avancées de MiniPage 3.0 sont en développement.'},
   comparar:'Comparer les fonctionnalités',heranca:'Chaque formule inclut les précédentes. Boutique inclut Agenda ; Pro inclut Boutique.',legendaComparacao:'Inclus à partir de cette formule',
-  linhas:[{nome:'Page professionnelle, couverture, vidéos et liens illimités',desde:1},{nome:'Réservations en ligne, services et horaires',desde:2},{nome:'Catalogues et liens de paiement externes',desde:3},{nome:'Clients, finances, facturation et rapports',desde:4}],naoPerde:'Une formule supérieure conserve les fonctionnalités précédentes.'
+  linhas:[{nome:'Page professionnelle, couverture, vidéos et liens illimités',desde:1},{nome:'Réservations en ligne, services et horaires',desde:2},{nome:'Catalogues et liens de paiement externes',desde:3},{nome:'Finances des prestations et jusqu’à 3 professionnels',desde:2}],naoPerde:'Une formule supérieure conserve les fonctionnalités précédentes.'
  },
  'de-DE':{
   pergunta:'Wofür möchtest du MiniPage nutzen?',explicacao:'Wähle dein Ziel. Wir zeigen einen passenden Tarif – du entscheidest.',
   recomendado:'Unser Vorschlag:',porque:'Warum dieser Tarif?',
-  exemplos:{free:'Für alle, die Kontakte und Social-Media-Profile kostenlos unter einem Link vereinen möchten.',minipage:'Für Creator und Profis, die Videos, Inhalte und Links professionell präsentieren möchten, ohne Online-Buchungen zu benötigen.',agenda:'Für Fachkräfte, deren Kunden direkt über den MiniPage-Link Termine buchen sollen.',loja:'Für Produkt-, Kurs- und Dienstleistungskataloge mit Terminen. Käufe erfolgen über externe Checkout-Links.',essencial:'Für Unternehmen, die Inhalte, Termine und Kataloge mit Kunden-, Finanz- und Rechnungsverwaltung kombinieren möchten.'},
+  exemplos:{free:'Für alle, die Kontakte und Social-Media-Profile kostenlos unter einem Link vereinen möchten.',minipage:'Für Creator und Profis, die Videos, Inhalte und Links professionell präsentieren möchten, ohne Online-Buchungen zu benötigen.',agenda:'Für Fachkräfte, deren Kunden direkt über den MiniPage-Link Termine buchen sollen.',loja:'Für Produkt-, Kurs- und Dienstleistungskataloge mit Terminen. Käufe erfolgen über externe Checkout-Links.',essencial:'Enthält alle Shop-Funktionen. Erweiterte MiniPage-3.0-Funktionen sind in Entwicklung.'},
   comparar:'Funktionen vergleichen',heranca:'Jeder Tarif enthält die vorherigen. Shop enthält Termine; Pro enthält Shop.',legendaComparacao:'Ab diesem Tarif enthalten',
-  linhas:[{nome:'Professionelle Seite, Titelbild, Videos und unbegrenzte Links',desde:1},{nome:'Online-Buchungen, Leistungen und Zeiten',desde:2},{nome:'Kataloge und externe Kauf-Links',desde:3},{nome:'Kunden, Finanzen, Abrechnung und Berichte',desde:4}],naoPerde:'Höhere Tarife behalten alle Funktionen der niedrigeren.'
+  linhas:[{nome:'Professionelle Seite, Titelbild, Videos und unbegrenzte Links',desde:1},{nome:'Online-Buchungen, Leistungen und Zeiten',desde:2},{nome:'Kataloge und externe Kauf-Links',desde:3},{nome:'Leistungsfinanzen und bis zu 3 Fachkräfte',desde:2}],naoPerde:'Höhere Tarife behalten alle Funktionen der niedrigeren.'
  },
  'it-IT':{
   pergunta:'A cosa ti serve MiniPage?',explicacao:'Scegli il tuo obiettivo e ti suggeriremo un piano. La scelta finale è tua.',
   recomendado:'Piano consigliato:',porque:'Perché questo piano?',
-  exemplos:{free:'Per riunire contatti e social in un unico link, senza pagare un abbonamento.',minipage:'Per creator e professionisti che vogliono presentare video, contenuti e link in modo professionale, senza prenotazioni.',agenda:'Per professionisti che vogliono far prenotare i clienti direttamente dal link MiniPage.',loja:'Per offrire cataloghi di prodotti, corsi e servizi con prenotazioni. Acquisti tramite link esterni.',essencial:'Per unire contenuti, prenotazioni e cataloghi alla gestione di clienti, pagamenti, finanze e report.'},
+  exemplos:{free:'Per riunire contatti e social in un unico link, senza pagare un abbonamento.',minipage:'Per creator e professionisti che vogliono presentare video, contenuti e link in modo professionale, senza prenotazioni.',agenda:'Per professionisti che vogliono far prenotare i clienti direttamente dal link MiniPage.',loja:'Per offrire cataloghi di prodotti, corsi e servizi con prenotazioni. Acquisti tramite link esterni.',essencial:'Include tutte le funzioni Negozio. Le funzioni avanzate di MiniPage 3.0 sono in sviluppo.'},
   comparar:'Confronta le funzionalità',heranca:'Ogni piano include i precedenti. Negozio include Agenda; Pro include Negozio.',legendaComparacao:'Incluso da questo piano',
-  linhas:[{nome:'Pagina professionale, copertina, video e link illimitati',desde:1},{nome:'Prenotazioni online, servizi e orari',desde:2},{nome:'Cataloghi e link di acquisto esterni',desde:3},{nome:'Clienti, finanza, addebiti e report',desde:4}],naoPerde:'Con un piano superiore mantieni le funzioni dei precedenti.'
+  linhas:[{nome:'Pagina professionale, copertina, video e link illimitati',desde:1},{nome:'Prenotazioni online, servizi e orari',desde:2},{nome:'Cataloghi e link di acquisto esterni',desde:3},{nome:'Finanze degli appuntamenti e fino a 3 professionisti',desde:2}],naoPerde:'Con un piano superiore mantieni le funzioni dei precedenti.'
  }
 }
 

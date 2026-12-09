@@ -129,8 +129,15 @@ const itensAgenda: ItemDoPlano[] = [
   { t: 'Agendamento automático de clientes', forte: true },
   { t: 'Agenda de atendimento' },
   { t: 'Gestão de horários e disponibilidade' },
+  { t: 'Financeiro de atendimentos', forte: true },
+  { t: 'Até 3 profissionais', hl: 'Até 3' },
+]
+const beneficiosAgendaHerdados: ItemDoPlano[] = [
+  { t: 'Financeiro de atendimentos' },
+  { t: 'Até 3 profissionais', hl: 'Até 3' },
 ]
 const itensLoja: ItemDoPlano[] = [
+  ...beneficiosAgendaHerdados,
   { t: 'Catálogos ilimitados', forte: true },
   { t: 'WhatsApp no catálogo' },
   { t: 'Mensagem automática por item' },
@@ -140,14 +147,7 @@ const itensLoja: ItemDoPlano[] = [
   { t: 'Integrações de vendas externas' },
   { t: 'IA com ChatGPT e Claude', forte: true },
 ]
-const itensProfissional: ItemDoPlano[] = [
-  { t: 'Clientes' },
-  { t: 'Orçamentos' },
-  { t: 'Cobranças' },
-  { t: 'Financeiro' },
-  { t: 'Relatórios' },
-  { t: 'Até 3 profissionais', hl: 'Até 3' },
-]
+const itensProfissional: ItemDoPlano[] = [...beneficiosAgendaHerdados]
 const COR_DESTAQUE = '#C9FA45'   // Marca MiniPage: destaque visual nos planos.
 const COR_SUAVE = '#C4B5FD'      // violeta claro: "ilimitados", "Ate N", separador "Tudo do ... +"
 
@@ -197,7 +197,6 @@ function CartaoPlano({ tipo, billing, idioma, pais, selo, nicho, descricao, desc
     : 'radial-gradient(ellipse at top,rgba(139,92,246,.10),transparent 55%),rgba(24,16,27,.97)'
   return (
     <div data-mp-plano={tipo} className={`plano-card${recomendado ? ' mp-recomendado' : ''}`} style={{background:fundo,border:pro?'1.5px solid rgba(139,92,246,.55)':'1.5px solid #2A1A2F',borderRadius:'22px',padding:'30px 22px',boxShadow:pro?'0 0 72px rgba(139,92,246,.20)':undefined,position:'relative' as const,display:'flex',flexDirection:'column' as const,flex:'0 0 250px',minWidth:'250px',scrollSnapAlign:'start'}}>
-      {pro && <div style={{position:'absolute' as const,top:'-13px',left:'50%',transform:'translateX(-50%)',background:G,borderRadius:'999px',padding:'4px 18px',fontSize:'11px',fontWeight:700,color:'#15180D',whiteSpace:'nowrap' as const}}>{lp("Mais escolhido")}</div>}
       <div style={{textAlign:'center',marginBottom:'16px'}}>
         <h3 style={{fontSize:'19px',fontWeight:900,letterSpacing:'-0.02em',marginBottom:'8px',background:'linear-gradient(135deg,#C9FA45,#F5F2FF)',WebkitBackgroundClip:'text',backgroundClip:'text',WebkitTextFillColor:'transparent',color:COR_DESTAQUE}}>{lp(obterNomePlano(tipo))}</h3>
         <div>
@@ -244,44 +243,44 @@ const GUIA_PLANOS: Record<string, { titulo: string; introducao: string; opcoes: 
   "pt-BR": { titulo: "Qual plano combina com você?", introducao: "Escolha seu objetivo. Vamos destacar o plano recomendado; você decide antes de contratar.", opcoes: [
     { tipo: "free", titulo: "Quero começar grátis", resumo: "Foto, bio e até 5 links" },
     { tipo: "minipage", titulo: "Quero minha página profissional", resumo: "Tudo do Free + vídeos, links ilimitados, destaques, banner e Spotify" },
-    { tipo: "agenda", titulo: "Preciso receber agendamentos", resumo: "Tudo do MiniPage + agendamento online, agenda e horários" },
+    { tipo: "agenda", titulo: "Preciso receber agendamentos", resumo: "Tudo do MiniPage + agenda, horários, financeiro e até 3 profissionais" },
     { tipo: "loja", titulo: "Quero mostrar e vender produtos", resumo: "Tudo do Agenda + catálogos, cursos e ferramentas de venda" },
-    { tipo: "essencial", titulo: "Quero gestão completa", resumo: "Tudo do Loja + clientes, cobranças, financeiro e gestão" },
+    { tipo: "essencial", titulo: "Quero todos os recursos do Loja", resumo: "Tudo do Loja; diferenciais avançados da MiniPage 3.0 em desenvolvimento" },
   ] },
   "en-US": { titulo: "Which plan fits your goal?", introducao: "Choose what you need. We will highlight a suggested plan; you decide before checkout.", opcoes: [
     { tipo: "free", titulo: "I want to start free", resumo: "Photo, bio and up to 5 links" },
     { tipo: "minipage", titulo: "I need a professional page", resumo: "All Free features + videos, unlimited links, banners and Spotify" },
-    { tipo: "agenda", titulo: "I need online bookings", resumo: "All MiniPage features + online bookings and schedule management" },
+    { tipo: "agenda", titulo: "I need online bookings", resumo: "All MiniPage features + bookings, schedules, appointment finances and up to 3 professionals" },
     { tipo: "loja", titulo: "I want to sell products", resumo: "All Agenda features + catalogs, courses and sales tools" },
-    { tipo: "essencial", titulo: "I need complete management", resumo: "All Store features + clients, billing, finance and management" },
+    { tipo: "essencial", titulo: "I want all Store features", resumo: "All Store features; advanced MiniPage 3.0 features in development" },
   ] },
   "es-ES": { titulo: "¿Qué plan se adapta a ti?", introducao: "Elige tu objetivo. Destacaremos una recomendación; tú decides antes de pagar.", opcoes: [
     { tipo: "free", titulo: "Quiero empezar gratis", resumo: "Foto, biografía y hasta 5 enlaces" },
     { tipo: "minipage", titulo: "Quiero una página profesional", resumo: "Todo Free + vídeos, enlaces ilimitados, portadas y Spotify" },
-    { tipo: "agenda", titulo: "Necesito reservas en línea", resumo: "Todo MiniPage + reservas en línea y gestión de horarios" },
+    { tipo: "agenda", titulo: "Necesito reservas en línea", resumo: "Todo MiniPage + reservas, horarios, finanzas de citas y hasta 3 profesionales" },
     { tipo: "loja", titulo: "Quiero vender productos", resumo: "Todo Agenda + catálogos, cursos y herramientas de venta" },
-    { tipo: "essencial", titulo: "Necesito gestión completa", resumo: "Todo Loja + clientes, cobros, finanzas y gestión" },
+    { tipo: "essencial", titulo: "Quiero todas las funciones de Tienda", resumo: "Todo Loja; funciones avanzadas de MiniPage 3.0 en desarrollo" },
   ] },
   "fr-FR": { titulo: "Quel forfait vous convient ?", introducao: "Choisissez votre objectif. Nous suggérons une formule, sans vous engager.", opcoes: [
     { tipo: "free", titulo: "Je veux commencer gratuitement", resumo: "Photo, bio et 5 liens maximum" },
     { tipo: "minipage", titulo: "Je veux une page professionnelle", resumo: "Tout Free + vidéos, liens illimités, bannières et Spotify" },
-    { tipo: "agenda", titulo: "Je veux des réservations", resumo: "Tout MiniPage + réservations et gestion des horaires" },
+    { tipo: "agenda", titulo: "Je veux des réservations", resumo: "Tout MiniPage + réservations, horaires, finances des prestations et jusqu’à 3 professionnels" },
     { tipo: "loja", titulo: "Je veux vendre des produits", resumo: "Tout Agenda + catalogues, cours et outils de vente" },
-    { tipo: "essencial", titulo: "Je veux une gestion complète", resumo: "Tout Loja + clients, facturation, finances et gestion" },
+    { tipo: "essencial", titulo: "Je veux toutes les fonctions Boutique", resumo: "Tout Loja ; fonctions avancées de MiniPage 3.0 en développement" },
   ] },
   "de-DE": { titulo: "Welcher Tarif passt zu Ihnen?", introducao: "Wählen Sie Ihr Ziel. Wir markieren eine Empfehlung; Sie entscheiden vor der Zahlung.", opcoes: [
     { tipo: "free", titulo: "Kostenlos starten", resumo: "Foto, Bio und bis zu 5 Links" },
     { tipo: "minipage", titulo: "Professionelle Seite erstellen", resumo: "Alles aus Free + Videos, unbegrenzte Links, Banner und Spotify" },
-    { tipo: "agenda", titulo: "Online-Buchungen anbieten", resumo: "Alles aus MiniPage + Online-Termine und Kalenderverwaltung" },
+    { tipo: "agenda", titulo: "Online-Buchungen anbieten", resumo: "Alles aus MiniPage + Termine, Zeitplanung, Leistungsfinanzen und bis zu 3 Fachkräfte" },
     { tipo: "loja", titulo: "Produkte verkaufen", resumo: "Alles aus Agenda + Kataloge, Kurse und Verkaufsfunktionen" },
-    { tipo: "essencial", titulo: "Alles zentral verwalten", resumo: "Alles aus Loja + Kunden, Abrechnung, Finanzen und Verwaltung" },
+    { tipo: "essencial", titulo: "Ich möchte alle Shop-Funktionen", resumo: "Alles aus Loja; erweiterte MiniPage-3.0-Funktionen in Entwicklung" },
   ] },
   "it-IT": { titulo: "Quale piano fa per te?", introducao: "Scegli il tuo obiettivo. Evidenziamo un suggerimento, senza obblighi.", opcoes: [
     { tipo: "free", titulo: "Voglio iniziare gratis", resumo: "Foto, bio e fino a 5 link" },
     { tipo: "minipage", titulo: "Voglio una pagina professionale", resumo: "Tutto Free + video, link illimitati, banner e Spotify" },
-    { tipo: "agenda", titulo: "Ho bisogno di prenotazioni", resumo: "Tutto MiniPage + prenotazioni online e gestione orari" },
+    { tipo: "agenda", titulo: "Ho bisogno di prenotazioni", resumo: "Tutto MiniPage + prenotazioni, orari, finanze degli appuntamenti e fino a 3 professionisti" },
     { tipo: "loja", titulo: "Voglio vendere prodotti", resumo: "Tutto Agenda + cataloghi, corsi e strumenti di vendita" },
-    { tipo: "essencial", titulo: "Voglio una gestione completa", resumo: "Tutto Loja + clienti, incassi, finanze e gestione" },
+    { tipo: "essencial", titulo: "Voglio tutte le funzioni Negozio", resumo: "Tutto Loja; funzioni avanzate di MiniPage 3.0 in sviluppo" },
   ] },
 }
 
@@ -705,7 +704,7 @@ export default function LandingPublica({somentePrecos = false}: {somentePrecos?:
               } />
 
             {/* PLANO AGENDA */}
-            <CartaoPlano recomendado={planoSugerido === 'agenda'} tipo="agenda" consultando={consultando} disponivel={disponivel('agenda') === true} idioma={idioma} pais={paisPrecos} billing={billingSelecionado} selo="Ideal para" nicho="profissionais que trabalham com horários" descricao="MiniPage com agendamento automático para clientes." herda="Tudo da MiniPage +" itens={itensAgenda}
+            <CartaoPlano recomendado={planoSugerido === 'agenda'} tipo="agenda" consultando={consultando} disponivel={disponivel('agenda') === true} idioma={idioma} pais={paisPrecos} billing={billingSelecionado} selo="Ideal para" nicho="profissionais que trabalham com horários" descricao="Agendamentos, financeiro de atendimentos e até 3 profissionais." herda="Tudo da MiniPage +" itens={itensAgenda}
               cta={
                 <Link href={destinoPlano('agenda')} onClick={(e) => irComCupom(e, destinoPlano('agenda'))} className="btn-p" style={{width:'100%',justifyContent:'center',height:'46px',fontSize:'13px'}}>
                   {lp("Quero o MiniPage Agenda")}
@@ -721,7 +720,7 @@ export default function LandingPublica({somentePrecos = false}: {somentePrecos?:
               } />
 
             {/* PLANO PRO (interno: essencial) */}
-            <CartaoPlano recomendado={planoSugerido === 'essencial'} tipo="essencial" consultando={consultando} disponivel={disponivel('essencial') === true} idioma={idioma} pais={paisPrecos} billing={billingSelecionado} variante="pro" selo="Ideal para" nicho="quem quer presença, agendamento, vendas e gestão" descricao="Tudo do Loja, com clientes, financeiro, cobranças e gestão do negócio." herda="Tudo da Loja +" itens={itensProfissional}
+            <CartaoPlano recomendado={planoSugerido === 'essencial'} tipo="essencial" consultando={consultando} disponivel={disponivel('essencial') === true} idioma={idioma} pais={paisPrecos} billing={billingSelecionado} variante="pro" selo="Ideal para" nicho="criadores, afiliados e negócios" descricao="Inclui todos os recursos do Loja. Diferenciais avançados da MiniPage 3.0 em desenvolvimento." herda="Tudo da Loja +" itens={itensProfissional}
               cta={
                 <Link href={destinoPlano('essencial')} onClick={(e) => irComCupom(e, destinoPlano('essencial'))} className="btn-p" style={{width:'100%',justifyContent:'center',height:'auto',minHeight:'46px',padding:'12px 14px',fontSize:'13px',whiteSpace:'normal',lineHeight:1.3,textAlign:'center' as const}}>
                   {idioma === 'de-DE' ? `${obterNomePlano('essencial')} wählen` : `${lp('Começar com o ')}${obterNomePlano('essencial')}`}

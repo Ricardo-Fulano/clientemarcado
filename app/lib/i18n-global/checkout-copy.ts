@@ -369,12 +369,12 @@ const textos = [
   "Link, video, contenuti in evidenza, Spotify e presenza professionale."
  ],
  [
-  "Tudo do MiniPage, com agendamentos e serviços.",
-  "Everything in MiniPage, plus bookings and services.",
-  "Todo MiniPage, más reservas y servicios.",
-  "Tout MiniPage, plus rendez-vous et services.",
-  "Alles aus MiniPage, plus Termine und Leistungen.",
-  "Tutto MiniPage, più appuntamenti e servizi."
+  "Tudo do MiniPage, com agendamentos, serviços, Financeiro de atendimentos e até 3 profissionais.",
+  "Everything in MiniPage, plus bookings, services, appointment finances and up to 3 professionals.",
+  "Todo MiniPage, más reservas, servicios, finanzas de citas y hasta 3 profesionales.",
+  "Tout MiniPage, plus rendez-vous, services, finances des prestations et jusqu’à 3 professionnels.",
+  "Alles aus MiniPage, plus Termine, Leistungen, Leistungsfinanzen und bis zu 3 Fachkräfte.",
+  "Tutto MiniPage, più appuntamenti, servizi, finanze degli appuntamenti e fino a 3 professionisti."
  ],
  [
   "Tudo do Agenda, com catálogo e links para vendas externas.",
@@ -385,12 +385,12 @@ const textos = [
   "Tutto Agenda, più catalogo e link di vendita esterni."
  ],
  [
-  "Tudo do Loja, com gestão de clientes, financeiro e relatórios.",
-  "Everything in Store, plus customer management, finances and reports.",
-  "Todo Tienda, más gestión de clientes, finanzas e informes.",
-  "Tout Boutique, plus gestion clients, finances et rapports.",
-  "Alles aus Shop, plus Kundenverwaltung, Finanzen und Berichte.",
-  "Tutto Store, più gestione clienti, finanze e report."
+  "Inclui todos os recursos do Loja. Diferenciais avançados da MiniPage 3.0 em desenvolvimento.",
+  "Includes all Store features. Advanced MiniPage 3.0 features are in development.",
+  "Incluye todas las funciones de Tienda. Las funciones avanzadas de MiniPage 3.0 están en desarrollo.",
+  "Inclut toutes les fonctions Boutique. Les fonctions avancées de MiniPage 3.0 sont en développement.",
+  "Enthält alle Shop-Funktionen. Erweiterte MiniPage-3.0-Funktionen sind in Entwicklung.",
+  "Include tutte le funzioni Negozio. Le funzioni avanzate di MiniPage 3.0 sono in sviluppo."
  ],
  [
   "Links, vídeo, destaques, Spotify e presença profissional.",
@@ -401,12 +401,12 @@ const textos = [
   "Link, video, contenuti in evidenza, Spotify e presenza professionale."
  ],
  [
-  "Tudo do MiniPage, com agendamentos e serviços.",
-  "Everything in MiniPage, plus bookings and services.",
-  "Todo MiniPage, más reservas y servicios.",
-  "Tout MiniPage, plus rendez-vous et services.",
-  "Alles aus MiniPage, plus Termine und Leistungen.",
-  "Tutto MiniPage, più appuntamenti e servizi."
+  "Tudo do MiniPage, com agendamentos, serviços, Financeiro de atendimentos e até 3 profissionais.",
+  "Everything in MiniPage, plus bookings, services, appointment finances and up to 3 professionals.",
+  "Todo MiniPage, más reservas, servicios, finanzas de citas y hasta 3 profesionales.",
+  "Tout MiniPage, plus rendez-vous, services, finances des prestations et jusqu’à 3 professionnels.",
+  "Alles aus MiniPage, plus Termine, Leistungen, Leistungsfinanzen und bis zu 3 Fachkräfte.",
+  "Tutto MiniPage, più appuntamenti, servizi, finanze degli appuntamenti e fino a 3 professionisti."
  ],
  [
   "Tudo do Agenda, com catálogo e links para vendas externas.",
@@ -417,12 +417,12 @@ const textos = [
   "Tutto Agenda, più catalogo e link di vendita esterni."
  ],
  [
-  "Tudo do Loja, com gestão de clientes, financeiro e relatórios.",
-  "Everything in Store, plus customer management, finances and reports.",
-  "Todo Tienda, más gestión de clientes, finanzas e informes.",
-  "Tout Boutique, plus gestion clients, finances et rapports.",
-  "Alles aus Shop, plus Kundenverwaltung, Finanzen und Berichte.",
-  "Tutto Store, più gestione clienti, finanze e report."
+  "Inclui todos os recursos do Loja. Diferenciais avançados da MiniPage 3.0 em desenvolvimento.",
+  "Includes all Store features. Advanced MiniPage 3.0 features are in development.",
+  "Incluye todas las funciones de Tienda. Las funciones avanzadas de MiniPage 3.0 están en desarrollo.",
+  "Inclut toutes les fonctions Boutique. Les fonctions avancées de MiniPage 3.0 sont en développement.",
+  "Enthält alle Shop-Funktionen. Erweiterte MiniPage-3.0-Funktionen sind in Entwicklung.",
+  "Include tutte le funzioni Negozio. Le funzioni avanzate di MiniPage 3.0 sono in sviluppo."
  ],
  [
   "Pagamento brasileiro pela EBANX ainda não habilitado. Sua MiniPage foi salva no Free, sem cobrança.",

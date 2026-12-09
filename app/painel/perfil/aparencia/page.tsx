@@ -11,6 +11,9 @@ import './aparencia-34.css'
 import { obterLimiteModelosCor, ehPlanoFree, permiteCatalogoWhatsapp } from '../../../lib/planos'
 import { TEMAS_MINIPAGE } from '../../../lib/temasMiniPage'
 import ThemePreviewCard from '../../../components/ThemePreviewCard'
+import MP3BannerStudio from '../../../components/MP3BannerStudio'
+import {b86Text} from '../../../lib/mp3/b8586'
+import {refineText} from '../../../lib/mp3/b87a-copy'
 
 
 // Compatibilidade com valores antigos salvos no banco (nao apaga dados, so traduz visualmente)
@@ -59,6 +62,7 @@ export default function GerenciarAparencia(){
   const t=(key:AparenciaChave)=>aparenciaTexto(idioma,key)
   const [aba,setAba]=useState<'temas'|'identidade'|'personalizar'>('temas')
   const [mobile,setMobile]=useState<'editar'|'previa'>('editar')
+  const [studioRequest,setStudioRequest]=useState(0)
   const [nome,setNome]=useState(''), [slug,setSlug]=useState('')
   const [erroLoad,setErroLoad]=useState(false), [ocupado,setOcupado]=useState(false)
   const [base,setBase]=useState<Record<string,unknown>|null>(null)
@@ -75,7 +79,6 @@ export default function GerenciarAparencia(){
   const [bannerMobileZoom,setBannerMobileZoom]=useState('normal')
   const [bannerTipo,setBannerTipo]=useState('imagem') // 'imagem' | 'video'
   const [bannerVideoUrl,setBannerVideoUrl]=useState('')
-  const [seguidoresTexto,setSeguidoresTexto]=useState('')
   
   const [topoMobileTipo,setTopoMobileTipo]=useState('imagem') // 'imagem' | 'video'
   const [topoMobileUrl,setTopoMobileUrl]=useState('')
@@ -113,7 +116,6 @@ export default function GerenciarAparencia(){
       setBannerMobileZoom(p.banner_mobile_zoom||'normal')
       setBannerTipo(p.banner_tipo||'imagem')
       setBannerVideoUrl(p.banner_video_url||'')
-      setSeguidoresTexto(p.seguidores_texto||'')
       setTopoMobileTipo(p.topo_mobile_tipo||'imagem')
       setCaptacaoLeadsAtiva(!!p.captacao_leads_ativa)
       setTopoMobileUrl(p.topo_mobile_url||'')
@@ -138,22 +140,25 @@ export default function GerenciarAparencia(){
 
   async function uploadCapa(e:React.ChangeEvent<HTMLInputElement>){
     const file=e.target.files?.[0];if(!file)return
-    if(!(await validarSessao()))return
+    await salvarCapaArquivo(file)
+  }
+  async function salvarCapaArquivo(file:File):Promise<boolean>{
+    if(ehPlanoFree(planoTipo)||!(await validarSessao()))return false
 
     const allowedTypes=['image/jpeg','image/jpg','image/png','image/webp']
-    if(!allowedTypes.includes(file.type)){setMsg('Envie uma imagem JPG, PNG ou WEBP.');return}
-    if(file.size>5*1024*1024){setMsg('A imagem deve ter no máximo 5MB.');return}
+    if(!allowedTypes.includes(file.type)){setMsg('Envie uma imagem JPG, PNG ou WEBP.');return false}
+    if(file.size>5*1024*1024){setMsg('A imagem deve ter no máximo 5MB.');return false}
 
     let arquivo: File
     try {
       arquivo = await otimizarBanner(file, 1920)
     } catch {
-      setMsg('Não foi possível processar a imagem.');return
+      setMsg('Não foi possível processar a imagem.');return false
     }
     const ext=arquivo.type==='image/webp'?'webp':(arquivo.name.split('.').pop()?.toLowerCase()||'jpg')
     const path=`capas/${userId}-${Date.now()}.${ext}`
     const {error:uploadError}=await supabase.storage.from('fotos').upload(path,arquivo,{upsert:true,contentType:arquivo.type,cacheControl:'3600'})
-    if(uploadError){setMsg('Erro no upload: '+uploadError.message);return}
+    if(uploadError){setMsg('Erro no upload: '+uploadError.message);return false}
 
     const {data}=supabase.storage.from('fotos').getPublicUrl(path)
     const imageUrl=data.publicUrl
@@ -161,11 +166,17 @@ export default function GerenciarAparencia(){
     // Mesmo comportamento de antes: a capa ja e salva no banco assim que o upload termina,
     // sem depender do botao "Salvar aparencia" (os demais campos dessa pagina sim dependem).
     const {error:updateError}=await supabase.from('perfis').update({capa_url:imageUrl}).eq('user_id',userId)
-    if(updateError){setMsg('Erro ao salvar: '+updateError.message);return}
+    if(updateError){setMsg('Erro ao salvar: '+updateError.message);return false}
     setCapUrl(imageUrl)
     setBase(b=>b?{...b,capa_url:imageUrl}:b)
     setMsg('Capa enviada!')
     if(imgRef.current)imgRef.current.value=''
+    return true
+  }
+  async function aplicarBannerStudio(file:File){
+    if(trava.current||ehPlanoFree(planoTipo))return false
+    trava.current=true;setOcupado(true)
+    try{return await salvarCapaArquivo(file)}catch{setMsg('Erro no upload: Studio');return false}finally{trava.current=false;setOcupado(false)}
   }
 
   async function uploadCapaVideo(e:React.ChangeEvent<HTMLInputElement>){
@@ -343,7 +354,6 @@ export default function GerenciarAparencia(){
       layout_slug:layoutSlugFinal,
       banner_tipo:bannerTipoFinal,
       banner_video_url:bannerTipoFinal==='video'?(bannerVideoUrl.trim()||null):null,
-      seguidores_texto:seguidoresTexto.trim()||null,
       topo_mobile_tipo:topoMobileTipoFinal,
       captacao_leads_ativa: permiteCatalogoWhatsapp(planoTipo) ? captacaoLeadsAtiva : false,
       topo_mobile_url:topoMobileUrlFinal.trim()||null,
@@ -386,7 +396,7 @@ export default function GerenciarAparencia(){
   const midia=(url:string,tipo:string,vertical=false)=>url?<div className={'mp34-media'+(vertical?' vertical':'')}>{tipo==='video'?<video src={url} muted loop autoPlay playsInline/>:<img src={url} alt=""/>}</div>:null
   return <div className="mp34-shell"><PainelSidebar tituloMobile={t('Aparência')}/><div className="psb-main"><main className="mp34">
     <Link href="/painel/perfil" className="mp34-back" onClick={sair}><ArrowLeft size={16}/>{t('Voltar ao editor')}</Link>
-    <header className="mp34-header"><h1>{t('Aparência')}</h1><button type="button" className="mp34-save" onClick={salvarAparencia} disabled={!dirty||busy||erroLoad||carregando}><Check size={18}/>{t(salvando?'Salvando…':'Salvar alterações')}</button></header>
+    <header className="mp34-header"><h1>{t('Aparência')}</h1><div className="mp34-actions" style={{flexWrap:'wrap',justifyContent:'flex-end'}}>{!free&&!carregando&&!erroLoad&&process.env.NEXT_PUBLIC_MP3_B85_ENABLED==='true'&&<button type="button" disabled={busy} onClick={()=>{setAba('identidade');setMobile('editar');setBannerTipo('imagem');setStudioRequest(n=>n+1)}}>{b86Text(idioma,'studio')}</button>}<button type="button" className="mp34-save" onClick={salvarAparencia} disabled={!dirty||busy||erroLoad||carregando}><Check size={18}/>{t(salvando?'Salvando…':'Salvar alterações')}</button></div></header>
     {msg&&<div className="mp34-status" role="status">{aviso(msg)}</div>}
     {carregando?<section className="mp34-card">{t('Carregando…')}</section>:erroLoad?<section className="mp34-card"><button type="button" onClick={load}>{t('Tentar novamente')}</button></section>:<>
       <nav className="mp34-mobile-switch" aria-label={t('Prévia da aparência')}>{(['editar','previa'] as const).map((id,i)=><button key={id} type="button" aria-pressed={mobile===id} onClick={()=>setMobile(id)}>{t(i===0?'Editar':'Visualizar')}</button>)}</nav>
@@ -402,6 +412,7 @@ export default function GerenciarAparencia(){
             <div className="mp34-actions"><button type="button" disabled={busy} onClick={()=>bannerTipo==='video'?videoRef.current?.click():imgRef.current?.click()}><Camera size={16}/>{t(busy?'Enviando…':bannerTipo==='video'?'Enviar vídeo MP4':'Enviar imagem')}</button>{(bannerTipo==='video'?bannerVideoUrl:capUrl)&&<button type="button" disabled={busy} onClick={()=>bannerTipo==='video'?setBannerVideoUrl(''):setCapUrl('')}>{t('Remover')}</button>}</div>
             <p className="mp34-hint">{t(bannerTipo==='video'?'MP4 · até 25 MB · sem som':'JPG, PNG ou WEBP · até 5 MB')}</p>
             <input ref={imgRef} type="file" accept="image/jpeg,image/png,image/webp" onChange={e=>void enviar(e,uploadCapa)} hidden/><input ref={videoRef} type="file" accept="video/mp4" onChange={e=>void enviar(e,uploadCapaVideo)} hidden/>
+            {bannerTipo==='imagem'&&process.env.NEXT_PUBLIC_MP3_B85_ENABLED==='true'&&<><MP3BannerStudio focusRequest={studioRequest} locale={idioma} name={nome} busy={busy} onApply={aplicarBannerStudio}/>{studioRequest>0&&<small>{refineText(idioma,'studioSwitch')}</small>}</>}
             {bannerTipo==='imagem'&&<details className="mp34-details"><summary>{t('Banners prontos')}</summary><div className="mp34-banners">{BANNERS_PRONTOS.map((b,i)=><button type="button" key={b} aria-label={`${t('Capa')} ${i+1}`} aria-pressed={capUrl===b} onClick={()=>setCapUrl(b)} disabled={busy}><img src={b} alt="" loading="lazy"/></button>)}</div></details>}
             {bannerTipo==='video'&&<details className="mp34-details"><summary>{t('Configurações avançadas')}</summary><label className="mp34-field">{t('URL do vídeo')}<input value={bannerVideoUrl} onChange={e=>setBannerVideoUrl(e.target.value)} disabled={busy} placeholder="https://…/video.mp4"/></label></details>}
           </>}</section>
@@ -412,13 +423,12 @@ export default function GerenciarAparencia(){
           {!free&&<section className="mp34-card"><h2>{t('Layout da página')}</h2><div className="mp34-options"><button type="button" aria-pressed={layoutSlug==='padrao'||!videoDisponivel} onClick={()=>setLayoutSlug('padrao')} disabled={busy}>{t('Padrão')}</button><button type="button" aria-pressed={layoutSlug==='imersivo'&&videoDisponivel} disabled={!videoDisponivel||busy} onClick={()=>setLayoutSlug('imersivo')}>{t('Fundo imersivo')}</button></div>{!videoDisponivel&&<p className="mp34-hint">{t('Requer vídeo de capa.')}</p>}
           <details className="mp34-details"><summary>{t('Enquadramento no celular')}</summary><div className="mp34-fields">{seletor('Posição',[['padrao','Padrão'],['centro','Centro'],['topo','Topo'],['esquerda','Esquerda'],['direita','Direita'],['inferior','Inferior']],bannerMobilePosicao,setBannerMobilePosicao)}{seletor('Zoom',[['normal','Normal'],['medio','Médio'],['alto','Alto']],bannerMobileZoom,setBannerMobileZoom)}</div></details>
           <details className="mp34-details"><summary>{t('Topo exclusivo no celular')}</summary><p className="mp34-hint">{t('Opcional · proporção 4:5')}</p>{opcoes([['imagem','Imagem'],['video','Vídeo']],topoMobileTipo,v=>{if(v!==topoMobileTipo){setTopoMobileTipo(v);setTopoMobileUrl('')}})}{midia(topoMobileUrl,topoMobileTipo,true)}<div className="mp34-actions"><button type="button" disabled={busy} onClick={()=>topoMobileRef.current?.click()}>{t(busy?'Enviando…':topoMobileTipo==='video'?'Enviar vídeo MP4':'Enviar imagem')}</button>{topoMobileUrl&&<button type="button" disabled={busy} onClick={()=>setTopoMobileUrl('')}>{t('Remover')}</button>}</div><input ref={topoMobileRef} type="file" accept={topoMobileTipo==='video'?'video/mp4':'image/jpeg,image/png,image/webp'} onChange={e=>void enviar(e,uploadTopoMobile)} hidden/></details></section>}
-          <section className="mp34-card"><label className="mp34-field">{t('Destaque social')}<input value={seguidoresTexto} onChange={e=>setSeguidoresTexto(e.target.value)} placeholder={t('Ex.: 10 mil seguidores')} disabled={busy}/></label></section>
           <section className="mp34-card"><details className="mp34-details first"><summary>{t('Configurações avançadas')}</summary><label className="mp34-toggle"><span>{t('Agenda na página')}</span><input type="checkbox" checked={mostrarAgenda} onChange={e=>setMostrarAgenda(e.target.checked)} disabled={busy}/></label><label className="mp34-field">{t('Texto do botão de agendar')}<input value={tituloBotaoAgenda} onChange={e=>setTituloBotaoAgenda(e.target.value)} placeholder={t('Agendar agora')} disabled={busy}/></label><label className="mp34-toggle"><span>{t('Solicitar e-mail no catálogo')}{!permiteCatalogoWhatsapp(planoTipo)&&<Lock size={13}/>}</span><input type="checkbox" checked={captacaoLeadsAtiva&&permiteCatalogoWhatsapp(planoTipo)} disabled={busy||!permiteCatalogoWhatsapp(planoTipo)} onChange={e=>setCaptacaoLeadsAtiva(e.target.checked)}/></label><Link className="mp34-link" href="/painel/desempenho/leads" onClick={sair}>{t('Gerenciar formulário de contato')}<ExternalLink size={14}/></Link></details></section>
         </>}
       </div>
       <aside className="mp34-preview mp34-card"><h2>{t('Prévia da aparência')}</h2><div className="mp34-phone"><div className="mp34-public" style={{background:tema.bg,color:tema.text}}>
         {!free&&<div className="mp34-hero" style={{background:tema.card}}>{mediaUrl&&(mediaTipo==='video'?<video src={mediaUrl} muted loop autoPlay playsInline style={{objectPosition:pos[bannerMobilePosicao],transform:`scale(${zoom[bannerMobileZoom]||1.15})`}}/>:<img src={mediaUrl} alt="" style={{objectPosition:pos[bannerMobilePosicao],transform:`scale(${zoom[bannerMobileZoom]||1.15})`}}/>)}</div>}
-        <div className="mp34-public-body">{(free||!mediaUrl)&&<div className="mp34-avatar" style={{border:`2px solid ${tema.accent}`,background:tema.surface2}}>{fotoPerfilUrl?<img src={fotoPerfilUrl} alt=""/>:<UserRound size={30}/>}</div>}<strong>{nome}</strong><small style={{color:tema.textMuted}}>@{slug}</small>{seguidoresTexto&&<b>{seguidoresTexto}</b>}{descCurta&&<p>{descCurta}</p>}<div className="mp34-example" style={{background:tema.card,borderColor:tema.cardBorder}}>{t('Exemplo de link')}</div>{mostrarAgenda&&tituloBotaoAgenda&&<div className="mp34-example" style={{background:tema.accent,color:tema.btnText}}>{tituloBotaoAgenda}</div>}</div></div></div><p className="mp34-hint mp34-preview-note">{t('Prévia ilustrativa da identidade e do tema; o conteúdo completo está na página pública.')}</p>{slug&&<a href={'/'+encodeURIComponent(slug)} target="_blank" rel="noopener noreferrer" className="mp34-link">{t('Ver página')}<ExternalLink size={15}/></a>}</aside>
+        <div className="mp34-public-body">{(free||!mediaUrl)&&<div className="mp34-avatar" style={{border:`2px solid ${tema.accent}`,background:tema.surface2}}>{fotoPerfilUrl?<img src={fotoPerfilUrl} alt=""/>:<UserRound size={30}/>}</div>}<strong>{nome}</strong><small style={{color:tema.textMuted}}>@{slug}</small>{descCurta&&<p>{descCurta}</p>}<div className="mp34-example" style={{background:tema.card,borderColor:tema.cardBorder}}>{t('Exemplo de link')}</div>{mostrarAgenda&&tituloBotaoAgenda&&<div className="mp34-example" style={{background:tema.accent,color:tema.btnText}}>{tituloBotaoAgenda}</div>}</div></div></div><p className="mp34-hint mp34-preview-note">{t('Prévia ilustrativa da identidade e do tema; o conteúdo completo está na página pública.')}</p>{slug&&<a href={'/'+encodeURIComponent(slug)} target="_blank" rel="noopener noreferrer" className="mp34-link">{t('Ver página')}<ExternalLink size={15}/></a>}</aside>
       </div>
     </>}
   </main></div></div>

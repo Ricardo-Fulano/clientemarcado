@@ -4,7 +4,10 @@ import { useParams } from 'next/navigation'
 import { supabase } from '../../../../lib/supabase'
 import { chamarPreviewLink } from '../../../../lib/preview-link-cliente'
 import Link from 'next/link'
-import { ArrowLeft, ArrowUp, ArrowDown, UploadCloud, Pencil, Trash2 } from 'lucide-react'
+import MP3Share,{type ShareItem} from '../../../../components/MP3Share'
+import {inspectProductUrl} from '../../../../lib/mp3/commerce-url'
+import {studioText} from '../../../../lib/mp3/studio-copy'
+import { Share2, ArrowLeft, ArrowUp, ArrowDown, UploadCloud, Pencil, Trash2 } from 'lucide-react'
 import PainelSidebar from '@/app/components/PainelSidebar'
 import { podeUsarCatalogo, permiteCatalogoWhatsapp } from '../../../../lib/planos'
 
@@ -12,13 +15,19 @@ import { podeUsarCatalogo, permiteCatalogoWhatsapp } from '../../../../lib/plano
 const TIPOS_DESTINO = ['link','whatsapp','youtube','youtube_shorts','spotify','hotmart','kiwify','shopee','shein','mercadolivre','instagram','tiktok','site','outros']
 
 
+import { IDIOMAS } from '../../../../lib/i18n-global/idiomas'
 import { useIdiomaGlobal } from '@/app/components/IdiomaProviderGlobal'
 import { catalogo39 } from '@/app/lib/i18n-global/catalogo-39'
 import { Preview39, price39 } from '../Preview39'
 import '../catalogo-39.css'
+import {smartText} from '../../../../components/MP3SmartImport'
+import MP3Commerce from '../../../../components/MP3Commerce'
+import '../../../comunidades/communities.css'
+import {handoffId,handoffSuffix,handoffText,loadHandoff} from '../../../../lib/mp3/commerce-handoff'
 
 export default function GerenciarItensDoCatalogo(){
   const {idioma}=useIdiomaGlobal()
+  const [shareItem,setShareItem]=useState<ShareItem|null>(null)
   const t=catalogo39[idioma]
   const [mode,setMode]=useState<'edit'|'preview'>('edit')
   const [perfilPreview,setPerfilPreview]=useState<any>(null)
@@ -44,9 +53,13 @@ export default function GerenciarItensDoCatalogo(){
   const fileRefs = useRef<Record<string,HTMLInputElement|null>>({})
   const galeriaFileRefs = useRef<Record<string,HTMLInputElement|null>>({})
 
-  useEffect(()=>{ if(catalogoId) load() },[catalogoId])
+  const [smartOpen,setSmartOpen]=useState(false)
+  const [smartBusy,setSmartBusy]=useState(false),[smartNewRequest,setSmartNewRequest]=useState(0)
+  const [handoffNote,setHandoffNote]=useState<'review'|'unavailable'|'existing'|null>(null)
+  const [existingHref,setExistingHref]=useState('')
+  useEffect(()=>{ setSmartOpen(false);setSmartBusy(false);setSmartNewRequest(0);if(catalogoId) load() },[catalogoId])
 
-  async function load(){
+  async function load(sourceOverride?:string,finalizarNoCatalogo=false):Promise<void>{
     const {data:{user}}=await supabase.auth.getUser()
     if(!user){window.location.href='/login';return}
     setUserId(user.id)
@@ -59,7 +72,7 @@ export default function GerenciarItensDoCatalogo(){
     if(!cat){setNaoEncontrado(true);setCarregando(false);return}
     setNaoEncontrado(false)
     setCatalogo(cat)
-    const {data:its}=await supabase.from('pagina_catalogo_itens').select('*').eq('catalogo_id',catalogoId).eq('user_id',user.id).order('ordem')
+    const {data:its,error:itemsError}=await supabase.from('pagina_catalogo_itens').select('*').eq('catalogo_id',catalogoId).eq('user_id',user.id).order('ordem')
     setItens(its||[])
     setGalerias({})
     // Busca a galeria de TODOS os itens desse catalogo de uma vez (evita 1 consulta por item).
@@ -74,6 +87,73 @@ export default function GerenciarItensDoCatalogo(){
       })
       setGalerias(agrupado)
     }
+    const source=sourceOverride||handoffId(window.location.hash)
+    if(source&&podeUsarCatalogo(perfil?.plano_tipo||'free')){
+      // Consume the one-shot hint only after authenticated catalog ownership was verified.
+      window.history.replaceState(window.history.state,'',window.location.pathname+window.location.search)
+      setHandoffNote(null);setExistingHref('')
+      try{
+        const {data:{session}}=await supabase.auth.getSession()
+        const p=session?.user.id===user.id?await loadHandoff(source,session.access_token):null
+        const {data:{user:current}}=await supabase.auth.getUser()
+        if(!p||current?.id!==user.id)throw Error('unavailable')
+        const {data:matches,error:matchError}=await supabase.from('pagina_catalogo_itens').select('id,catalogo_id').eq('user_id',user.id).eq('destino_url',p.url).limit(100)
+        if(matchError)throw matchError
+        const match=(matches||[]).find(m=>m.catalogo_id===catalogoId)||(matches||[])[0]
+        if(match&&finalizarNoCatalogo&&match.catalogo_id===catalogoId&&p.customImage){
+          const target=(its||[]).find(it=>it.id===match.id)
+          if(target&&!target.ativo&&!target.imagem_url&&session?.user.id===user.id){
+            const oldPhotos=await supabase.from('catalogo_item_imagens').select('id').eq('user_id',user.id).eq('item_id',target.id).limit(1)
+            if(oldPhotos.error)throw Error('unavailable')
+            if(!oldPhotos.data?.length){
+              const res=await fetch(p.galleryCover?'/api/mp3/commerce-gallery':'/api/mp3/smart-import/image',{method:'POST',headers:{Authorization:'Bearer '+session.access_token,'Content-Type':'application/json'},body:JSON.stringify({op:'catalogCopy',id:p.id,catalog:catalogoId,rights:true,all:p.galleryCover===true}),cache:'no-store'})
+              const media=await res.json();if(!res.ok||!media.ok||typeof media.image!=='string')throw Error('unavailable')
+              const {data:{user:afterCopy}}=await supabase.auth.getUser();if(afterCopy?.id!==user.id)throw Error('unavailable')
+              const update=await supabase.from('pagina_catalogo_itens').update({imagem_url:media.image}).eq('id',target.id).eq('catalogo_id',catalogoId).eq('user_id',user.id).eq('ativo',false).is('imagem_url',null).select('id').maybeSingle()
+              if(update.error)throw Error('unavailable')
+              if(update.data&&p.galleryCover&&Array.isArray(media.images)){
+                const urls=[...new Set<string>(media.images.filter((v:unknown):v is string=>typeof v==='string'&&v.startsWith('https://')))].slice(0,8)
+                if(urls.length>1){const result=await supabase.from('catalogo_item_imagens').insert(urls.map((u,j)=>({item_id:target.id,user_id:user.id,imagem_url:u,ordem:j,is_capa:j===0})));if(result.error)throw Error('unavailable')}
+              }
+              setEditandoId(null);setHandoffNote(null);setMsg(t.saved);await load();return
+            }
+          }
+        }
+        if(match){setHandoffNote('existing');if(match.catalogo_id===catalogoId){setEditandoId(finalizarNoCatalogo?null:match.id)}else{setExistingHref('/painel/perfil/catalogo/'+encodeURIComponent(match.catalogo_id)+handoffSuffix(source))}}
+        else if(finalizarNoCatalogo){
+          // The user already reviewed the unified form and explicitly saved to this catalog.
+          // Only the in-page Save callback enables this path; URL handoffs still open review.
+          if(itemsError||!session||session.user.id!==user.id)throw Error('unavailable')
+          let image=p.image,images:string[]=[]
+          if(p.customImage){
+            const res=await fetch(p.galleryCover?'/api/mp3/commerce-gallery':'/api/mp3/smart-import/image',{method:'POST',headers:{Authorization:'Bearer '+session.access_token,'Content-Type':'application/json'},body:JSON.stringify({op:'catalogCopy',id:p.id,catalog:catalogoId,rights:true,all:p.galleryCover===true}),cache:'no-store'})
+            const media=await res.json()
+            if(!res.ok||!media.ok||typeof media.image!=='string')throw Error('unavailable')
+            image=media.image
+            if(p.galleryCover&&Array.isArray(media.images))images=[...new Set<string>(media.images.filter((u:unknown):u is string=>typeof u==='string'&&u.startsWith('https://')))].slice(0,8)
+          }
+          const {data:{user:afterCopy}}=await supabase.auth.getUser()
+          if(afterCopy?.id!==user.id)throw Error('unavailable')
+          // Recheck the exact original link after media processing; preserve existing items.
+          const {data:again,error:againError}=await supabase.from('pagina_catalogo_itens').select('id,catalogo_id').eq('user_id',user.id).eq('destino_url',p.url).limit(1)
+          if(againError)throw Error('unavailable')
+          if(again?.length){setHandoffNote('existing');setEditandoId(null);if(again[0].catalogo_id!==catalogoId)setExistingHref('/painel/perfil/catalogo/'+encodeURIComponent(again[0].catalogo_id)+handoffSuffix(source));await load();return}
+          const ordem=Math.max(-1,...(its||[]).map((item:any)=>Number(item.ordem)||0))+1
+          const {data:saved,error:saveError}=await supabase.from('pagina_catalogo_itens').insert({user_id:user.id,catalogo_id:catalogoId,titulo:p.title.trim(),descricao_curta:p.body.trim()||null,descricao_completa:handoffText(idioma,'disclosure'),preco:null,preco_exibicao:p.price?'texto_personalizado':'nao_mostrar',preco_texto_personalizado:p.price||null,preco_anterior:null,selo_tipo:null,selo_texto:null,imagem_url:image||null,botao_texto:t.more,tipo_destino:'link',destino_url:p.url,whatsapp:null,mensagem_whatsapp:null,ativo:false,ordem}).select().single()
+          if(saveError||!saved)throw Error('unavailable')
+          if(images.length>1){
+            const {error:galleryError}=await supabase.from('catalogo_item_imagens').insert(images.map((u,j)=>({item_id:saved.id,user_id:user.id,imagem_url:u,ordem:j,is_capa:j===0})))
+            if(galleryError){setMsg(['Produto salvo oculto; algumas fotos não foram copiadas.','Product saved hidden; some photos were not copied.','Producto guardado oculto; algunas fotos no se copiaron.','Produit enregistré masqué ; certaines photos n’ont pas été copiées.','Produkt verborgen gespeichert; einige Fotos wurden nicht kopiert.','Prodotto salvato nascosto; alcune foto non sono state copiate.'][IDIOMAS.indexOf(idioma)]);setEditandoId(null);await load();return}
+          }
+          setEditandoId(null);setHandoffNote(null);setMsg(t.saved);await load();return
+        }
+        else{
+          const novoId='novo-'+Date.now()
+          setItens(prev=>[...prev,{id:novoId,user_id:user.id,catalogo_id:catalogoId,titulo:p.title,descricao_curta:p.body,descricao_completa:handoffText(idioma,'disclosure'),preco:'',preco_anterior:'',preco_exibicao:p.price?'texto_personalizado':'nao_mostrar',preco_texto_personalizado:p.price||'',selo_tipo:'',selo_texto:'',imagem_url:p.image||'',botao_texto:t.more,tipo_destino:'link',destino_url:p.url,whatsapp:'',mensagem_whatsapp:'',ativo:false,ordem:prev.length,_novo:true,_commerceHandoff:true,_commerceCustomImage:p.customImage,_commerceGalleryCover:p.galleryCover,_commerceProductId:p.id,_commerceUseGallery:true,_commerceB79:p.b79===true,_commerceOriginalUrl:p.url}])
+          setEditandoId(novoId);setHandoffNote('review')
+        }
+      }catch{if(finalizarNoCatalogo){setMsg(['Não foi possível concluir no catálogo. O produto permanece em Meus produtos.','Could not finish in the catalog. The product remains in My products.','No se pudo finalizar en el catálogo. El producto permanece en Mis productos.','Impossible de finaliser dans le catalogue. Le produit reste dans Mes produits.','Im Katalog konnte nicht abgeschlossen werden. Das Produkt bleibt unter Meine Produkte.','Impossibile completare nel catalogo. Il prodotto rimane in I miei prodotti.'][IDIOMAS.indexOf(idioma)]);setEditandoId(null)}else setHandoffNote('unavailable')}
+    }
     setCarregando(false)
   }
 
@@ -85,10 +165,10 @@ export default function GerenciarItensDoCatalogo(){
     return true
   }
 
-  function novoItem(){
+  function novoItem(raw=''){
     setSearch('')
     const novoId='novo-'+Date.now()
-    setItens(prev=>[...prev,{id:novoId,user_id:userId,catalogo_id:catalogoId,titulo:'',descricao_curta:'',descricao_completa:'',preco:'',preco_anterior:'',preco_exibicao:'mostrar',preco_texto_personalizado:'',selo_tipo:'',selo_texto:'',imagem_url:'',botao_texto:t.more,tipo_destino:'link',destino_url:'',whatsapp:'',mensagem_whatsapp:'',ativo:true,ordem:prev.length,_novo:true}])
+    setItens(prev=>[...prev,{id:novoId,user_id:userId,catalogo_id:catalogoId,titulo:'',descricao_curta:'',descricao_completa:'',preco:'',preco_anterior:'',preco_exibicao:'mostrar',preco_texto_personalizado:'',selo_tipo:'',selo_texto:'',imagem_url:'',botao_texto:t.more,tipo_destino:'link',destino_url:raw,whatsapp:'',mensagem_whatsapp:'',ativo:true,ordem:prev.length,_novo:true}])
     setEditandoId(novoId)
   }
   function mensagemPadrao(titulo:string){
@@ -154,6 +234,7 @@ export default function GerenciarItensDoCatalogo(){
     setItens(prev=>prev.map(it=>{
       if(it.id!==id)return it
       const atualizado={...it,[campo]:valor}
+      if(campo==='destino_url'&&it._commerceB79&&valor!==it._commerceOriginalUrl){atualizado._commerceCustomImage=false;atualizado._commerceGalleryCover=false;atualizado._commerceUseGallery=false}
       // Se o titulo mudou e a mensagem ainda esta "no automatico" (vazia ou igual ao padrao
       // gerado com o titulo ANTIGO), atualiza a mensagem junto. Se o usuario ja customizou a
       // mensagem manualmente (digitou algo diferente do padrao), nunca sobrescreve.
@@ -256,6 +337,12 @@ export default function GerenciarItensDoCatalogo(){
     setTimeout(()=>setMsg(''),5000)
   }
 
+  const copyGalleryLabel=['Usar fotos de Meus produtos','Use photos from My products','Usar fotos de Mis productos','Utiliser les photos de Mes produits','Fotos aus Meine Produkte verwenden','Usa foto da I miei prodotti'][IDIOMAS.indexOf(idioma)]
+  const copyGalleryConsent=['Autoriza copiar as fotos selecionadas para este catálogo?','Allow copying the selected photos to this catalog?','¿Autoriza copiar las fotos seleccionadas a este catálogo?','Autoriser la copie des photos sélectionnées dans ce catalogue ?','Ausgewählte Fotos in diesen Katalog kopieren?','Autorizzi la copia delle foto selezionate nel catalogo?'][IDIOMAS.indexOf(idioma)]
+  async function copyCommerceImage(it:any){
+    if(!(await validarSessao())||!window.confirm(it._commerceGalleryCover?copyGalleryConsent:smartText(idioma,'copyConsent')))return
+    try{const {data:{session}}=await supabase.auth.getSession();if(!session||session.user.id!==userId)throw Error();const res=await fetch(it._commerceGalleryCover?'/api/mp3/commerce-gallery':'/api/mp3/smart-import/image',{method:'POST',headers:{Authorization:'Bearer '+session.access_token,'Content-Type':'application/json'},body:JSON.stringify({op:'catalogCopy',id:it._commerceProductId,catalog:catalogoId,rights:true,all:it._commerceGalleryCover===true}),cache:'no-store'});const d=await res.json();if(!res.ok||!d.ok||typeof d.image!=='string')throw Error();const {data:{user}}=await supabase.auth.getUser();if(user?.id!==userId)throw Error();editarItem(it.id,'imagem_url',d.image);const itemId=it._novo?await salvarRascunhoSeNecessario(it.id,d.image):it.id;if(!itemId)throw Error();if(it._commerceGalleryCover&&Array.isArray(d.images)&&d.images.length>1){const {data:old,error}=await supabase.from('catalogo_item_imagens').select('*').eq('user_id',userId).eq('item_id',itemId);if(error)throw Error();if(!old?.length){const rows=d.images.slice(0,8).map((u:string,j:number)=>({item_id:itemId,user_id:userId,imagem_url:u,ordem:j,is_capa:j===0}));const {data:added,error:ie}=await supabase.from('catalogo_item_imagens').insert(rows).select();if(ie)throw Error();setGalerias(prev=>({...prev,[itemId]:added||[]}))}}}catch{setMsg(t.error)}
+  }
   async function uploadImagem(id:string,e:React.ChangeEvent<HTMLInputElement>){
     const file=e.target.files?.[0];if(!file)return
     if(!(await validarSessao()))return
@@ -289,6 +376,7 @@ export default function GerenciarItensDoCatalogo(){
     if(!itemAtual||!itemAtual._novo)return null
     // Mesma conversao de preco/selo ja usada em salvarItem, pra nao perder nada que o
     // usuario ja tenha preenchido antes de enviar a imagem principal.
+    if(itemAtual._commerceHandoff){const {data:matches,error}=await supabase.from('pagina_catalogo_itens').select('id').eq('user_id',userId).eq('destino_url',itemAtual.destino_url).limit(1);if(error||matches?.length){setMsg(error?t.error:handoffText(idioma,'existing'));return null}}
     const payload={
       user_id:userId,catalogo_id:catalogoId,
       titulo:itemAtual.titulo?.trim()||'',
@@ -448,7 +536,17 @@ export default function GerenciarItensDoCatalogo(){
     if(it.tipo_destino==='whatsapp'&&!permiteCatalogoWhatsapp(planoTipo)){setMsg(t.waPlan);return}
     if(it.tipo_destino==='whatsapp'&&!it.whatsapp?.trim()){setMsg(t.needWa);return}
     if(it.tipo_destino!=='whatsapp'&&!it.destino_url?.trim()){setMsg(t.needUrl);return}
+    if(it._novo&&it._commerceHandoff){const {data:matches,error}=await supabase.from('pagina_catalogo_itens').select('id').eq('user_id',userId).eq('destino_url',it.destino_url).limit(1);if(error||matches?.length){setMsg(error?t.error:handoffText(idioma,'existing'));return}}
     setSalvandoId(it.id)
+    let reuseImages:string[]=[];let reuseCover:string|null=null
+    if(it._novo&&it._commerceB79&&it._commerceGalleryCover&&it._commerceUseGallery!==false&&!it.imagem_url&&it.destino_url===it._commerceOriginalUrl){
+      try{const {data:{session}}=await supabase.auth.getSession();if(!session||session.user.id!==userId)throw Error();
+        const r=await fetch('/api/mp3/commerce-gallery',{method:'POST',headers:{Authorization:'Bearer '+session.access_token,'Content-Type':'application/json'},body:JSON.stringify({op:'catalogCopy',id:it._commerceProductId,catalog:catalogoId,rights:true,all:true}),cache:'no-store'});const d=await r.json();
+        if(!r.ok||d.ok!==true||typeof d.image!=='string'||!Array.isArray(d.images))throw Error();
+        const {data:{user:current}}=await supabase.auth.getUser();if(current?.id!==userId)throw Error();
+        reuseCover=d.image;reuseImages=[...new Set<string>(d.images.filter((u:unknown):u is string=>typeof u==='string'&&u.startsWith('https://')))].slice(0,8)
+      }catch{setMsg(t.error);setSalvandoId('');return}
+    }
     const payload={
       user_id:userId,
       catalogo_id:catalogoId,
@@ -461,7 +559,7 @@ export default function GerenciarItensDoCatalogo(){
       preco_anterior: it.preco_exibicao==='mostrar'&&it.preco_anterior!==''&&it.preco_anterior!==null&&it.preco_anterior!==undefined ? parseFloat(String(it.preco_anterior).replace(',','.'))||null : null,
       selo_tipo: it.selo_tipo||null,
       selo_texto: it.selo_tipo==='outros' ? (it.selo_texto?.trim().slice(0,20)||null) : null,
-      imagem_url:it.imagem_url||null,
+      imagem_url:reuseCover||it.imagem_url||null,
       botao_texto:it.botao_texto?.trim()||t.more,
       tipo_destino:it.tipo_destino||'link',
       destino_url:it.destino_url?.trim()||null,
@@ -471,9 +569,14 @@ export default function GerenciarItensDoCatalogo(){
       ordem:it.ordem||0,
     }
     if(it._novo){
-      const {data,error}=await supabase.from('pagina_catalogo_itens').insert(payload).select().single()
-      if(error){setMsg(t.error)}
-      else{setItens(prev=>prev.map(x=>x.id===it.id?data:x));setMsg(t.saved);setEditandoId(null)}
+      const {data,error}=await supabase.from('pagina_catalogo_itens').insert(reuseCover?{...payload,ativo:false}:payload).select().single()
+      if(error||!data){setMsg(t.error)}
+      else if(reuseCover){
+        let complete=true;
+        if(reuseImages.length>1){const {error:galleryError}=await supabase.from('catalogo_item_imagens').insert(reuseImages.map((u,j)=>({item_id:data.id,user_id:userId,imagem_url:u,ordem:j,is_capa:j===0})));complete=!galleryError}
+        if(complete&&payload.ativo){const {error:activationError}=await supabase.from('pagina_catalogo_itens').update({ativo:true}).eq('id',data.id).eq('user_id',userId).eq('catalogo_id',catalogoId);complete=!activationError}
+        setEditandoId(null);setHandoffNote(null);await load();setMsg(complete?t.saved:t.error)
+      }else{setItens(prev=>prev.map(x=>x.id===it.id?data:x));setMsg(t.saved);setEditandoId(null)}
     } else {
       const {error}=await supabase.from('pagina_catalogo_itens').update(payload).eq('id',it.id).eq('user_id',userId)
       if(error){setMsg(t.error)}
@@ -554,16 +657,20 @@ export default function GerenciarItensDoCatalogo(){
   return <div style={{display:'flex',minHeight:'100vh',width:'100%'}}><PainelSidebar tituloMobile={t.page}/><div className="psb-main"><main className="mp39"><div className="mp39-body">
     <Link className="mp39-back" href="/painel/perfil/catalogo"><ArrowLeft size={15}/>{t.page}</Link>
     {!podeUsarCatalogo(planoTipo)?<div className="mp39-card mp39-stack"><h2>{t.needPlan}</h2><Link className="mp39-btn mp39-primary" href="/painel/plano">{t.upgrade}</Link></div>:naoEncontrado?<div className="mp39-card">{t.notFound}</div>:<>
-    <header className="mp39-header"><div className="mp39-grow"><h1>{catalogo?.titulo||t.page}</h1>{catalogo?.subtitulo&&<small>{catalogo.subtitulo}</small>}</div><div className="mp39-row">{perfilPreview?.slug&&<a className="mp39-btn" href={'/'+encodeURIComponent(perfilPreview.slug)} target="_blank" rel="noopener noreferrer">{t.viewPage} ↗</a>}<button className="mp39-primary" disabled={busy||!!editandoId} onClick={novoItem}>+ {t.newItem}</button></div></header>
+    <header className="mp39-header"><div className="mp39-grow"><h1>{catalogo?.titulo||t.page}</h1>{catalogo?.subtitulo&&<small>{catalogo.subtitulo}</small>}</div><div className="mp39-row">{perfilPreview?.slug&&<a className="mp39-btn" href={'/'+encodeURIComponent(perfilPreview.slug)} target="_blank" rel="noopener noreferrer">{t.viewPage} ↗</a>}<button className="mp39-primary" disabled={busy||smartBusy||!!editandoId} onClick={()=>{if(smartOpen)setSmartNewRequest(n=>n+1);else setSmartOpen(true)}}>+ {t.newItem}</button></div></header>
+    {smartOpen&&<div className="mp3-communities" style={{minHeight:0,maxWidth:'none',padding:0,background:'transparent'}}><MP3Commerce key={catalogoId} catalogImportId={catalogoId} catalogNewRequest={smartNewRequest} onCatalogBusyChange={setSmartBusy} onCatalogSaved={async id=>{setBusyAction(true);setSmartOpen(false);setSearch('');try{await load(id,true)}catch{setMsg(t.error)}finally{setBusyAction(false)}}} onCatalogManual={raw=>{setSmartOpen(false);novoItem(raw||'')}} onCatalogCancel={()=>setSmartOpen(false)}/></div>}
     {msg&&<div className="mp39-msg" role="status">{msg}</div>}
+    {handoffNote&&<div className="mp39-card mp39-stack" role="status"><strong>{handoffText(idioma,handoffNote)}</strong>{existingHref&&<a className="mp39-btn" href={existingHref}>{handoffText(idioma,'openExisting')} ›</a>}<Link href="/painel/commerce">{handoffText(idioma,'back')}</Link></div>}
+
     <div className="mp39-tabs"><button aria-pressed={mode==='edit'} onClick={()=>setMode('edit')}>{t.editMode}</button><button aria-pressed={mode==='preview'} onClick={()=>setMode('preview')}>{t.viewMode}</button></div>
+    {shareItem&&<MP3Share product={shareItem} idioma={idioma} onClose={()=>setShareItem(null)}/>}
     <div className="mp39-grid" data-mode={mode}><div className="mp39-stack">
     {itens.length>0&&<input type="search" aria-label={t.search} placeholder={t.search} value={search} onChange={e=>setSearch(e.target.value)}/>}
     {!visible.length&&<div className="mp39-card">{itens.length?t.noResults:t.emptyItems}</div>}
     {visible.map(it=>{const i=itens.findIndex(x=>x.id===it.id), gallery=galeriaEfetiva(it), disabled=busy||!!editandoId, price=price39(it)
-    if(editandoId!==it.id)return <div className="mp39-card mp39-cardhead" key={it.id}><div className="mp39-row mp39-grow mp39-product"><div className="mp39-thumb">{it.imagem_url&&<img src={it.imagem_url} alt=""/>}</div><div className="mp39-grow"><strong>{it.titulo||t.untitled}</strong>{price&&<div><small>{price}</small></div>}</div></div><div className="mp39-controls"><div className="mp39-arrows"><button disabled={disabled||i===0} aria-label={t.up} onClick={()=>runAction(()=>mover(it.id,'up'))}><ArrowUp size={14}/></button><button disabled={disabled||i===itens.length-1} aria-label={t.down} onClick={()=>runAction(()=>mover(it.id,'down'))}><ArrowDown size={14}/></button></div><button className="mp39-switch" role="switch" aria-checked={!!it.ativo} aria-label={it.ativo?t.active:t.hidden} disabled={disabled} onClick={()=>runAction(()=>alternarAtivoItem(it))}><span/></button><button className="mp39-icon" disabled={disabled} aria-label={t.edit} title={t.edit} onClick={()=>setEditandoId(it.id)}><Pencil size={16}/></button><button className="mp39-icon" disabled={disabled} aria-label={t.delete} title={t.delete} onClick={()=>runAction(()=>excluirItem(it.id))}><Trash2 size={16}/></button></div></div>
+    if(editandoId!==it.id)return <div className="mp39-card mp39-cardhead" key={it.id}><div className="mp39-row mp39-grow mp39-product"><div className="mp39-thumb">{it.imagem_url&&<img src={it.imagem_url} alt=""/>}</div><div className="mp39-grow"><strong>{it.titulo||t.untitled}</strong>{price&&<div><small>{price}</small></div>}</div></div><div className="mp39-controls"><div className="mp39-arrows"><button disabled={disabled||i===0} aria-label={t.up} onClick={()=>runAction(()=>mover(it.id,'up'))}><ArrowUp size={14}/></button><button disabled={disabled||i===itens.length-1} aria-label={t.down} onClick={()=>runAction(()=>mover(it.id,'down'))}><ArrowDown size={14}/></button></div><button className="mp39-switch" role="switch" aria-checked={!!it.ativo} aria-label={it.ativo?t.active:t.hidden} disabled={disabled} onClick={()=>runAction(()=>alternarAtivoItem(it))}><span/></button>{it.ativo&&!it._novo&&inspectProductUrl(it.destino_url)&&<button className="mp39-icon" disabled={disabled} aria-label={studioText(idioma,'share')} title={studioText(idioma,'share')} onClick={()=>setShareItem({title:it.titulo||t.untitled,original_url:it.destino_url,price:price||null})}><Share2 size={16}/></button>}<button className="mp39-icon" disabled={disabled} aria-label={t.edit} title={t.edit} onClick={()=>setEditandoId(it.id)}><Pencil size={16}/></button><button className="mp39-icon" disabled={disabled} aria-label={t.delete} title={t.delete} onClick={()=>runAction(()=>excluirItem(it.id))}><Trash2 size={16}/></button></div></div>
     return <div className="mp39-card mp39-stack" key={it.id}><div className="mp39-row"><h2 className="mp39-grow">{it._novo?t.newItem:t.edit}</h2><button className="mp39-icon" disabled={busy} aria-label={t.close} onClick={()=>cancelarEdicao(it)}>×</button></div>
-    <fieldset disabled={busy} className="mp39-stack"><div><label>{t.image}</label>{it.imagem_url&&<img className="mp39-image" src={it.imagem_url} alt=""/>}<button type="button" onClick={()=>fileRefs.current[it.id]?.click()}><UploadCloud size={15}/>{enviandoImgId===it.id?t.uploading:it.imagem_url?t.replace:t.upload}</button><input ref={el=>{fileRefs.current[it.id]=el}} type="file" accept="image/jpeg,image/png,image/webp" hidden onChange={e=>void runAction(()=>uploadImagem(it.id,e))}/><div><small>{t.imageHint}</small></div></div>
+    <fieldset disabled={busy} className="mp39-stack"><div><label>{t.image}</label>{it.imagem_url&&<img className="mp39-image" src={it.imagem_url} alt=""/>}<button type="button" onClick={()=>fileRefs.current[it.id]?.click()}><UploadCloud size={15}/>{enviandoImgId===it.id?t.uploading:it.imagem_url?t.replace:t.upload}</button><input ref={el=>{fileRefs.current[it.id]=el}} type="file" accept="image/jpeg,image/png,image/webp" hidden onChange={e=>void runAction(()=>uploadImagem(it.id,e))}/>{it._commerceB79&&it._commerceGalleryCover&&it._novo&&!it.imagem_url&&it.destino_url===it._commerceOriginalUrl?<label className="mp3-check"><input type="checkbox" checked={it._commerceUseGallery!==false} onChange={e=>editarItem(it.id,'_commerceUseGallery',e.target.checked)}/>{copyGalleryConsent}</label>:it._commerceCustomImage&&<button type="button" onClick={()=>runAction(()=>copyCommerceImage(it))}>{it._commerceGalleryCover?copyGalleryLabel:smartText(idioma,'copyImage')}</button>}<div><small>{t.imageHint}</small></div></div>
     <div><label htmlFor={'title-'+it.id}>{t.productName}</label><input id={'title-'+it.id} value={it.titulo||''} onChange={e=>editarItem(it.id,'titulo',e.target.value)}/></div>
     <div><label htmlFor={'dest-'+it.id}>{t.destination}</label><input id={'dest-'+it.id} value={it.destino_url||''} onChange={e=>editarItem(it.id,'destino_url',e.target.value)} placeholder="https://…"/><small>{t.linkHint}</small><div className="mp39-row" style={{marginTop:8}}><button type="button" onClick={()=>runAction(()=>gerarPrevia(it))}>{gerandoPreviaId===it.id?t.fetching:t.import}</button><small>{tipos[it.tipo_destino]||t.direct}</small></div></div>
     {it.tipo_destino==='whatsapp'&&!permiteCatalogoWhatsapp(planoTipo)&&<small>{t.waPlan}</small>}

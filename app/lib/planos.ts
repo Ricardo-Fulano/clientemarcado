@@ -136,15 +136,15 @@ export function ehPlanoEquipe(planoTipo?: string | null): boolean {
   return normalizarPlano(planoTipo) === 'equipe'
 }
 
-/** Planos com recursos de gestao (agenda, clientes, financeiro, relatorios): so Pro e Equipe. */
+/** Compatibilidade com o menu e o Financeiro de atendimentos: Agenda e superiores.
+ * Nao concede acesso aos modulos administrativos descontinuados. */
 export function ehPlanoComGestao(planoTipo?: string | null): boolean {
-  const p = normalizarPlano(planoTipo)
-  return p === 'essencial' || p === 'equipe'
+  return permiteAgenda(planoTipo)
 }
 
 /**
- * Cadastro de responsaveis por agendamento: Agenda e Loja (1 profissional),
- * Pro (ate 3) e Equipe legado (ate 15). Login de equipe e permissao separada.
+ * Cadastro de profissionais: Agenda, Loja e Pro (ate 3); Equipe legado (ate 15).
+ * Login individual continua restrito ao Equipe legado.
  *
  * Mesmo cuidado ja aplicado em podeUsarCatalogo: nao usa normalizarPlano() aqui, pois
  * aquela funcao tem fallback pra 'essencial' em valores desconhecidos/vazios, o que
@@ -157,7 +157,7 @@ export function podeUsarProfissionais(planoTipo?: string | null): boolean {
 }
 
 /** Acesso as telas de agenda e horarios (Agenda, Loja, Pro, Equipe).
- *  NAO inclui financeiro, cobrancas ou clientes administrativos. */
+ *  Financeiro de atendimentos segue a mesma elegibilidade; modulos antigos nao sao reativados. */
 export function permiteAgenda(planoTipo?: string | null): boolean {
   const p = (planoTipo || '').toLowerCase().trim()
   return p === 'agenda' || p === 'loja' || p === 'essencial' || p === 'equipe'
@@ -221,13 +221,12 @@ export function obterLimiteSecoesDestaques(planoTipo?: string | null): number {
 
 /**
  * Limite de registros de profissionais ligados ao agendamento (nao logins individuais).
- * Agenda/Loja: um responsavel. Pro: ate 3. Equipe legado: ate 15.
+ * Agenda/Loja/Pro: ate 3. Equipe legado: ate 15.
  * Nunca normalizar aqui: nulo/invalido nao deve receber limite de Pro.
  */
 export function obterLimiteProfissionais(planoTipo?: string | null): number {
   const p = (planoTipo || '').toLowerCase().trim()
-  if (p === 'agenda' || p === 'loja') return 1
-  if (p === 'essencial') return 3
+  if (p === 'agenda' || p === 'loja' || p === 'essencial') return 3
   if (p === 'equipe') return 15
   return 0
 }
@@ -299,11 +298,9 @@ export function permiteTodosModelosDeCor(planoTipo?: string | null): boolean {
 //             albuns/fotos, destaques, videos, Spotify, agenda de eventos, catalogo, agendamento automatico nem gestao.
 // MINIPAGE  : Free + links ilimitados, links visuais (cards), albuns/fotos, destaques, videos, Spotify, agenda de EVENTOS,
 //             todos os modelos de cor, painel de desempenho. SEM catalogo, agendamento automatico nem gestao.
-// AGENDA    : MiniPage + agendamento automatico de clientes e gerenciamento de horarios e servicos.
+// AGENDA    : MiniPage + agendamento, horarios, servicos, financeiro de atendimentos e ate 3 profissionais.
 // LOJA      : Agenda + catalogo, WhatsApp no catalogo, mensagem por item, links de venda, captacao de leads.
-//             COM agendamento automatico e configuracao de horarios, sem gestao financeira completa.
-// ESSENCIAL (MiniPage Pro): Loja + clientes, orcamentos, cobrancas,
-//             financeiro, relatorios, ate 3 profissionais.
+// ESSENCIAL (MiniPage Pro): herda Loja; diferenciais avancados MP3 somente quando liberados.
 // EQUIPE    : Pro + ate 15 profissionais, login individual, Minha Agenda, Meu Desempenho, controle de equipe.
 // "Agenda de eventos" (MiniPage+) NAO e agendamento automatico de clientes (Agenda/Loja/Pro/Equipe).
 //

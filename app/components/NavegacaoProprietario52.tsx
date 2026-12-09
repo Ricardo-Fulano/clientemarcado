@@ -9,33 +9,21 @@ import RegistrarPageView from './RegistrarPageView'
 import RegistradorDeCliques from './RegistradorDeCliques'
 import PixelsPublicos from './PixelsPublicos'
 import './navegacao-52.css'
+import MP3Share from './MP3Share'
+import type {Idioma} from '../lib/i18n-global/idiomas'
 
 export function CompartilharPublico52({ slug, nome, idioma, className }: { slug: string; nome: string; idioma: string; className?: string }) {
   const t = navegacao52(idioma)
-  const [copiado, setCopiado] = useState(false)
-  useEffect(() => {
-    if (!copiado) return
-    const id = window.setTimeout(() => setCopiado(false), 2500)
-    return () => window.clearTimeout(id)
-  }, [copiado])
-  async function compartilhar() {
-    const url = urlPublica52(slug)
-    if (navigator.share) {
-      try { await navigator.share({ title: nome, url }); return }
-      catch (e) { if (e instanceof Error && e.name === 'AbortError') return }
-    }
-    try { await navigator.clipboard.writeText(url); setCopiado(true) }
-    catch { window.prompt(t.copiar, url) }
-  }
-  return <button type="button" className={className} onClick={() => void compartilhar()}>
+  const [open,setOpen]=useState(false)
+  return <><button type="button" className={className} onClick={()=>setOpen(true)}>
     <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.7 10.5 6.6-4M8.7 13.5l6.6 4"/></svg>
-    <span aria-live="polite">{copiado ? t.copiado : t.compartilhar}</span>
-  </button>
+    <span>{t.compartilhar}</span>
+  </button>{open&&<MP3Share product={{title:nome,original_url:urlPublica52(slug)}} idioma={idioma as Idioma} profile onClose={()=>setOpen(false)}/>}</>
 }
 
-type Props = { perfilId: string; slug: string; nome: string; idiomaVisitante: string; permitirPixels: boolean; metaPixelId?: string | null; ga4Id?: string | null }
+type Props = { feedEnabled?: boolean; perfilId: string; slug: string; nome: string; idiomaVisitante: string; permitirPixels: boolean; metaPixelId?: string | null; ga4Id?: string | null }
 export function NavegacaoProprietario52(props: Props) {
-  const { perfilId, slug, nome, idiomaVisitante, permitirPixels, metaPixelId, ga4Id } = props
+  const { perfilId, slug, nome, idiomaVisitante, permitirPixels, metaPixelId, ga4Id, feedEnabled = false } = props
   const { idioma } = useIdiomaGlobal()
   const t = navegacao52(idioma)
   const [resultado, setResultado] = useState<{ perfilId: string; modo: Modo52 } | null>(null)
@@ -104,13 +92,12 @@ export function NavegacaoProprietario52(props: Props) {
   </>
   if (modo !== 'proprietario') return null
   return <>
-    <div aria-hidden="true" style={{ height: altura || 76 }}/>
+    <div aria-hidden="true" style={{ height: altura || 54 }}/>
     <header ref={barra} className="mp52-bar" aria-label={t.nav}>
       <div className="mp52-inner">
-        <div className="mp52-brand"><img src="/brand/minipage-icone.svg" width="28" height="28" alt=""/><div><strong>MiniPage <b>Pro</b></strong><small>{t.privado}</small></div></div>
         <nav className="mp52-actions" aria-label={t.nav}>
-          <span className="mp52-active" aria-current="page"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21v-2a8 8 0 0 1 16 0v2"/></svg>{t.pagina}</span>
-          <a href="/painel" className="mp52-control"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true"><path d="M4 7h16M4 17h16"/><circle cx="9" cy="7" r="3" fill="#17151e"/><circle cx="15" cy="17" r="3" fill="#17151e"/></svg>{t.painel}</a>
+          {feedEnabled && <a href="/painel/feed" className="mp52-control"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="3"/><path d="M8 9h8M8 13h8M8 17h5"/></svg><span>{t.feed}</span></a>}
+          <a href="/painel" className="mp52-control"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true"><path d="M4 7h16M4 17h16"/><circle cx="9" cy="7" r="3" fill="#111016"/><circle cx="15" cy="17" r="3" fill="#111016"/></svg><span>{t.painel}</span></a>
           <CompartilharPublico52 slug={slug} nome={nome} idioma={idioma} className="mp52-control mp52-share"/>
         </nav>
       </div>

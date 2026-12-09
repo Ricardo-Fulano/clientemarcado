@@ -39,9 +39,9 @@ html,body{overflow-x:hidden;width:100%;max-width:100%;background:#08060A}
 
 const BENEFICIOS_POR_PLANO: Partial<Record<PlanoTipo, string[]>> = {
   minipage: ['Tudo do Free +', 'Página profissional com banner', 'Links ilimitados, vídeos e destaques', 'Temas e personalização', 'Spotify e redes sociais'],
-  agenda: ['Tudo do MiniPage +', 'Agendamento online automático', 'Agenda de atendimentos', 'Serviços e horários', '1 responsável'],
+  agenda: ['Tudo do MiniPage +', 'Agendamento online automático', 'Agenda de atendimentos', 'Serviços e horários', 'Até 3 profissionais', 'Financeiro de atendimentos'],
   loja: ['Tudo do Agenda +', 'Catálogo de produtos e serviços', 'Divulgação de cursos e ofertas', 'Links comerciais e vendas', 'Agendamento online incluído'],
-  essencial: ['Tudo do Loja +', 'Clientes e gestão avançada', 'Financeiro e cobranças', 'Relatórios e administração', 'Até 3 profissionais'],
+  essencial: ['Todos os recursos do Loja, incluindo Agenda, Financeiro e até 3 profissionais'],
 }
 
 export default function AceitePlano() {

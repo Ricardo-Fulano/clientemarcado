@@ -34,7 +34,7 @@ export default function BloqueioPlanoMiniPage({ children }: { children: React.Re
     <BloqueioPorPlano
       permitido={!bloqueado}
       titulo="Este recurso está disponível no Plano Profissional."
-      descricao="Sua MiniPage está ativa, mas agenda, clientes, financeiro e relatórios fazem parte de um plano com mais recursos."
+      descricao="Sua MiniPage está ativa. Agendamento, serviços e Financeiro de atendimentos estão disponíveis a partir do plano Agenda."
     >
       {children}
     </BloqueioPorPlano>

@@ -1,0 +1,20 @@
+/* B102: isolated layout; no offer cards, feed, gallery or capture rules changed. */
+.mp89 .mp102-accounts,.mp89 .mp102-contribute{padding:12px 14px;background:linear-gradient(135deg,var(--mp89-card),#17131e);border-color:#36303f}
+.mp89 .mp102-accounts h3,.mp89 .mp102-contribute h3{display:flex;align-items:center;gap:8px;margin:0 0 10px;font-size:.9rem;font-weight:700;color:var(--mp89-text)}
+.mp102-accounts h3 svg,.mp102-contribute h3 svg{color:var(--mp89-accent);flex:none}
+.mp102-stores{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.mp102-store{display:flex;align-items:center;gap:8px;padding:9px;border:1px solid var(--mp89-border);border-radius:12px;background:#0f0d15}
+.mp102-brand{display:grid;place-items:center;width:34px;height:34px;border-radius:9px;flex:none}
+.mp102-shopee{background:#ed4d2d;color:white}.mp102-mercadolivre{background:#ffe600;color:#1b1b1b}.mp102-tiktok{background:#08080c;color:white;border:1px solid #42384c}
+.mp102-store-text{flex:1;display:grid;gap:3px}.mp102-store-text strong{font-size:.82rem;line-height:1.2}.mp102-store-text small{display:flex;align-items:center;gap:5px;font-size:.67rem;line-height:1.2}
+.mp102-dot{display:inline-block;width:6px;height:6px;border-radius:50%;background:#777280;flex:none}.mp102-dot.saved{background:var(--mp89-accent)}
+.mp89 .mp102-config{padding:5px 7px;min-height:32px;font-size:.69rem;background:transparent;flex:none;gap:4px}
+.mp89 .mp102-config[aria-expanded=true]{border-color:var(--mp89-accent);color:var(--mp89-accent)}
+.mp102-config-form{margin-top:9px;padding:10px;border:1px solid var(--mp89-border);border-radius:12px;display:grid;gap:8px;background:var(--mp89-bg)}.mp102-config-head{display:flex;align-items:center;justify-content:space-between}
+.mp89 .mp102-contribute .mp89-compose{padding:0;border:0;background:transparent;border-radius:0;gap:5px}
+.mp89-dialog .mp102-community{display:grid;gap:8px;padding:10px;border:1px solid var(--mp89-border);border-radius:12px;background:var(--mp89-bg)}
+.mp89-dialog .mp102-community label{display:flex;align-items:center;gap:8px;font-weight:600;color:var(--mp89-text);font-size:.83rem;cursor:pointer}
+.mp89-dialog .mp102-community input[type=checkbox]{width:18px;height:18px;min-height:0;padding:0;accent-color:var(--mp89-accent);flex:none}
+.mp89-dialog .mp102-community select{width:100%;min-height:40px;padding:8px;border:1px solid var(--mp89-border);border-radius:9px;background:var(--mp89-card);color:var(--mp89-text);font:inherit;font-size:.82rem}
+@media(max-width:1050px){.mp102-store{flex-wrap:wrap}.mp89 .mp102-config{width:100%}}
+@media(max-width:620px){.mp102-stores{grid-template-columns:1fr;gap:5px}.mp102-store{flex-wrap:nowrap;padding:6px 8px}.mp89 .mp102-config{width:auto;min-height:30px}.mp102-brand{width:28px;height:28px}.mp89 .mp102-accounts,.mp89 .mp102-contribute{padding:9px}.mp89 .mp102-accounts h3{margin-bottom:6px}}

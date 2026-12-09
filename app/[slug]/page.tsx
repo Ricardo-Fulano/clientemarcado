@@ -1,5 +1,8 @@
 import type { Metadata } from 'next'
+import { buscarOfertaPublica, ofertaCanonical, ofertaTextos } from '../lib/oferta-publica'
+import OfertaPublicaPiloto from '../components/OfertaPublicaPiloto'
 import InscricaoSlug from '../components/InscricaoSlug'
+import MP3SlugSocial from '../components/MP3SlugSocial'
 import { CompartilharPublico52, NavegacaoProprietario52 } from '../components/NavegacaoProprietario52'
 import { CARD_VERTICAL_WIDTH, permiteInscricaoSlug } from '../lib/slug-recursos'
 import { leadSlugAtivo } from '../lib/slug-recursos-servidor'
@@ -339,10 +342,22 @@ async function resolverDominioAtual(slugLimpo: string) {
 // ganho de performance - volta pra busca direta e simples, sem memoizacao entre
 // generateMetadata e o componente da pagina.
 
-export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
+export async function generateMetadata({ params, searchParams }: { params: Promise<{ slug: string }>; searchParams?: Promise<{ catalogo?: string|string[] }> }): Promise<Metadata> {
   const { slug: slugBruto } = await params
   // Aceita tanto /gabigasparotti quanto /@gabigasparotti (link curto do minipage.pro) — mesmo perfil
   const slug = slugBruto.startsWith('@') ? slugBruto.slice(1) : slugBruto
+  const idOferta = process.env.MP3_OFERTA_PUBLICA_PILOTO === 'true' ? (await searchParams)?.catalogo : undefined
+  if (idOferta && process.env.MP3_OFERTA_PUBLICA_PILOTO === 'true') {
+    const oferta = await buscarOfertaPublica(slug, idOferta)
+    if (oferta) {
+      const h = await headers()
+      const idioma = detectarIdiomaHeader(h.get('accept-language'), h.get('x-vercel-ip-country') || h.get('cf-ipcountry'))
+      const t = ofertaTextos[idioma], url = ofertaCanonical(oferta)
+      const description = [oferta.price, oferta.shop, t.disclosure].filter(Boolean).join(' · ')
+      const images = oferta.image ? [{ url: oferta.image, alt: oferta.title }] : []
+      return { title: oferta.title+' | MiniPage Pro', description, alternates: { canonical: url }, robots: { index: false, follow: true }, openGraph: { title: oferta.title, description, url, siteName:'MiniPage Pro', type:'website', images }, twitter:{ card:oferta.image?'summary_large_image':'summary', title:oferta.title, description, images:oferta.image?[oferta.image]:[] } }
+    }
+  }
   const { data: perfil } = await supabase.from('perfis_publicos').select('*').eq('slug', slug).single()
 
   if (!perfil) {
@@ -394,7 +409,7 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   }
 }
 
-export default async function PaginaPublica({ params }: { params: Promise<{ slug: string }> }) {
+export default async function PaginaPublica({ params, searchParams }: { params: Promise<{ slug: string }>; searchParams?: Promise<{ catalogo?: string|string[] }> }) {
   const { slug: slugBruto } = await params
   // Idioma do visitante, detectado pelo header enviado pelo navegador (server-side - o HTML
   // ja nasce traduzido, sem nenhuma logica no cliente, entao nao ha risco de hidratacao).
@@ -407,6 +422,11 @@ export default async function PaginaPublica({ params }: { params: Promise<{ slug
   const t = getDicionario(idiomaVisitante)
   // Aceita tanto /gabigasparotti quanto /@gabigasparotti (link curto do minipage.pro) — mesmo perfil
   const slug = slugBruto.startsWith('@') ? slugBruto.slice(1) : slugBruto
+  const idOferta = process.env.MP3_OFERTA_PUBLICA_PILOTO === 'true' ? (await searchParams)?.catalogo : undefined
+  if (idOferta && process.env.MP3_OFERTA_PUBLICA_PILOTO === 'true') {
+    const oferta = await buscarOfertaPublica(slug, idOferta)
+    if (oferta) return <OfertaPublicaPiloto oferta={oferta} idioma={idiomaVisitante}/>
+  }
   const { data: perfil } = await supabase.from('perfis_publicos').select('*').eq('slug', slug).single()
   if (!perfil) return notFound()
   // Buscar capa padrao dinamicamente pelos slugs de referencia
@@ -780,7 +800,7 @@ export default async function PaginaPublica({ params }: { params: Promise<{ slug
           <div className="modo-imersivo-overlay" aria-hidden="true" />
         </>
       )}
-      <NavegacaoProprietario52 perfilId={perfil.id} slug={perfil.slug || slug} nome={nomeBusiness} idiomaVisitante={idiomaVisitante} permitirPixels={!isPlanoFree} metaPixelId={perfil.meta_pixel_id} ga4Id={perfil.ga4_measurement_id} />
+      <NavegacaoProprietario52 feedEnabled={process.env.MP3_FEED_ENABLED === 'true'} perfilId={perfil.id} slug={perfil.slug || slug} nome={nomeBusiness} idiomaVisitante={idiomaVisitante} permitirPixels={!isPlanoFree} metaPixelId={perfil.meta_pixel_id} ga4Id={perfil.ga4_measurement_id} />
 
       {/* CONTEUDO */}
       <div className="wrap" style={{ paddingTop: '20px', paddingBottom: '60px' }}>
@@ -795,9 +815,6 @@ export default async function PaginaPublica({ params }: { params: Promise<{ slug
           const midiaMobileTipo = temTopoMobileDedicado ? perfil.topo_mobile_tipo : (usaVideoDesktop ? 'video' : 'imagem')
           const temMidiaMobile = !!midiaMobileUrl
 
-          // Exibe exatamente o texto que o cliente digitou - sem soma nem formatacao
-          // automatica. Se estiver vazio, a secao de seguidores simplesmente nao aparece.
-          const seguidoresTexto = perfil.seguidores_texto?.trim()
 
           return (
             <>
@@ -876,7 +893,6 @@ export default async function PaginaPublica({ params }: { params: Promise<{ slug
                     </SocialTicker>
                   </div>
                 )}
-                {seguidoresTexto && <p className="hero-mobile-seguidores">{seguidoresTexto}</p>}
                 {bioCurta && <p className="bio-text hero-mobile-bio">{bioCurta}</p>}
               </div>
 
@@ -896,7 +912,7 @@ export default async function PaginaPublica({ params }: { params: Promise<{ slug
                     </h1>
                     {!isPlanoFree && <BadgeCheck size={20} color="#3B82F6" style={{ flexShrink: 0 }} />}
                   </div>
-                  <p style={{ fontSize: '13px', color: 'var(--text-muted)', margin: '2px 0 0' }}>@{slug}{seguidoresTexto ? ` · ${seguidoresTexto}` : ''}</p>
+                  <p style={{ fontSize: '13px', color: 'var(--text-muted)', margin: '2px 0 0' }}>@{slug}</p>
                 </div>
                 {!isPlanoFree && (linksSociais.length > 0 || cardsElegiveisTopo.length > 0) && (
                   <div style={{ marginTop: '2px', width: '100%', minWidth: 0, alignSelf: 'stretch' }}>
@@ -948,6 +964,7 @@ export default async function PaginaPublica({ params }: { params: Promise<{ slug
           {/* Titulo "LINKS OFICIAIS" - so aparece no mobile (via CSS). Fica logo no inicio da
               cobertura solida de proposito: aparece sobre o FUNDO DO TEMA (nao mais sobre a
               imagem/video de capa), exatamente onde a transicao visual termina. */}
+          <MP3SlugSocial key={slug} slug={slug} idioma={idiomaVisitante} buttonText={tema.btnText} authorName={nomeBusiness} authorAvatar={fotoPerfilUrl} enabled={process.env.MP3_SLUG_SOCIAL_ENABLED === 'true' && process.env.MP3_FEED_ENABLED === 'true' && process.env.MP3_EXPLORE_ENABLED === 'true'}>
           {mostrarInscricaoSlug && <InscricaoSlug slug={slug} idioma={idiomaVisitante}/>}
           <p className="links-oficiais-titulo">LINKS OFICIAIS</p>
 
@@ -1401,6 +1418,7 @@ return blocosParaRenderizar.map(bloco => {
             </div>
           </div>
         )}
+        </MP3SlugSocial>
         <footer className="rodape-cta">
           <div className="rodape-cta-actions">
             <a href="https://minipage.pro/modelos" target="_blank" rel="noopener noreferrer" className="rodape-cta-action" style={{ background: tema.accent, color: tema.btnText, border: '1px solid transparent' }}>

@@ -18,12 +18,13 @@ import type { Readable } from 'node:stream'
 import { ipEhPublico, validarUrlExterna } from './url-externa'
 
 export type MotivoFalha = 'url' | 'bloqueado' | 'dns' | 'tls' | 'rede' | 'tempo' | 'limite' | 'tipo' | 'redirecionamentos' | 'http' | 'ambiente'
-export interface OpcoesFetchSeguro { headers?: Record<string, string>; maxBytes?: number; timeoutMs?: number; maxRedirecionamentos?: number }
+export interface OpcoesFetchSeguro { headers?: Record<string, string>; maxBytes?: number; timeoutMs?: number; maxRedirecionamentos?: number; imagens?: boolean }
 export interface RespostaSegura {
   ok: boolean
   status: number
   urlFinal: string
   motivo?: MotivoFalha
+  bytes?: () => Promise<Buffer>
   text(): Promise<string>
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   json(): Promise<any>
@@ -46,9 +47,9 @@ const TIPOS_OK = /^(text\/(html|plain|xml|json)|application\/(xhtml\+xml|xml|jso
 const falha = (motivo: MotivoFalha, status = 0, urlFinal = ''): RespostaSegura => ({
   ok: false, status, urlFinal, motivo, text: async () => '', json: async () => { throw new Error('sem corpo') },
 })
-const sucesso = (status: number, urlFinal: string, corpo: Buffer): RespostaSegura => {
+const sucesso = (status: number, urlFinal: string, corpo: Buffer, imagens = false): RespostaSegura => {
   const texto = () => new TextDecoder('utf-8').decode(corpo)
-  return { ok: true, status, urlFinal, text: async () => texto(), json: async () => JSON.parse(texto()) }
+  return { ok: true, status, urlFinal, ...(imagens?{bytes:async()=>corpo}:{}), text: async () => texto(), json: async () => JSON.parse(texto()) }
 }
 
 type Resultado =
@@ -86,7 +87,7 @@ export function criarFetchSeguro(deps: DepsFetchSeguro = {}) {
     }, (e) => cb(e))
   }
 
-  function requisitar(v: { url: URL; hostname: string; ehIp: boolean }, headers: Record<string, string>, maxBytes: number, restanteMs: number): Promise<Resultado> {
+  function requisitar(v: { url: URL; hostname: string; ehIp: boolean }, headers: Record<string, string>, maxBytes: number, restanteMs: number, imagens = false): Promise<Resultado> {
     return new Promise<Resultado>((resolve) => {
       let concluido = false
       let req: http.ClientRequest | null = null
@@ -107,7 +108,7 @@ export function criarFetchSeguro(deps: DepsFetchSeguro = {}) {
           if (status >= 300 && status < 400 && typeof local === 'string' && local) { fim({ tipo: 'redirect', status, location: local }); res.destroy(); return }
           if (status < 200 || status >= 300) { fim({ tipo: 'status', status }); res.destroy(); return }
           const tipoConteudo = String(res.headers['content-type'] ?? '').toLowerCase().trim()
-          if (tipoConteudo && !TIPOS_OK.test(tipoConteudo)) { fim({ tipo: 'falha', motivo: 'tipo' }); res.destroy(); return }
+          if (imagens ? !/^image\/(jpeg|png|webp|avif)(?:\s*;|$)/.test(tipoConteudo) : tipoConteudo && !TIPOS_OK.test(tipoConteudo)) { fim({ tipo: 'falha', motivo: 'tipo' }); res.destroy(); return }
           const declarado = Number(res.headers['content-length'])
           if (Number.isFinite(declarado) && declarado > maxBytes) { fim({ tipo: 'falha', motivo: 'limite' }); res.destroy(); return }
           const codificacao = String(res.headers['content-encoding'] ?? '').toLowerCase().trim()
@@ -150,8 +151,8 @@ export function criarFetchSeguro(deps: DepsFetchSeguro = {}) {
         if (v.url.protocol === 'https:' && env.NODE_TLS_REJECT_UNAUTHORIZED === '0') return falha('ambiente', 0, atual)
         const restante = totalMs - (Date.now() - inicio)
         if (restante <= 0) return falha('tempo', 0, atual)
-        const r = await requisitar(v, headers, maxBytes, restante)
-        if (r.tipo === 'ok') return sucesso(r.status, v.url.toString(), r.corpo)
+        const r = await requisitar(v, headers, maxBytes, restante, op.imagens === true)
+        if (r.tipo === 'ok') return sucesso(r.status, v.url.toString(), r.corpo, op.imagens === true)
         if (r.tipo === 'status') return falha('http', r.status, v.url.toString())
         if (r.tipo === 'falha') return falha(r.motivo, 0, v.url.toString())
         let proximo: string

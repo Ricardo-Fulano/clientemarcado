@@ -1,0 +1,11 @@
+'use client'
+import {useEffect,useRef,useState} from 'react'
+import {ready84Text,queueAdd,queueLimit} from '../lib/mp3/b8384-ready'
+type Product={id:string;title:string;state:string}
+export default function MP3OfferQueue({locale,products,visible,ids,onChange,onPrepare,busy,pick,onPicked}:{pick?:string|null;onPicked?:()=>void;locale:unknown;products:Product[];visible:Product[];ids:string[];onChange:(ids:string[])=>void;onPrepare:(id:string)=>void;busy:boolean}){
+ const t=(k:Parameters<typeof ready84Text>[1])=>ready84Text(locale,k)
+ const [selected,setSelected]=useState('');const active=products.filter(p=>p.state==='active'),allowed=active.map(p=>p.id),queue=queueAdd(ids,[],allowed),byId=new Map(active.map(p=>[p.id,p]));const add=(incoming:string[])=>onChange(queueAdd(queue,incoming,allowed));
+ const panel=useRef<HTMLDetailsElement>(null)
+ useEffect(()=>{if(!pick||!products.some(p=>p.id===pick&&p.state==='active'))return;setSelected(pick);const el=panel.current;if(el){el.open=true;el.scrollIntoView({block:'start',behavior:'auto'});el.querySelector('summary')?.focus({preventScroll:true})}onPicked?.()},[pick,products,onPicked])
+ return <details ref={panel} className="mp3-panel mp3cp-queue"><summary>{t('queue')} · {queue.length}/{queueLimit}</summary><p>{t('queueHelp')}</p><div className="mp3-actions"><select aria-label={t('choose')} value={selected} onChange={e=>setSelected(e.target.value)}><option value="">{t('choose')}</option>{active.filter(p=>!queue.includes(p.id)).map(p=><option key={p.id} value={p.id}>{p.title}</option>)}</select><button type="button" disabled={busy||queue.length>=queueLimit||!allowed.includes(selected)||queue.includes(selected)} onClick={()=>{add([selected]);setSelected('')}}>{t('add')}</button><button type="button" disabled={busy||queue.length>=queueLimit||!visible.some(p=>p.state==='active'&&!queue.includes(p.id))} onClick={()=>add(visible.map(p=>p.id))}>{t('addVisible')}</button></div>{!queue.length&&<p>{t('empty')}</p>}{queue.map(id=><div className="mp3-item" key={id}><strong>{byId.get(id)?.title}</strong><div className="mp3-actions"><button type="button" className="mp3-primary" disabled={busy} onClick={()=>onPrepare(id)}>{t('prepare')}</button><button type="button" disabled={busy} onClick={()=>onChange(queue.filter(x=>x!==id))}>{t('remove')}</button></div></div>)}<small>{t('local')}</small></details>
+}

@@ -22,9 +22,9 @@ type Quote = {
 type AsaasAttempt = { attemptId:string; plan:Plan; cycle:Cycle; method:'card'|'pix'; state:string; retryCard?:boolean; renewalActive:boolean; paymentConfirmed:boolean; checkoutUrl?:string; qrImage?:string; qrPayload?:string; expires?:string; paidUntil?:string; amountMinor?:number }
 const PLANS: { code: Plan; name: string; description: string }[] = [
   { code: 'minipage', name: 'MiniPage', description: 'Links, vídeo, destaques, Spotify e presença profissional.' },
-  { code: 'agenda', name: 'Agenda', description: 'Tudo do MiniPage, com agendamentos e serviços.' },
+  { code: 'agenda', name: 'Agenda', description: 'Tudo do MiniPage, com agendamentos, serviços, Financeiro de atendimentos e até 3 profissionais.' },
   { code: 'loja', name: 'Loja', description: 'Tudo do Agenda, com catálogo e links para vendas externas.' },
-  { code: 'essencial', name: 'Pro', description: 'Tudo do Loja, com gestão de clientes, financeiro e relatórios.' },
+  { code: 'essencial', name: 'Pro', description: 'Inclui todos os recursos do Loja. Diferenciais avançados da MiniPage 3.0 em desenvolvimento.' },
 ]
 const planCodes: Plan[] = PLANS.map(p => p.code)
 const selectStyle: CSSProperties = {
