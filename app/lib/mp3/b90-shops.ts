@@ -8,7 +8,7 @@ export function shopReference(m:unknown,v:unknown){if(!isShop(m)||typeof v!=='st
 // Same link is allowed ONLY when the publisher explicitly states it is already their own; no attribution verification implied.
 export function shopOwn(source:string,own:string,alreadyOwn=false){return isShop(groupMarket(source))&&isShop(groupMarket(own))&&(groupOwn(source,own)||alreadyOwn&&source===own)}
 const copy={
- title:['Minhas Lojas','My Stores','Mis tiendas','Mes boutiques','Meine Shops','I miei negozi'],
+ title:['Produtos','Products','Productos','Produits','Produkte','Prodotti'],
  loading:['Carregando…','Loading…','Cargando…','Chargement…','Wird geladen…','Caricamento…'],session:['Entre novamente para continuar.','Sign in again to continue.','Inicia sesión de nuevo.','Reconnectez-vous.','Bitte erneut anmelden.','Accedi di nuovo.'],
  settings:['Minhas contas de afiliado','My affiliate accounts','Mis cuentas de afiliado','Mes comptes affiliés','Meine Partnerkonten','I miei account affiliati'],
  reference:['Seu link ou ID de afiliado (referência privada)','Your affiliate link or ID (private reference)','Tu enlace o ID de afiliado (referencia privada)','Votre lien ou ID affilié (référence privée)','Dein Partnerlink oder ID (privat)','Il tuo link o ID affiliato (privato)'],

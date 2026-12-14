@@ -12,6 +12,7 @@ export function inspectProductUrl(raw:unknown){
   if(market==='shopee'){const match=path.match(/\/product\/(\d{1,24})\/(\d{1,24})(?:\/|$)/)||path.match(/-i\.(\d{1,24})\.(\d{1,24})(?:\/|$)/);if(match)externalId=match[1]+':'+match[2]}
   if(market==='mercadolivre')externalId=path.match(/(?:^|\/|-)(ML[A-Z])-?(\d{1,24})(?:[-/]|$)/i)?.slice(1,3).join('').toUpperCase()||null
   if(market==='aliexpress')externalId=path.match(/\/item\/(\d{1,24})\.html$/)?.[1]||null
+  if(market==='tiktok'&&['www.tiktok.com','tiktok.com','shop.tiktok.com','www.tiktokshop.com','tiktokshop.com'].includes(host))externalId=path.match(/^\/(?:view\/product|product)\/(\d{5,30})\/?$/)?.[1]||path.match(/^\/br\/pdp\/(?:[^/]+\/)?(\d{5,30})\/?$/)?.[1]||null
   // Short links and unknown formats are deliberately not expanded or deduplicated.
   return {url:raw,market,externalId}
  }catch{return null}

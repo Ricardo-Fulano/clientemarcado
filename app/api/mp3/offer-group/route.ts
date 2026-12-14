@@ -12,12 +12,19 @@ import {offerPreviewRequest,offerPreviewEligible,fetchOfferPreview,browserOfferP
 import {cleanCoupon} from '../../../lib/mp3/b87b'
 import {sharedShop} from '../../../lib/mp3/b101-market'
 import {hasOfferPrice} from '../../../lib/mp3/b94-offer-price'
+import {confirmedPrevious} from '../../../lib/mp3/b106c-promo'
+import {capturedMlProduct,type RangePromo} from '../../../lib/mp3/b106j-commercial'
+import {offerCommercialMeta,enrichCommercialMeta,enrichRangePromotions} from '../../../lib/mp3/b106j-meta-server'
+import {saveProductIndicators,enrichProductIndicators,refreshMatchingIndicators} from '../../../lib/mp3/b110b-indicators-server'
+import type {ProductIndicators} from '../../../lib/mp3/b110b-indicators'
 import {existingOffer,saveOfferPhoto} from '../../../lib/mp3/b100-photo-server'
 import {localOfferImage} from '../../../lib/mp3/b100-photo-url'
 import {criarFetchSeguro} from '../../../lib/seguranca/fetch-seguro'
 import {validarUrlExterna,type ResultadoUrl} from '../../../lib/seguranca/url-externa'
 import {normalizeSmartImage} from '../../../lib/mp3/providers/smart-image'
 import {canonicalShopee,shortShopee,shopeeCandidate,isShopeeExperimental} from '../../../lib/mp3/b103a-shopee'
+import {mlCandidate,mlReference,mlExperimental,mlDestination} from '../../../lib/mp3/b106b-mercado-livre'
+import {mlResolve} from '../../../lib/mp3/b106b-ml-server'
 export const runtime='nodejs';export const dynamic='force-dynamic'
 const slots=criarLimitadorConcorrencia(8)
 const previewSlots=criarLimitadorConcorrencia(2)
@@ -51,24 +58,104 @@ export async function POST(req:Request){
  if(process.env.MP3_B87B_ENABLED!=='true'||!moduleEnabled('commerce'))return fail('unavailable',404)
  if(!/^application\/json(?:\s*;|$)/i.test(req.headers.get('content-type')||''))return fail('invalid',415)
  const release=slots.tentar();if(!release)return fail('limit',429)
- try{const user=await usuarioDoBearer(req.headers.get('Authorization'));if(!user)return fail('session',401);const a=await lerJsonLimitado(req,1450000);if(!a||JSON.stringify(a).length>18000&&!(a.op==='publish'&&typeof a.photo==='string'))return fail('invalid',400)
+ try{const user=await usuarioDoBearer(req.headers.get('Authorization'));if(!user)return fail('session',401);const a=await lerJsonLimitado(req,1450000);if(!a||JSON.stringify(a).length>(a.op==='csv_admin_import'?400000:18000)&&!(a.op==='publish'&&typeof a.photo==='string'))return fail('invalid',400)
+ // B113: suspend new TikTok operations in the shared-offer module. Existing public links and rows are not deleted.
+ if((a.op==='reference'&&a.market==='tiktok')||(typeof a.op==='string'&&['preview','browser_preview','contribute','publish','post','enrich','own','share_image'].includes(a.op)&&(groupMarket(a.source)==='tiktok'||a.op==='own'&&groupMarket(a.url)==='tiktok')))return fail('denied',403)
  const admin=!!process.env.MP3_B87B_ADMIN_ID&&user.id===process.env.MP3_B87B_ADMIN_ID
+ // B120: only authenticated administrator may use the new production browser capture.
+ // The existing local pilot and signed preview, RPC and data/media permissions remain unchanged.
+ const productionCapture=process.env.NODE_ENV==='production'&&process.env.MP3_B120_ADMIN_CAPTURE==='true'&&admin
+ if(process.env.NODE_ENV==='production'&&a.op==='browser_preview'&&!productionCapture)return fail('denied',403)
+ // B117: all coupon operations reuse the authenticated offer permission gate. Never trust actor/admin from JSON.
+ if(typeof a.op==='string'&&['coupon_library_list','coupon_library_add','coupon_library_approve','coupon_library_revoke'].includes(a.op)){
+  if(!validId(a.id))return fail('invalid',400)
+  const op=a.op.slice('coupon_library_'.length)
+  if((op==='approve'||op==='revoke')&&!admin)return fail('denied',403)
+  const url=process.env.NEXT_PUBLIC_SUPABASE_URL,key=process.env.SUPABASE_SERVICE_ROLE_KEY;if(!url||!key)return fail('unavailable',503)
+  const c=createClient(url,key,{auth:{persistSession:false,autoRefreshToken:false,detectSessionInUrl:false}})
+  const {data,error}=await c.rpc('mp117_coupon_command',{p_actor:user.id,p_admin:admin,p_id:a.id,p_op:op,p_data:{code:a.code??null,minOrder:a.minOrder??null,percent:a.percent??null,expires:a.expires??null,confirmed:a.confirmed===true,couponId:a.couponId??null}})
+  if(error||!data)return fail('coupon_unavailable',503)
+  if(data.ok!==true)return fail(['invalid','duplicate','limit','denied'].includes(data.code)?data.code:'coupon_unavailable',data.code==='denied'?403:data.code==='limit'?429:422)
+  return reply(data)
+ }
+ // B114C: explicit admin-only batch; no browser-supplied actor or affiliate URL is trusted.
+ if(a.op==='csv_admin_import'){
+  if(!admin)return fail('denied',403)
+  if(a.rights!==true||typeof a.feedDate!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(a.feedDate)||!Array.isArray(a.products)||a.products.length<1||a.products.length>500)return fail('invalid',400)
+  const url=process.env.NEXT_PUBLIC_SUPABASE_URL,key=process.env.SUPABASE_SERVICE_ROLE_KEY;if(!url||!key)return fail('unavailable',503)
+  const c=createClient(url,key,{auth:{persistSession:false,autoRefreshToken:false,detectSessionInUrl:false}})
+  const started=Date.now();const {data,error,status}=await c.rpc('mp114c_import_csv',{p_actor:user.id,p_feed_date:a.feedDate,p_products:a.products})
+  // B114C1: diagnostic is server-only, no URLs, credentials, IDs or product data.
+  const rawCode=error?.code;const sqlstate=typeof rawCode==='string'&&/^[A-Z0-9]{5}$/.test(rawCode)?rawCode:null
+  console.info('[B114C1 CSV]',JSON.stringify({count:a.products.length,ms:Date.now()-started,status,ok:!error&&data?.ok===true,sqlstate}))
+  if(error)return fail(sqlstate==='57014'||status===504?'csv_timeout':'csv_import_failed',sqlstate==='57014'||status===504?504:422)
+  if(data?.ok!==true)return fail(data?.code==='invalid'?'csv_invalid':'csv_import_failed',422)
+  return reply(data)
+ }
  const selectedPilot=process.env.MP3_B103B_PILOT_ACTOR
  const shopeePilot=process.env.NODE_ENV==='development'&&process.env.MP3_B103A_SHOPEE_AUTHORIZED==='true'&&new URL(req.url).hostname==='localhost'&&(selectedPilot?user.id===selectedPilot:admin)
  const shopeeCommercial=shopeePilot&&!!selectedPilot&&process.env.MP3_B104A_SHOPEE_COMMERCIAL==='true'
+ const mlPilot=process.env.NODE_ENV==='development'&&process.env.MP3_B106B_ML_AUTHORIZED==='true'&&new URL(req.url).hostname==='localhost'&&!!process.env.MP3_B106B_ML_ACTOR&&user.id===process.env.MP3_B106B_ML_ACTOR
+ const mlCommercial=mlPilot&&process.env.MP3_B106C_ML_COMMERCIAL==='true'
+ const ttPilot=process.env.MP3_B107_TIKTOK==='true'&&process.env.NODE_ENV==='development'&&new URL(req.url).hostname==='localhost'&&!!selectedPilot&&user.id===selectedPilot
+ if(process.env.MP3_B107_TIKTOK==='true'&&typeof a.op==='string'&&['preview','browser_preview','contribute'].includes(a.op)&&groupMarket(a.source)==='tiktok'&&!ttPilot)return fail('denied',403)
+ if(a.op==='ml_reference'||a.op==='ml_candidate'||a.op==='ml_save'){
+  if(!mlPilot||a.op==='ml_save'&&!mlCommercial)return fail('denied',403)
+  if(a.op==='ml_save'&&(typeof a.coupon!=='string'||a.coupon&&!cleanCoupon(a.coupon)||a.confirmed!==true))return fail('invalid_confirmation',400)
+  const url=process.env.NEXT_PUBLIC_SUPABASE_URL,key=process.env.SUPABASE_SERVICE_ROLE_KEY;if(!url||!key)return fail('unavailable',503)
+  const c=createClient(url,key,{auth:{persistSession:false,autoRefreshToken:false,detectSessionInUrl:false}})
+  if(a.op==='ml_reference'){
+   if(typeof a.value!=='string'||a.value.length>2048||a.confirmed!==true)return fail('invalid',400)
+   const gate=await c.rpc('mp88_group_command',{p_actor:user.id,p_op:'list',p_data:{q:'',category:'all',offset:0,market:'all'},p_admin:admin});if(gate.error||gate.data?.ok!==true||gate.data.version!==90||gate.data.preview_version!==94)return fail('denied',403)
+   const ref=await mlResolve(a.value,'reference');if(!ref)return fail('ml_reference_required',422)
+   const saved=await c.rpc('mp88_group_command',{p_actor:user.id,p_op:'reference',p_data:{market:'mercadolivre',value:ref},p_admin:admin});if(saved.error||!saved.data)return fail('unavailable',503);if(saved.data.ok!==true)return fail(saved.data.code||'denied',saved.data.code==='limit'?429:403);return reply(saved.data)
+  }
+  if(!validId(a.id))return fail('invalid',400)
+  const gate=await c.rpc('mp102_shared_item',{p_actor:user.id,p_id:a.id,p_admin:admin});if(gate.error||gate.data?.ok!==true||gate.data.version!==90||gate.data.preview_version!==94||gate.data.shared_version!==101)return fail('denied',403)
+  const item=Array.isArray(gate.data.items)?gate.data.items[0]:null
+  if(!item||item.id!==a.id||item.market!=='mercadolivre'||typeof item.source!=='string'||!Number.isFinite(Date.parse(item.expires))||Date.parse(item.expires)<=Date.now())return fail('denied',403)
+  const ref=mlReference(gate.data.references?.mercadolivre);if(!ref)return fail('ml_reference_required',422)
+  const meta=await offerCommercialMeta(c,item.id,item.source);const captured=capturedMlProduct(meta?.destination);
+  // Do not guess a seller for a catalog product. Keep the exact saved identity if it exists.
+  const destination=captured?mlDestination(captured):await mlResolve(item.source,'destination'),candidate=mlCandidate(destination,ref);if(!candidate)return fail('ml_destination_unavailable',422)
+  if(a.op==='ml_save'){
+   if(a.candidate!==candidate||!shopOwn(item.source,candidate,false))return fail('invalid_link',400)
+   const saved=await c.rpc('mp88_group_command',{p_actor:user.id,p_op:'own',p_data:{id:a.id,source:item.source,url:candidate,market:'mercadolivre',coupon:a.coupon||null,confirmed:true},p_admin:admin})
+   if(saved.error||!saved.data)return fail('unavailable',503)
+   if(saved.data.ok!==true)return fail(saved.data.code||'denied',saved.data.code==='limit'?429:403)
+   return reply({ok:true,url:candidate})
+  }
+  return reply({ok:true,candidate,experimental:!mlCommercial})
+ }
+ // Do not allow a pilot candidate to enter the standard save path by pasting it.
+ if((mlPilot||process.env.NODE_ENV==='production')&&(a.op==='own'||a.op==='publish')&&mlExperimental(a.url))return fail('experimental_link',400)
+ if(a.op==='ml_attach_destination'){
+  if(!mlPilot||!validId(a.id)||typeof a.source!=='string'||a.rights!==true)return fail('denied',403)
+  const proof=verifyOfferPreview(a.offerProof,user.id,a.source),destination=proof&&capturedMlProduct(proof.destination)
+  if(!proof||!destination||!proof.title||!proof.image||!hasOfferPrice(proof))return fail('incomplete_offer',400)
+  const url=process.env.NEXT_PUBLIC_SUPABASE_URL,key=process.env.SUPABASE_SERVICE_ROLE_KEY;if(!url||!key)return fail('unavailable',503)
+  const c=createClient(url,key,{auth:{persistSession:false,autoRefreshToken:false,detectSessionInUrl:false}})
+  const gate=await c.rpc('mp102_shared_item',{p_actor:user.id,p_id:a.id,p_admin:admin}),item=Array.isArray(gate.data?.items)?gate.data.items[0]:null
+  if(gate.error||gate.data?.ok!==true||gate.data.version!==90||gate.data.preview_version!==94||gate.data.shared_version!==101||!item||item.id!==a.id||item.source!==a.source||item.market!=='mercadolivre'||!Number.isFinite(Date.parse(item.expires))||Date.parse(item.expires)<=Date.now())return fail('denied',403)
+  if(item.title!==proof.title||item.image!==proof.image)return fail('ml_identity_changed',422)
+  const saved=await c.rpc('mp106j_attach_destination',{p_id:a.id,p_source:item.source,p_destination:destination});if(saved.error||saved.data?.ok!==true)return fail('commercial_unavailable',503)
+  return reply({ok:true,mlProduct:destination})
+ }
  if(typeof a.op==='string'&&['collection_meta','collection_list','collection_set','collection_create','collection_delete'].includes(a.op)){
   const op=a.op.slice('collection_'.length);const url=process.env.NEXT_PUBLIC_SUPABASE_URL,key=process.env.SUPABASE_SERVICE_ROLE_KEY;if(!url||!key)return fail('unavailable',503)
   let data:Record<string,unknown>={};
-  if(op==='set'){if(!validId(a.id)||typeof a.saved!=='boolean'||(a.folderId!=null&&!validId(a.folderId))||(!a.saved&&a.folderId!=null))return fail('invalid',400);data={id:a.id,saved:a.saved,folderId:a.folderId??null,keepFolder:a.saved&&a.keepFolder===true}}
+  if(op==='set'){if(!validId(a.id)||typeof a.saved!=='boolean'||(a.folderId!=null&&!validId(a.folderId))||(!a.saved&&a.folderId!=null)||(a.keepFolder===true&&a.folderId!=null)||(a.keepSaved===true&&(a.keepFolder===true||a.saved!==true)))return fail('invalid',400);data={id:a.id,saved:a.saved,folderId:a.folderId??null,keepFolder:a.keepFolder===true,keepSaved:a.keepSaved===true}}
   if(op==='create'){if(typeof a.name!=='string'||!a.name.trim()||a.name.trim().length>60||/[\u0000-\u001f\u007f]/.test(a.name))return fail('invalid',400);data={name:a.name.trim()}}
   if(op==='delete'){if(!validId(a.folderId))return fail('invalid',400);data={folderId:a.folderId}}
   if(op==='list'){if(typeof a.q!=='string'||a.q.length>80||/[\u0000-\u001f\u007f]/.test(a.q)||!groupCategories.some(c=>c===a.category)||(a.market!=='all'&&!sharedShop(a.market))||typeof a.offset!=='number'||!Number.isInteger(a.offset)||a.offset<0||a.offset>5000||(a.folderId!=null&&!validId(a.folderId)))return fail('invalid',400);data={q:a.q,category:a.category,market:a.market,offset:a.offset,folderId:a.folderId??null}}
   const c=createClient(url,key,{auth:{persistSession:false,autoRefreshToken:false,detectSessionInUrl:false}});const {data:r,error}=await c.rpc('mp105_collection',{p_actor:user.id,p_op:op,p_data:data,p_admin:admin});
   if(error||!r)return fail('unavailable',503);if(r.ok!==true)return fail(r.code||'denied',r.code==='limit'?429:r.code==='invalid'?400:403);
   const filterImage=(p:Record<string,unknown>)=>{if(typeof p.image==='string'&&(typeof p.source!=='string'||!((groupCanPreview(p.source)&&approvedImage(p.image,p.source,true))||offerImageAllowed(p.image,p.source)||localOfferImage(p.image))))return {...p,image:null};return p}
-  if(Array.isArray(r.items))r.items=r.items.map(filterImage);r.shopeePilot=shopeePilot;r.shopeeCommercial=shopeeCommercial;return reply(r)
+  if(Array.isArray(r.items)){r.items=await enrichRangePromotions(c,await enrichCommercialMeta(c,r.items.map(filterImage)));if(a.op==='collection_list'&&a.productIndicators===true)r.items=await enrichProductIndicators(c,r.items)}r.shopeePilot=shopeePilot;r.shopeeCommercial=shopeeCommercial;r.mlPilot=mlPilot;r.mlCommercial=mlCommercial;r.productionCapture=productionCapture;return reply(r)
  }
  let payload:Record<string,unknown>
+ let observedIndicators:ProductIndicators|null=null
+ let commercialDestination:string|null=null,commercialCoupon:number|null=null,rangePromo:RangePromo|null=null
  // Keep raw pilot redirects out of ordinary save operations, even when pasted manually.
  if((a.op==='own'||a.op==='publish')&&isShopeeExperimental(a.url))return fail('experimental_link',400)
  if(a.op==='shopee_candidate'||a.op==='shopee_save'){
@@ -111,8 +198,8 @@ export async function POST(req:Request){
   if(!offerPreviewEligible(source)){previewLog('not_allowed');return savedReply()||reply({ok:true,stage:'not_allowed'})}
   if(a.op==='browser_preview'){
    if(process.env.MP3_B93_BROWSER_PREVIEW!=='true')return fail('unavailable',404)
-   const value=browserOfferPreview(source,a);previewLog(value?'browser_ready':'browser_not_allowed_or_empty',value);if(process.env.MP3_B92_PREVIEW_DIAGNOSTIC==='true')console.info('[mp94 preview detail]',JSON.stringify(browserPreviewDiagnostic(a,value)))
-   return reply({ok:true,stage:value?'ready':'not_allowed',...(value?{title:value.title,price:value.price,price_min:value.price_min??null,price_max:value.price_max??null,image:value.image,proof:signOfferPreview(user.id,value)}:{})})
+   const value=browserOfferPreview(source,a);previewLog(value?'browser_ready':'browser_not_allowed_or_empty',value);if(process.env.MP3_B92_PREVIEW_DIAGNOSTIC==='true'){console.info('[mp94 preview detail]',JSON.stringify(browserPreviewDiagnostic(a,value)));console.info('[B110B1 indicadores]',JSON.stringify({market:groupMarket(source),rating:value?.indicators?.rating!==undefined,reviews:value?.indicators?.reviews!==undefined,sold:value?.indicators?.sold!==undefined}))}
+   return reply({ok:true,stage:value?'ready':'not_allowed',...(value?{title:value.title,price:value.price,price_min:value.price_min??null,price_max:value.price_max??null,image:value.image,terms:value.terms??null,indicators:value.indicators??null,proof:signOfferPreview(user.id,value)}:{})})
   }
   const now=Date.now();for(const [k,v] of previewCache)if(now-v.at>120000)previewCache.delete(k);for(const [k,v] of previewActors)if(now-v>15000)previewActors.delete(k)
   // Cache is per actor and exact source: no private URL or price variant reuse across accounts.
@@ -138,8 +225,13 @@ export async function POST(req:Request){
   if(typeof a.source!=='string'||!sharedShop(groupMarket(a.source))||a.rights!==true||(a.communityId!==undefined&&!validId(a.communityId)))return fail('invalid',400);
   if(a.communityId!==undefined&&!moduleEnabled('communities'))return fail('community_failed',403);
   const proof=verifyOfferPreview(a.offerProof,user.id,a.source);if(!proof||!proof.title||!hasOfferPrice(proof)||!proof.image)return fail('incomplete_offer',400);
+  observedIndicators=proof.indicators??null;
   payload={source:proof.source,market:groupMarket(proof.source),title:proof.title,category:groupCategory(proof.title),price:proof.price,price_min:proof.price_min??null,price_max:proof.price_max??null,image:proof.image};
   if(payload.market==='shopee')payload.product_destination=canonicalShopee(proof.destination);
+  if(payload.market==='mercadolivre')commercialDestination=capturedMlProduct(proof.destination);
+  if(a.useCouponPrice===true&&(payload.market==='shopee'||payload.market==='tiktok'&&process.env.MP3_B107_TIKTOK==='true'))commercialCoupon=proof.terms?.couponPrice??null;
+  if(a.useRangePromo===true&&(payload.market==='shopee'||payload.market==='tiktok'&&process.env.MP3_B107_TIKTOK==='true')){rangePromo=proof.terms?.rangePromo??null;if(!rangePromo)return fail('invalid_offer',400)}
+  if(a.promotion!==undefined){const p=a.promotion as Record<string,unknown>|null;const old=p&&p.confirmed===true?confirmedPrevious(proof,p.current,p.previous):null;if(old===null||payload.market==='tiktok'&&ttPilot&&proof.terms?.previous!==old)return fail('invalid_offer',400);payload.previous=old;}
  }
  else if(a.op==='shared_item'){if(!validId(a.id))return fail('invalid',400);payload={id:a.id}}
  else if(a.op==='list'){if(typeof a.q!=='string'||a.q.length>80||/[\u0000-\u001f\u007f]/.test(a.q)||!groupCategories.some(c=>c===a.category)||(a.market!==undefined&&a.market!=='all'&&!isShop(a.market))||typeof a.offset!=='number'||!Number.isInteger(a.offset)||a.offset<0||a.offset>5000)return fail('invalid',400);payload={q:a.q,category:a.category,offset:a.offset,market:a.market||'all',favorites:a.favorites===true}}
@@ -162,19 +254,30 @@ export async function POST(req:Request){
 
  }
  else if(a.op==='remove'){if(!validId(a.id))return fail('invalid',400);payload={id:a.id}} // Ownership is enforced by the B98 server-only RPC.
- else if(a.op==='own'){if(!validId(a.id)||typeof a.url!=='string'||typeof a.source!=='string'||!isShop(groupMarket(a.source))||!shopOwn(a.source,a.url,a.source===a.url)||typeof a.coupon!=='string'||a.coupon&&!cleanCoupon(a.coupon)||a.confirmed!==true)return fail('invalid',400);payload={id:a.id,source:a.source,url:a.url,market:groupMarket(a.url),coupon:a.coupon||null,confirmed:true}}
+ else if(a.op==='own'){if(!validId(a.id)||typeof a.url!=='string'||typeof a.source!=='string'||!isShop(groupMarket(a.source))||!shopOwn(a.source,a.url,a.source===a.url)||typeof a.coupon!=='string'||a.coupon&&!cleanCoupon(a.coupon)||a.confirmed!==true)return fail('invalid',400);payload={id:a.id,source:a.source,url:a.url,market:groupMarket(a.url),coupon:a.coupon||null,confirmed:true,...(groupMarket(a.source)==='tiktok'&&a.linkOnly===true?{linkOnly:true}:{})}}
  else return fail('invalid',400)
  const url=process.env.NEXT_PUBLIC_SUPABASE_URL,key=process.env.SUPABASE_SERVICE_ROLE_KEY;if(!url||!key)return fail('unavailable',503)
  const c=createClient(url,key,{auth:{persistSession:false,autoRefreshToken:false,detectSessionInUrl:false}})
- const {data:r,error}=a.op==='contribute'&&payload.market==='shopee'?await c.rpc('mp103c_contribute',{p_actor:user.id,p_data:payload,p_admin:admin,p_community:a.communityId??null}):a.op==='contribute'&&a.communityId!==undefined?await c.rpc('mp102_contribute_community',{p_actor:user.id,p_data:payload,p_admin:admin,p_community:a.communityId}):a.op==='shared_item'?await c.rpc('mp102_shared_item',{p_actor:user.id,p_id:payload.id,p_admin:admin}):await c.rpc(a.op==='list'||a.op==='contribute'?'mp101_shared_command':'mp88_group_command',{p_actor:user.id,p_op:a.op==='publish'?'publish94':a.op==='enrich'?'enrich94':a.op,p_data:payload,p_admin:admin});if(error||!r)return fail('unavailable',503);if(!r.ok){if(a.op==='publish'&&r.code==='invalid'){console.warn('[mp91] publish rejected by RPC; verify price constraint and source ownership');return fail('db_rejected_offer',400)}return fail(r.code,r.code==='limit'?429:r.code==='invalid'?400:403)};// Existing images remain subject to the current authorization policy on every read.
+ if(a.op==='own'&&payload.market==='mercadolivre'&&typeof payload.source==='string'&&typeof payload.id==='string'){const meta=await offerCommercialMeta(c,payload.id,payload.source);if(meta?.destination&&payload.url===meta.destination)return fail('invalid_link',400)}
+ // B110B1: refresh indicators for the same active offer rather than create another card.
+ if(a.op==='contribute'&&a.communityId===undefined&&observedIndicators&&await refreshMatchingIndicators(c,user.id,admin,payload,observedIndicators,commercialCoupon,rangePromo))return reply({ok:true,metricsUpdated:true});
+ // B114D: only the explicit Discover request selects the new permission-scoped RPC.
+ const discover=a.op==='list'&&payload.favorites!==true&&a.discoverSort!==undefined;
+ if(discover&&(typeof a.discoverSort!=='string'||!['recent','discount','rating','sold','history','daily','budget'].includes(a.discoverSort)||!['all','shopee','mercadolivre'].includes(String(payload.market))))return fail('invalid',400);
+ const promotional=a.op==='contribute'&&payload.previous!=null;
+ const commercial=a.op==='contribute'&&(commercialDestination!==null||commercialCoupon!==null||promotional);
+ const {data:r,error}=discover?await c.rpc(a.discoverSort==='daily'||a.discoverSort==='budget'?'mp115_discover_picks':'mp114d_discover',{p_actor:user.id,p_data:payload,p_admin:admin,p_sort:a.discoverSort}):a.op==='contribute'&&payload.market==='tiktok'&&process.env.MP3_B107_TIKTOK==='true'&&(rangePromo||commercial)?await c.rpc('mp107_tiktok_contribute',{p_actor:user.id,p_data:payload,p_admin:admin,p_community:a.communityId??null,p_coupon:commercialCoupon,p_range:rangePromo}):rangePromo?await c.rpc('mp106l_contribute_range',{p_actor:user.id,p_data:payload,p_admin:admin,p_community:a.communityId??null,p_range:rangePromo}):commercial?await c.rpc('mp106j_contribute',{p_actor:user.id,p_data:payload,p_admin:admin,p_community:a.communityId??null,p_destination:commercialDestination,p_coupon_price:commercialCoupon}):promotional?await c.rpc('mp106e_contribute_price',{p_actor:user.id,p_data:payload,p_admin:admin,p_community:a.communityId??null}):a.op==='contribute'&&payload.market==='shopee'?await c.rpc('mp103c_contribute',{p_actor:user.id,p_data:payload,p_admin:admin,p_community:a.communityId??null}):a.op==='contribute'&&a.communityId!==undefined?await c.rpc('mp102_contribute_community',{p_actor:user.id,p_data:payload,p_admin:admin,p_community:a.communityId}):a.op==='shared_item'?await c.rpc('mp102_shared_item',{p_actor:user.id,p_id:payload.id,p_admin:admin}):await c.rpc(a.op==='list'||a.op==='contribute'?'mp101_shared_command':'mp88_group_command',{p_actor:user.id,p_op:a.op==='publish'?'publish94':a.op==='enrich'?'enrich94':a.op,p_data:payload,p_admin:admin});if(error||!r)return fail(rangePromo?'promo_unavailable':commercial?'commercial_unavailable':promotional?'promo_unavailable':'unavailable',503);if(!r.ok){if(a.op==='contribute'&&r.code==='already_shared'&&a.communityId===undefined&&observedIndicators&&typeof payload.source==='string'){const existing=await existingOffer(c,user.id,payload.source,admin).catch(()=>null);if(existing&&await saveProductIndicators(c,payload.source,observedIndicators))return reply({ok:true,metricsUpdated:true});}if(a.op==='publish'&&r.code==='invalid'){console.warn('[mp91] publish rejected by RPC; verify price constraint and source ownership');return fail('db_rejected_offer',400)}return fail(r.code,r.code==='limit'?429:r.code==='invalid'?400:403)};// B110B: optional metadata only after successful authorized contribution. Failure must not undo the offer.
+ if(a.op==='contribute'&&observedIndicators&&typeof payload.source==='string')await saveProductIndicators(c,payload.source,observedIndicators);
+ // Existing images remain subject to the current authorization policy on every read.
  const filterImage=(p:Record<string,unknown>)=>{if(typeof p.image==='string'&&(typeof p.source!=='string'||!((groupCanPreview(p.source)&&approvedImage(p.image,p.source,true))||offerImageAllowed(p.image,p.source)||localOfferImage(p.image))))return {...p,image:null};return p}
- if(r.handoff)r.handoff=filterImage(r.handoff);if(Array.isArray(r.items))r.items=r.items.map(filterImage)
+ if(r.handoff)r.handoff=filterImage(r.handoff);if(Array.isArray(r.items))r.items=await enrichRangePromotions(c,await enrichCommercialMeta(c,r.items.map(filterImage)))
+ if(a.op==='list'&&a.productIndicators===true&&Array.isArray(r.items))r.items=await enrichProductIndicators(c,r.items);
  if(r.post){r.post=filterImage(r.post);const source=r.post.source
   // Compatibility with B91 clients: the legacy gallery preview is still direct-only.
   // B92 uses its separate, bounded offer preview operation.
   r.previewAllowed=(a.op==='publish'||admin&&a.op==='post')&&r.version===90&&r.preview_version===94&&typeof source==='string'&&groupCanPreview(source)&&(approvedFields(source)||remotePublicationAllowed(source))
  }
- if(a.op==='list'||a.op==='shared_item'){r.shopeePilot=shopeePilot;r.shopeeCommercial=shopeeCommercial}
+ if(a.op==='list'||a.op==='shared_item'){r.shopeePilot=shopeePilot;r.shopeeCommercial=shopeeCommercial;r.mlPilot=mlPilot;r.mlCommercial=mlCommercial;r.productionCapture=productionCapture}
  return reply(r)
  }catch(e){return fail(e instanceof Error&&e.message==='schema100'?'schema100':'unavailable',503)}finally{release()}
 }

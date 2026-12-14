@@ -154,7 +154,7 @@ export default function ListaCatalogos(){
     <Link className="mp39-back" href="/painel/perfil"><ArrowLeft size={15}/>{t.profile}</Link>
     <header className="mp39-header"><h1>{t.page}</h1>{allowed&&<div className="mp39-row">{perfilPreview?.slug&&<a className="mp39-btn" href={'/'+encodeURIComponent(perfilPreview.slug)} target="_blank" rel="noopener noreferrer">{t.viewPage} ↗</a>}<button className="mp39-primary" disabled={busy||!!editando} onClick={abrirNovo}>+ {t.newSection}</button></div>}</header>
     {msg&&<div className="mp39-msg" role="status">{msg}</div>}
-    {allowed&&handoff&&<div className="mp39-card mp39-stack"><strong>{handoffText(idioma,'choose')}</strong><Link href="/painel/commerce">{handoffText(idioma,'back')}</Link></div>}
+    {allowed&&handoff&&<div className="mp39-card mp39-stack"><strong>{handoffText(idioma,'choose')}</strong><Link href="/painel/produtos">{handoffText(idioma,'back')}</Link></div>}
     {!allowed?<div className="mp39-card mp39-stack"><h2>{t.needPlan}</h2><p>{t.planDesc}</p><Link className="mp39-btn mp39-primary" href="/painel/plano">{t.upgrade}</Link></div>:<>
     {Number.isFinite(limite)&&<small>{catalogos.length} / {limite}</small>}
     <div className="mp39-tabs"><button aria-pressed={mode==='edit'} onClick={()=>setMode('edit')}>{t.editMode}</button><button aria-pressed={mode==='preview'} onClick={()=>setMode('preview')}>{t.viewMode}</button></div>

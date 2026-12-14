@@ -16,6 +16,7 @@ const paths: Record<string, ReactNode> = {
  image:<><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8" cy="8" r="2"/><path d="m3 17 5-5 4 4 3-3 6 6"/></>,
  video:<><rect x="3" y="4" width="18" height="16" rx="3"/><path d="m10 8 6 4-6 4z"/></>,
  bag:<><path d="M5 7h14l2 14H3zM8 9V6a4 4 0 0 1 8 0v3"/></>,
+ package:<><path d="m12 3 9 5v8l-9 5-9-5V8l9-5Z"/><path d="m3 8 9 5 9-5M12 13v8M7.5 5.5l9 5"/></>,
  music:<><path d="M9 18V5l12-2v13M9 9l12-2"/><ellipse cx="6" cy="18" rx="3" ry="2"/><ellipse cx="18" cy="16" rx="3" ry="2"/></>,
  chevron:<path d="m9 18 6-6-6-6"/>,
  refresh:<><path d="M20 9a8 8 0 1 0 0 6M20 3v6h-6"/></>,
