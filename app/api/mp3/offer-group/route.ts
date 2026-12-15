@@ -115,9 +115,11 @@ export async function POST(req:Request){
   return reply(data)
  }
  const selectedPilot=process.env.MP3_B103B_PILOT_ACTOR
- const shopeePilot=process.env.NODE_ENV==='development'&&process.env.MP3_B103A_SHOPEE_AUTHORIZED==='true'&&new URL(req.url).hostname==='localhost'&&(selectedPilot?user.id===selectedPilot:admin)
+ // B130O: production is opt-in, never an anonymous or general commercial release.
+ const productionLinkPilot=prod&&process.env.MP3_B130O_PRODUCTION_PILOT_ENABLED==='true'
+ const shopeePilot=process.env.MP3_B103A_SHOPEE_AUTHORIZED==='true'&&((localCapture&&(selectedPilot?user.id===selectedPilot:admin))||(productionLinkPilot&&!!selectedPilot&&user.id===selectedPilot))
  const shopeeCommercial=shopeePilot&&!!selectedPilot&&process.env.MP3_B104A_SHOPEE_COMMERCIAL==='true'
- const mlPilot=process.env.NODE_ENV==='development'&&process.env.MP3_B106B_ML_AUTHORIZED==='true'&&new URL(req.url).hostname==='localhost'&&!!process.env.MP3_B106B_ML_ACTOR&&user.id===process.env.MP3_B106B_ML_ACTOR
+ const mlPilot=(localCapture||productionLinkPilot)&&process.env.MP3_B106B_ML_AUTHORIZED==='true'&&!!process.env.MP3_B106B_ML_ACTOR&&user.id===process.env.MP3_B106B_ML_ACTOR
  const mlCommercial=mlPilot&&process.env.MP3_B106C_ML_COMMERCIAL==='true'
  const ttPilot=process.env.MP3_B107_TIKTOK==='true'&&process.env.NODE_ENV==='development'&&new URL(req.url).hostname==='localhost'&&!!selectedPilot&&user.id===selectedPilot
  if(process.env.MP3_B107_TIKTOK==='true'&&typeof a.op==='string'&&['preview','browser_preview','contribute'].includes(a.op)&&groupMarket(a.source)==='tiktok'&&!ttPilot)return fail('denied',403)
