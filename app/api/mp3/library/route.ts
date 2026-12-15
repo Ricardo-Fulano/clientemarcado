@@ -1,4 +1,5 @@
 import 'server-only'
+import {communityPlan} from '../../../lib/mp3/b129-community-plan'
 import {NextResponse} from 'next/server'
 import {createClient} from '@supabase/supabase-js'
 import {usuarioDoBearer} from '../../../lib/auth-bearer-servidor'
@@ -19,6 +20,8 @@ export async function POST(req:Request){
   const user=await usuarioDoBearer(req.headers.get('Authorization'));if(!user)return fail('session',401)
   const url=process.env.NEXT_PUBLIC_SUPABASE_URL,key=process.env.SUPABASE_SERVICE_ROLE_KEY;if(!url||!key)return fail('unavailable',503)
   const d=await lerJsonLimitado(req,2800000,15000);if(!d||!validFileId(d.community)||typeof d.op!=='string')return fail('invalid',400)
+  const plan=await communityPlan(req.headers.get('Authorization'),user.id)
+  if(!plan.member||!plan.pro&&!['list','read'].includes(d.op))return fail('denied',403)
   const client=createClient(url,key,{auth:{persistSession:false,autoRefreshToken:false,detectSessionInUrl:false}}),storage=client.storage.from(bucket),community=d.community
   async function rpc(op:string,args:Record<string,unknown>={}){const {data,error}=await client.rpc('mp3c_file_command',{p_actor:user!.id,p_op:op,p_data:{...args,community}});if(error||!data||data.ok!==true)throw Error(data?.code||'unavailable');return data}
   if(d.op==='list')return reply(await rpc('list'))

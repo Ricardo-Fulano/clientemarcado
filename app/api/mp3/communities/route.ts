@@ -1,4 +1,5 @@
 import 'server-only'
+import {communityPlan} from '../../../lib/mp3/b129-community-plan'
 import { NextRequest, NextResponse } from 'next/server'
 import { createClient } from '@supabase/supabase-js'
 import { usuarioDoBearer } from '../../../lib/auth-bearer-servidor'
@@ -18,6 +19,9 @@ const statuses:Record<string,number>={denied:403,upgrade:403,invalid:400,inviteI
 async function run(request:NextRequest,op:string,payload:Record<string,unknown>,token?:string){
  if(!moduleEnabled('communities'))return fail('unavailable',404)
  const user=await usuarioDoBearer(request.headers.get('Authorization'));if(!user)return fail('session',401)
+ const plan=await communityPlan(request.headers.get('Authorization'),user.id)
+ if(!plan.member)return fail('upgrade',403)
+ if(!plan.pro&&!['availability','list','detail','discoverOpen','joinOpen','join','leave','notify','report'].includes(op))return fail('upgrade',403)
  const url=process.env.NEXT_PUBLIC_SUPABASE_URL,key=process.env.SUPABASE_SERVICE_ROLE_KEY
  if(!url||!key)return fail('unavailable',503)
  try{
@@ -29,6 +33,7 @@ async function run(request:NextRequest,op:string,payload:Record<string,unknown>,
   if(op==='detail'&&validId(payload.id)&&Array.isArray(data.materials)&&data.materials.some((m:{url?:string})=>typeof m.url==='string'&&/^https:\/\/minipage\.pro\/painel\/commerce\?oferta=[0-9a-f-]{36}$/i.test(m.url))){
    try{const {data:cards,error:cardError}=await client.rpc('mp102_community_cards',{p_actor:user.id,p_community:payload.id});if(!cardError&&cards?.ok===true&&Array.isArray(cards.items)){const byId=new Map<string,Record<string,unknown>>();for(const row of cards.items){if(!validId(row.material_id)||!validId(row.offer_id)||typeof row.source!=='string')continue;const image=typeof row.image==='string'&&((groupCanPreview(row.source)&&approvedImage(row.image,row.source,true))||offerImageAllowed(row.image,row.source)||localOfferImage(row.image))?row.image:null;byId.set(row.material_id,{id:row.offer_id,image,title:row.title,price:row.price,price_min:row.price_min,price_max:row.price_max,expires:row.expires})}data.materials=data.materials.map((m:{id:string})=>({...m,shared_offer:byId.get(m.id)||null}))}}catch{/* Existing community detail remains available if supplemental cards are unavailable. */}
   }
+  if(!plan.pro){if(op==='list'||op==='availability')data.admin=false;if(op==='detail'){data.owner=false;data.manage=false;data.members=[];data.invites=[];data.reports=[];}}
   return response(token?{...data,token}:data)
  }catch{console.error('[mp3c] RPC unavailable');return fail('unavailable',503)}
 }

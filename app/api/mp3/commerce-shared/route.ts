@@ -1,4 +1,5 @@
 import 'server-only'
+import {communityPlan} from '../../../lib/mp3/b129-community-plan'
 import {NextResponse} from 'next/server'
 import {createClient} from '@supabase/supabase-js'
 import {usuarioDoBearer} from '../../../lib/auth-bearer-servidor'
@@ -21,6 +22,8 @@ export async function POST(req:Request){
  try{
   const b=await lerJsonLimitado(req,8192,8000);if(!b)return fail('invalid')
   const url=process.env.NEXT_PUBLIC_SUPABASE_URL,key=process.env.SUPABASE_SERVICE_ROLE_KEY;if(!url||!key)return fail('unavailable',503)
+  const plan=await communityPlan(req.headers.get('Authorization'),user.id)
+  if(!plan.member||!plan.pro&&(typeof b.op!=='string'||!['communities','lookup','adopt'].includes(b.op)))return fail('denied',403)
   const c=createClient(url,key,{auth:{persistSession:false,autoRefreshToken:false,detectSessionInUrl:false}})
   async function rpc(op:string,data:Record<string,unknown>={}){const r=await c.rpc('mp79h_command',{p_actor:user!.id,p_op:op,p_data:data});if(r.error||r.data?.ok!==true)throw Error(r.data?.code||'unavailable');return r.data}
   if(b.op==='communities')return reply(await rpc('communities'))

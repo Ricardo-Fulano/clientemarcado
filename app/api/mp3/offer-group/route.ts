@@ -1,8 +1,9 @@
 import 'server-only'
 import {NextResponse} from 'next/server'
-import {createClient} from '@supabase/supabase-js'
+import {createClient,type SupabaseClient} from '@supabase/supabase-js'
 import {usuarioDoBearer} from '../../../lib/auth-bearer-servidor'
 import {moduleEnabled} from '../../../lib/mp3/access-server'
+import {proExtensionEligible} from '../../../lib/mp3/b121-extension-access'
 import {lerJsonLimitado,criarLimitadorConcorrencia} from '../../../lib/preview-link-limite'
 import {validId} from '../../../lib/mp3/community-input'
 import {groupCategories,validateGroupPost,groupMarket,groupTitle,groupCategory,groupCanPreview,groupPreviewPrice} from '../../../lib/mp3/b88-group'
@@ -53,6 +54,15 @@ async function b103aDestination(source:string):Promise<string|null>{
 }
 const reply=(x:unknown,status=200)=>NextResponse.json(x,{status,headers:{'Cache-Control':'private, no-store','Vary':'Authorization','Referrer-Policy':'no-referrer'}})
 const fail=(code:string,status:number)=>reply({ok:false,code},status)
+// B130H: a successful write alone is not proof that the actor's stored link can be read back.
+async function confirmPersonalLink(c:SupabaseClient,actor:string,admin:boolean,id:unknown,source:unknown,market:unknown,url:unknown,coupon:unknown){
+ const check=await c.rpc('mp102_shared_item',{p_actor:actor,p_id:id,p_admin:admin});
+ const data=check.data,item=Array.isArray(data?.items)?data.items.find((x:{id?:unknown})=>x.id===id):null;
+ const persisted=!check.error&&data?.ok===true&&data.version===90&&data.preview_version===94&&data.shared_version===101&&item?.id===id&&item.source===source&&item.market===market&&item.ownUrl===url&&(item.coupon||null)===(coupon||null);
+ // No links, affiliate references, tokens or actor IDs in diagnostic logs.
+ console.info('[B130H link]',String(market),'persisted='+persisted);
+ return persisted;
+}
 function previewLog(stage:string,value?:OfferPreview|null){if(process.env.MP3_B92_PREVIEW_DIAGNOSTIC==='true')console.info('[mp92 preview]',stage,JSON.stringify({title:!!value?.title,price:!!value&&hasOfferPrice(value),image:!!value?.image}))}
 export async function POST(req:Request){
  if(process.env.MP3_B87B_ENABLED!=='true'||!moduleEnabled('commerce'))return fail('unavailable',404)
@@ -62,10 +72,22 @@ export async function POST(req:Request){
  // B113: suspend new TikTok operations in the shared-offer module. Existing public links and rows are not deleted.
  if((a.op==='reference'&&a.market==='tiktok')||(typeof a.op==='string'&&['preview','browser_preview','contribute','publish','post','enrich','own','share_image'].includes(a.op)&&(groupMarket(a.source)==='tiktok'||a.op==='own'&&groupMarket(a.url)==='tiktok')))return fail('denied',403)
  const admin=!!process.env.MP3_B87B_ADMIN_ID&&user.id===process.env.MP3_B87B_ADMIN_ID
- // B120: only authenticated administrator may use the new production browser capture.
- // The existing local pilot and signed preview, RPC and data/media permissions remain unchanged.
- const productionCapture=process.env.NODE_ENV==='production'&&process.env.MP3_B120_ADMIN_CAPTURE==='true'&&admin
- if(process.env.NODE_ENV==='production'&&a.op==='browser_preview'&&!productionCapture)return fail('denied',403)
+ // B121: extension download, capture and shared-bank contribution are individually authorized.
+ const localCapture=process.env.NODE_ENV==='development'&&new URL(req.url).hostname==='localhost';
+ const prod=process.env.NODE_ENV==='production';
+ const proOnly=['browser_preview','contribute','extension_download','publish','post','enrich','csv_admin_import','ml_attach_destination'];
+ const relevant=['list','shared_item','collection_list',...proOnly].includes(String(a.op));
+ const planPro=relevant&&await proExtensionEligible(req.headers.get('Authorization'),user.id);
+ if(proOnly.includes(String(a.op))&&!planPro)return fail('denied',403);
+ const pro=planPro&&(localCapture||prod&&process.env.MP3_B121_PRO_CAPTURE==='true');
+ const productionCapture=planPro&&prod&&((process.env.MP3_B120_ADMIN_CAPTURE==='true'&&admin)||pro);
+ const extensionCapture=planPro&&(localCapture&&(admin||pro)||productionCapture)&&process.env.MP3_B93_BROWSER_PREVIEW==='true';
+ if((a.op==='browser_preview'||a.op==='contribute')&&!extensionCapture)return fail('denied',403);
+ if(a.op==='extension_download'){
+  if(!extensionCapture)return fail('denied',403);
+  const {extensionZip}=await import('../../../lib/mp3/b121-extension-package');
+  return reply({ok:true,zip:extensionZip});
+ }
  // B117: all coupon operations reuse the authenticated offer permission gate. Never trust actor/admin from JSON.
  if(typeof a.op==='string'&&['coupon_library_list','coupon_library_add','coupon_library_approve','coupon_library_revoke'].includes(a.op)){
   if(!validId(a.id))return fail('invalid',400)
@@ -123,9 +145,10 @@ export async function POST(req:Request){
    const saved=await c.rpc('mp88_group_command',{p_actor:user.id,p_op:'own',p_data:{id:a.id,source:item.source,url:candidate,market:'mercadolivre',coupon:a.coupon||null,confirmed:true},p_admin:admin})
    if(saved.error||!saved.data)return fail('unavailable',503)
    if(saved.data.ok!==true)return fail(saved.data.code||'denied',saved.data.code==='limit'?429:403)
-   return reply({ok:true,url:candidate})
+   if(!await confirmPersonalLink(c,user.id,admin,a.id,item.source,item.market,candidate,a.coupon))return fail('link_not_persisted',503)
+   return reply({ok:true,url:candidate,persisted:true})
   }
-  return reply({ok:true,candidate,experimental:!mlCommercial})
+  console.info('[B130H link] mercadolivre candidate experimental='+!mlCommercial);return reply({ok:true,candidate,experimental:!mlCommercial})
  }
  // Do not allow a pilot candidate to enter the standard save path by pasting it.
  if((mlPilot||process.env.NODE_ENV==='production')&&(a.op==='own'||a.op==='publish')&&mlExperimental(a.url))return fail('experimental_link',400)
@@ -151,7 +174,12 @@ export async function POST(req:Request){
   const c=createClient(url,key,{auth:{persistSession:false,autoRefreshToken:false,detectSessionInUrl:false}});const {data:r,error}=await c.rpc('mp105_collection',{p_actor:user.id,p_op:op,p_data:data,p_admin:admin});
   if(error||!r)return fail('unavailable',503);if(r.ok!==true)return fail(r.code||'denied',r.code==='limit'?429:r.code==='invalid'?400:403);
   const filterImage=(p:Record<string,unknown>)=>{if(typeof p.image==='string'&&(typeof p.source!=='string'||!((groupCanPreview(p.source)&&approvedImage(p.image,p.source,true))||offerImageAllowed(p.image,p.source)||localOfferImage(p.image))))return {...p,image:null};return p}
-  if(Array.isArray(r.items)){r.items=await enrichRangePromotions(c,await enrichCommercialMeta(c,r.items.map(filterImage)));if(a.op==='collection_list'&&a.productIndicators===true)r.items=await enrichProductIndicators(c,r.items)}r.shopeePilot=shopeePilot;r.shopeeCommercial=shopeeCommercial;r.mlPilot=mlPilot;r.mlCommercial=mlCommercial;r.productionCapture=productionCapture;return reply(r)
+  if(Array.isArray(r.items)){
+   // B130I: keep the personal ordering field even if commercial enrichment rebuilds an item.
+   const recent=new Map<string,string>();if(a.op==='collection_list')for(const x of r.items){if(typeof x?.id==='string'&&typeof x.collectionRecentAt==='string'&&Number.isFinite(Date.parse(x.collectionRecentAt)))recent.set(x.id,x.collectionRecentAt)}
+   r.items=await enrichRangePromotions(c,await enrichCommercialMeta(c,r.items.map(filterImage)));if(a.op==='collection_list'&&a.productIndicators===true)r.items=await enrichProductIndicators(c,r.items);
+   if(a.op==='collection_list'){r.items=r.items.map((x:Record<string,unknown>)=>typeof x.id==='string'&&recent.has(x.id)?{...x,collectionRecentAt:recent.get(x.id)}:x);if(r.items.length)console.info('[B130I recentes] SQL='+ (recent.size===r.items.length?'confirmado':'campo_ausente')+' itens='+r.items.length);}
+  }r.shopeePilot=shopeePilot;r.shopeeCommercial=shopeeCommercial;r.mlPilot=mlPilot;r.mlCommercial=mlCommercial;r.productionCapture=productionCapture;if(a.op==='collection_list'){r.extensionCapture=extensionCapture;r.proAddAllowed=planPro;}return reply(r)
  }
  let payload:Record<string,unknown>
  let observedIndicators:ProductIndicators|null=null
@@ -181,9 +209,10 @@ export async function POST(req:Request){
    const saved=await c.rpc('mp88_group_command',{p_actor:user.id,p_op:'own',p_data:{id:a.id,source:item.source,url:candidate,market:'shopee',coupon:a.coupon||null,confirmed:true},p_admin:admin})
    if(saved.error||!saved.data)return fail('unavailable',503)
    if(saved.data.ok!==true)return fail(saved.data.code||'denied',saved.data.code==='limit'?429:403)
-   return reply({ok:true,url:candidate})
+   if(!await confirmPersonalLink(c,user.id,admin,a.id,item.source,item.market,candidate,a.coupon))return fail('link_not_persisted',503)
+   return reply({ok:true,url:candidate,persisted:true})
   }
-  return reply({ok:true,candidate,experimental:!shopeeCommercial})
+  console.info('[B130H link] shopee candidate experimental='+!shopeeCommercial);return reply({ok:true,candidate,experimental:!shopeeCommercial})
  }
  if(a.op==='preview'||a.op==='browser_preview'){
   if(typeof a.source!=='string'||!isShop(groupMarket(a.source))||a.rights!==true)return fail('invalid',400)
@@ -277,7 +306,8 @@ export async function POST(req:Request){
   // B92 uses its separate, bounded offer preview operation.
   r.previewAllowed=(a.op==='publish'||admin&&a.op==='post')&&r.version===90&&r.preview_version===94&&typeof source==='string'&&groupCanPreview(source)&&(approvedFields(source)||remotePublicationAllowed(source))
  }
- if(a.op==='list'||a.op==='shared_item'){r.shopeePilot=shopeePilot;r.shopeeCommercial=shopeeCommercial;r.mlPilot=mlPilot;r.mlCommercial=mlCommercial;r.productionCapture=productionCapture}
+ if(a.op==='own'&&(payload.market==='shopee'||payload.market==='mercadolivre')){if(!await confirmPersonalLink(c,user.id,admin,payload.id,payload.source,payload.market,payload.url,payload.coupon))return fail('link_not_persisted',503);r.url=payload.url;r.persisted=true}
+ if(a.op==='list'||a.op==='shared_item'){r.shopeePilot=shopeePilot;r.shopeeCommercial=shopeeCommercial;r.mlPilot=mlPilot;r.mlCommercial=mlCommercial;r.productionCapture=productionCapture;r.extensionCapture=extensionCapture;r.proAddAllowed=planPro}
  return reply(r)
  }catch(e){return fail(e instanceof Error&&e.message==='schema100'?'schema100':'unavailable',503)}finally{release()}
 }

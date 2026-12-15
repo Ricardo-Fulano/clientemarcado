@@ -28,6 +28,8 @@ export async function POST(req:Request){
   const cmd=parseFeedCommand(await lerJsonLimitado(req,8192));if(!cmd)return fail('invalid',400)
   if(cmd.data.community?(!moduleEnabled('communities')||process.env.MP3_DISCUSSIONS_ENABLED!=='true'):!moduleEnabled('feed'))return fail('unavailable',404)
   const user=await usuarioDoBearer(req.headers.get('Authorization'));if(!user)return fail('session',401)
+  // Community traffic uses the B124 route only; prevent bypass of its controls.
+  if(cmd.data.community)return fail('denied',403)
   const url=process.env.NEXT_PUBLIC_SUPABASE_URL,key=process.env.SUPABASE_SERVICE_ROLE_KEY;if(!url||!key)return fail('unavailable',503)
   const client=createClient(url,key,{auth:{persistSession:false,autoRefreshToken:false,detectSessionInUrl:false}})
   const enhanced=process.env.MP3_FEED_MEDIA_ENABLED==='true'&&!cmd.data.community&&['list','queue'].includes(cmd.op)

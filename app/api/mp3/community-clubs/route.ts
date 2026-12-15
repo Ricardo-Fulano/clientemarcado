@@ -1,5 +1,7 @@
 import 'server-only'
+import {communityPlan} from '../../../lib/mp3/b129-community-plan'
 import {NextResponse, type NextRequest} from 'next/server'
+import {usuarioDoBearer} from '../../../lib/auth-bearer-servidor'
 import {createClient} from '@supabase/supabase-js'
 import {moduleEnabled} from '../../../lib/mp3/access-server'
 import {validId} from '../../../lib/mp3/community-input'
@@ -11,6 +13,8 @@ const slots=criarLimitadorConcorrencia(4)
 const reply=(data:unknown,status=200)=>NextResponse.json(data,{status,headers:{'Cache-Control':'no-store','X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer'}})
 export async function GET(req:NextRequest){
  if(!moduleEnabled('communities')||process.env.MP3_B80DEF_ENABLED!=='true'||process.env.MP3_B80DEF_PUBLIC_ENABLED!=='true')return reply({ok:false},404)
+ const user=await usuarioDoBearer(req.headers.get('Authorization'));if(!user)return reply({ok:false},401)
+ const plan=await communityPlan(req.headers.get('Authorization'),user.id);if(!plan.member)return reply({ok:false},403)
  const id=req.nextUrl.searchParams.get('id'),after=req.nextUrl.searchParams.get('after');if(id!==null&&!validId(id)||after!==null&&!validId(after))return reply({ok:false},400)
  const release=slots.tentar();if(!release)return reply({ok:false},429)
  try{

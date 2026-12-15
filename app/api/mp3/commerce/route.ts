@@ -1,4 +1,5 @@
 import 'server-only'
+import {communityPlan} from '../../../lib/mp3/b129-community-plan'
 import {NextRequest,NextResponse} from 'next/server'
 import {createClient} from '@supabase/supabase-js'
 import {usuarioDoBearer} from '../../../lib/auth-bearer-servidor'
@@ -20,6 +21,7 @@ async function run(req:NextRequest,op:string,payload:Record<string,unknown>,hand
  if(!moduleEnabled('commerce'))return fail('unavailable',404)
  if((payload.community||payload.campaignItem)&&!moduleEnabled('communities'))return fail('unavailable',404)
  const user=await usuarioDoBearer(req.headers.get('Authorization'));if(!user)return fail('session',401)
+ if(payload.community||payload.campaignItem){const plan=await communityPlan(req.headers.get('Authorization'),user.id);if(!plan.member||!plan.pro&&op!=='community'&&op!=='save')return fail('upgrade',403)}
  const url=process.env.NEXT_PUBLIC_SUPABASE_URL,key=process.env.SUPABASE_SERVICE_ROLE_KEY;if(!url||!key)return fail('unavailable',503)
  try{const client=createClient(url,key,{auth:{persistSession:false,autoRefreshToken:false,detectSessionInUrl:false}});const {data,error}=op==='collectionBatch'?await client.rpc('mp3x_collection_batch',{p_actor:user.id,p_data:payload}):await client.rpc('mp3x_command',{p_actor:user.id,p_op:op,p_data:payload});if(error||!data||typeof data!=='object'){console.error('[mp3x] RPC',error?.code||'invalid_response');return fail('unavailable',503)}if(data.ok!==true){const statuses:Record<string,number>={denied:403,upgrade:403,invalid:400,duplicate:409,limit:429};const code=typeof data.code==='string'&&Object.hasOwn(statuses,data.code)?data.code:'denied';return fail(code,statuses[code])}if(op==='library'){
   if(handoff){data.links=(Array.isArray(data.links)?data.links:[]).filter((row:{id:string;state:string})=>row.id===handoff&&row.state==='active');if(!data.links.length)return fail('denied',403);const linked=data.links[0].catalog_item_id;data.catalog=(Array.isArray(data.catalog)?data.catalog:[]).filter((row:{id:string})=>row.id===linked);data.collections=[];}
