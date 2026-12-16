@@ -9,7 +9,15 @@ import {localOfferImage} from './b100-photo-url'
 export const previewOrigin='https://minipage.pro'
 export const previewPath='/oferta/'
 export const maxAge=30*86400000
-export function previewEnabled(){return process.env.NEXT_PUBLIC_MP3_B130Z8_PREVIEW==='true'&&process.env.MP3_B87B_ENABLED==='true'&&process.env.MP3_COMMERCE_ENABLED==='true'&&!!process.env.SUPABASE_SERVICE_ROLE_KEY&&validId(process.env.MP3_B87B_ADMIN_ID)&&process.env.NODE_TLS_REJECT_UNAUTHORIZED!=='0'}
+let lastPreviewGateReport=''
+export function previewEnabled(){
+ const runtimeFlag=Reflect.get(process.env,'NEXT_PUBLIC_MP3_B130Z8_PREVIEW') as string|undefined
+ const compiledFlag=process.env.NEXT_PUBLIC_MP3_B130Z8_PREVIEW
+ const checks={preview:(runtimeFlag??compiledFlag)==='true',b87b:process.env.MP3_B87B_ENABLED==='true',commerce:process.env.MP3_COMMERCE_ENABLED==='true',serviceRole:!!process.env.SUPABASE_SERVICE_ROLE_KEY,admin:validId(process.env.MP3_B87B_ADMIN_ID),tls:process.env.NODE_TLS_REJECT_UNAUTHORIZED!=='0'}
+ const failed=Object.entries(checks).filter(([,ok])=>!ok).map(([key])=>key)
+ if(failed.length){const report=JSON.stringify({failed,runtimeFlag:runtimeFlag==='true'?'on':runtimeFlag===undefined?'missing':'off',compiledFlag:compiledFlag==='true'?'on':compiledFlag===undefined?'missing':'off'});if(report!==lastPreviewGateReport){lastPreviewGateReport=report;console.warn('[B130Z8A] preview disabled',report)}}else{lastPreviewGateReport=''}
+ return failed.length===0
+}
 export function validDestination(raw:unknown):raw is string{
  if(typeof raw!=='string'||raw.length>2048)return false
  if(shortShopee(raw))return true
