@@ -26,6 +26,7 @@ import {normalizeSmartImage} from '../../../lib/mp3/providers/smart-image'
 import {canonicalShopee,shortShopee,shopeeCandidate,isShopeeExperimental} from '../../../lib/mp3/b103a-shopee'
 import {mlCandidate,mlReference,mlExperimental,mlDestination} from '../../../lib/mp3/b106b-mercado-livre'
 import {mlResolve} from '../../../lib/mp3/b106b-ml-server'
+import {pilotEnabled,pilotIdentity,cachedPilot,queryPilot} from '../../../lib/mp3/b130y1-commission-server'
 export const runtime='nodejs';export const dynamic='force-dynamic'
 const slots=criarLimitadorConcorrencia(8)
 const previewSlots=criarLimitadorConcorrencia(2)
@@ -64,6 +65,30 @@ async function confirmPersonalLink(c:SupabaseClient,actor:string,admin:boolean,i
  return persisted;
 }
 function previewLog(stage:string,value?:OfferPreview|null){if(process.env.MP3_B92_PREVIEW_DIAGNOSTIC==='true')console.info('[mp92 preview]',stage,JSON.stringify({title:!!value?.title,price:!!value&&hasOfferPrice(value),image:!!value?.image}))}
+// B130Y: optional, permission-scoped metadata; never attach it to the offer itself.
+async function privateCommissionQuotes(c:SupabaseClient,actor:string,items:unknown){
+ const quotes:Record<string,{rate:number;kind:string;scope:string;observedAt:string;validUntil:string}>={};
+ try{
+  if(!Array.isArray(items)||!validId(actor))return quotes;
+  const ids=Array.from(new Set(items.flatMap(x=>x&&typeof x.id==='string'&&validId(x.id)?[x.id]:[]))).slice(0,100);
+  if(!ids.length)return quotes;
+  const now=new Date().toISOString();
+  const {data,error}=await c.from('mp130y_commission_quotes').select('post_id,account_id,scope,kind,rate,observed_at,valid_until').in('post_id',ids).or('account_id.eq.'+actor+',scope.eq.reference').lte('observed_at',now).gt('valid_until',now).limit(200);
+  if(error||!data)return quotes;
+  for(const q of data){
+   if(!ids.includes(q.post_id)||!((q.scope==='account'&&q.account_id===actor)||(q.scope==='reference'&&q.account_id===null))||!['total','extra'].includes(q.kind)||!Number.isFinite(Number(q.rate))||Number(q.rate)<0||Number(q.rate)>100)continue;
+   if(quotes[q.post_id]?.scope==='account')continue;
+   quotes[q.post_id]={rate:Number(q.rate),kind:q.kind,scope:q.scope,observedAt:q.observed_at,validUntil:q.valid_until};
+  }
+ }catch{/* optional metadata never prevents existing products from loading */}
+ return quotes;
+}
+// B130Y1: administrative local pilot; cache only, never mutate an offer or persist a link.
+function pilotQuotes(actor:string,items:unknown){
+ const quotes:Record<string,NonNullable<ReturnType<typeof cachedPilot>>>={};if(!Array.isArray(items))return quotes;
+ for(const x of items.slice(0,100)){if(!x||!validId(x.id)||x.market!=='shopee'||!Number.isFinite(Date.parse(x.expires))||Date.parse(x.expires)<=Date.now())continue;const ids=pilotIdentity(x.source);if(!ids)continue;const q=cachedPilot(actor,ids);if(q)quotes[x.id]=q;}
+ return quotes;
+}
 export async function POST(req:Request){
  if(process.env.MP3_B87B_ENABLED!=='true'||!moduleEnabled('commerce'))return fail('unavailable',404)
  if(!/^application\/json(?:\s*;|$)/i.test(req.headers.get('content-type')||''))return fail('invalid',415)
@@ -76,7 +101,7 @@ export async function POST(req:Request){
  const localCapture=process.env.NODE_ENV==='development'&&new URL(req.url).hostname==='localhost';
  const prod=process.env.NODE_ENV==='production';
  const proOnly=['browser_preview','contribute','extension_download','publish','post','enrich','csv_admin_import','ml_attach_destination'];
- const relevant=['list','shared_item','collection_list',...proOnly].includes(String(a.op));
+ const relevant=['list','shared_item','collection_list','commission_pilot',...proOnly].includes(String(a.op));
  if(proOnly.includes(String(a.op))&&!admin)return fail('denied',403);
  const planPro=admin&&relevant&&await proExtensionEligible(req.headers.get('Authorization'),user.id);
  if(proOnly.includes(String(a.op))&&!planPro)return fail('denied',403);
@@ -84,6 +109,27 @@ export async function POST(req:Request){
  const productionCapture=admin&&planPro&&prod&&((process.env.MP3_B120_ADMIN_CAPTURE==='true'&&admin)||pro);
  const extensionCapture=admin&&planPro&&(localCapture&&(admin||pro)||productionCapture)&&process.env.MP3_B93_BROWSER_PREVIEW==='true';
  if((a.op==='browser_preview'||a.op==='contribute')&&!extensionCapture)return fail('denied',403);
+ const commissionPilot=admin&&planPro&&pilotEnabled(user.id,localCapture);
+ if(a.op==='commission_pilot'){
+  if(!commissionPilot)return fail('denied',403);
+  if(!validId(a.id))return fail('invalid',400);
+  const url=process.env.NEXT_PUBLIC_SUPABASE_URL,key=process.env.SUPABASE_SERVICE_ROLE_KEY;if(!url||!key)return fail('unavailable',503);
+  const c=createClient(url,key,{auth:{persistSession:false,autoRefreshToken:false,detectSessionInUrl:false}});
+  const gate=await c.rpc('mp102_shared_item',{p_actor:user.id,p_id:a.id,p_admin:admin});
+  const x=Array.isArray(gate.data?.items)?gate.data.items.find((v:{id?:unknown})=>v.id===a.id):null;
+  if(gate.error||gate.data?.ok!==true||gate.data.version!==90||gate.data.preview_version!==94||gate.data.shared_version!==101||!x||x.market!=='shopee'||!Number.isFinite(Date.parse(x.expires))||Date.parse(x.expires)<=Date.now())return fail('denied',403);
+  // Never resolve an arbitrary URL or trust an itemId supplied by the browser.
+  let ids=pilotIdentity(x.source);
+  // B130Y2: reuse the previously verified destination bound to this exact stored offer.
+  // Never follow short links here, trust browser IDs, or modify the stored affiliate URL.
+  if(!ids&&shortShopee(x.source)){
+   try{const saved=await c.rpc('mp103c_destination',{p_id:a.id,p_source:x.source});
+    if(!saved.error)ids=pilotIdentity(canonicalShopee(saved.data));
+   }catch{/* optional metadata must not affect the offer */}
+  }
+  if(!ids)return reply({ok:true,quote:null,result:'identity'});
+  const q=await queryPilot(user.id,ids);return reply({ok:true,quote:q.quote,result:q.code});
+ }
  if(a.op==='extension_download'){
   if(!extensionCapture)return fail('denied',403);
   const {extensionZip}=await import('../../../lib/mp3/b121-extension-package');
@@ -182,7 +228,7 @@ export async function POST(req:Request){
    const recent=new Map<string,string>();if(a.op==='collection_list')for(const x of r.items){if(typeof x?.id==='string'&&typeof x.collectionRecentAt==='string'&&Number.isFinite(Date.parse(x.collectionRecentAt)))recent.set(x.id,x.collectionRecentAt)}
    r.items=await enrichRangePromotions(c,await enrichCommercialMeta(c,r.items.map(filterImage)));if(a.op==='collection_list'&&a.productIndicators===true)r.items=await enrichProductIndicators(c,r.items);
    if(a.op==='collection_list'){r.items=r.items.map((x:Record<string,unknown>)=>typeof x.id==='string'&&recent.has(x.id)?{...x,collectionRecentAt:recent.get(x.id)}:x);if(r.items.length)console.info('[B130I recentes] SQL='+ (recent.size===r.items.length?'confirmado':'campo_ausente')+' itens='+r.items.length);}
-  }r.shopeePilot=shopeePilot;r.shopeeCommercial=shopeeCommercial;r.mlPilot=mlPilot;r.mlCommercial=mlCommercial;r.productionCapture=productionCapture;if(a.op==='collection_list'){r.extensionCapture=extensionCapture;r.proAddAllowed=admin&&planPro;}return reply(r)
+  }if(a.op==='collection_list'&&a.commissionPanel===true){r.commissionQuotes=await privateCommissionQuotes(c,user.id,r.items);if(commissionPilot){r.commissionPilot=true;r.commissionQuotes={...r.commissionQuotes,...pilotQuotes(user.id,r.items)};}}r.shopeePilot=shopeePilot;r.shopeeCommercial=shopeeCommercial;r.mlPilot=mlPilot;r.mlCommercial=mlCommercial;r.productionCapture=productionCapture;if(a.op==='collection_list'){r.extensionCapture=extensionCapture;r.proAddAllowed=admin&&planPro;}return reply(r)
  }
  let payload:Record<string,unknown>
  let observedIndicators:ProductIndicators|null=null
@@ -304,6 +350,7 @@ export async function POST(req:Request){
  const filterImage=(p:Record<string,unknown>)=>{if(typeof p.image==='string'&&(typeof p.source!=='string'||!((groupCanPreview(p.source)&&approvedImage(p.image,p.source,true))||offerImageAllowed(p.image,p.source)||localOfferImage(p.image))))return {...p,image:null};return p}
  if(r.handoff)r.handoff=filterImage(r.handoff);if(Array.isArray(r.items))r.items=await enrichRangePromotions(c,await enrichCommercialMeta(c,r.items.map(filterImage)))
  if(a.op==='list'&&a.productIndicators===true&&Array.isArray(r.items))r.items=await enrichProductIndicators(c,r.items);
+ if((a.op==='list'||a.op==='shared_item')&&a.commissionPanel===true){r.commissionQuotes=await privateCommissionQuotes(c,user.id,r.items);if(commissionPilot){r.commissionPilot=true;r.commissionQuotes={...r.commissionQuotes,...pilotQuotes(user.id,r.items)};}}
  if(r.post){r.post=filterImage(r.post);const source=r.post.source
   // Compatibility with B91 clients: the legacy gallery preview is still direct-only.
   // B92 uses its separate, bounded offer preview operation.
