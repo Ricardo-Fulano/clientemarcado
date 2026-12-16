@@ -8,7 +8,7 @@ type Result={quote:PilotQuote|null;code:'ok'|'unavailable'|'no_offer'|'limit'}
 const TTL=6*60*60*1000, DAY=24*60*60*1000
 const cache=new Map<string,PilotQuote>()
 let calls:number[]=[],inFlight=false,lastCall=0
-export function pilotEnabled(actor:string,local:boolean){return local&&process.env.NODE_ENV==='development'&&process.env.VERCEL!=='1'&&process.env.MP3_B130Y1_SHOPEE_COMMISSION==='true'&&!!process.env.MP3_B87B_ADMIN_ID&&actor===process.env.MP3_B87B_ADMIN_ID&&/^\d{1,32}$/.test(process.env.SHOPEE_AFFILIATE_APP_ID||'')&&!!process.env.SHOPEE_AFFILIATE_SECRET&&process.env.NODE_TLS_REJECT_UNAUTHORIZED!=='0'}
+export function pilotEnabled(actor:string,local:boolean){return ((local&&process.env.NODE_ENV==='development'&&process.env.VERCEL!=='1')||(process.env.NODE_ENV==='production'&&process.env.VERCEL==='1'&&process.env.VERCEL_ENV==='production'))&&process.env.MP3_B130Y1_SHOPEE_COMMISSION==='true'&&!!process.env.MP3_B87B_ADMIN_ID&&actor===process.env.MP3_B87B_ADMIN_ID&&/^\d{1,32}$/.test(process.env.SHOPEE_AFFILIATE_APP_ID||'')&&!!process.env.SHOPEE_AFFILIATE_SECRET&&process.env.NODE_TLS_REJECT_UNAUTHORIZED!=='0'}
 export const pilotIdentity=shopeeIdentity
 const key=(actor:string,ids:Identity)=>actor+':'+ids.shopId+':'+ids.itemId
 export function cachedPilot(actor:string,ids:Identity,now=Date.now()){const k=key(actor,ids),q=cache.get(k);if(!q||Date.parse(q.validUntil)<=now){cache.delete(k);return null}return q}
