@@ -892,7 +892,31 @@ export default function MP3OfferGroup({actor,locale}:{actor:string;locale:unknow
  }catch(e){if(mounted.current)setDialogStatus(e instanceof Error&&e.message==='incomplete_offer'?t('mobileIncomplete'):e instanceof Error&&e.message==='schema100'?t('mobileSchema'):e instanceof Error&&e.message==='photo_limit'?t('mobilePhotoLimit'):t('saveError')+' ('+(e instanceof Error&&/^[a-z_0-9]{1,40}$/.test(e.message)?e.message:'error')+').')}finally{mutation.current=false;if(mounted.current)setBusy(false)}}
  async function remove(id:string){if(mutation.current||busy||!window.confirm(t('deleteConfirm')))return;mutation.current=true;setBusy(true);try{await api(actor,{op:'remove',id});if(!mounted.current)return;setItems(current=>current.filter(x=>x.id!==id));setB118Extra(q=>q?{...q,items:q.items.filter(x=>x.id!==id)}:q);offset.current=Math.max(0,offset.current-1);if(chosen?.id===id)setChosen(null);if(!filters.current.favorites)await load(filters.current);setStatus(t('deleted'))}catch{if(mounted.current)setStatus(t('error'))}finally{mutation.current=false;if(mounted.current)setBusy(false)}}
  const ensure=()=>{if(!chosen||!active(chosen)){setDialogStatus(t('expired'));return false}return !!message&&ready&&!previewPending&&!mutation.current}
- async function copyReady(kind:'offer'|'link'){if(kind==='offer'?!ensure():!chosen||!active(chosen)||!ready||!valid||previewPending||mutation.current)return;const link=own.trim(),freshMessage=makeMessage();if(kind==='offer'&&!freshMessage.endsWith('\n\n'+link)){setDialogStatus(t('error'));return}await copyValue(kind,kind==='offer'?freshMessage:link)}
+ // B130Z8: same copy action, admin-only Shopee pilot. Never change the saved destination.
+ async function copyReady(kind:'offer'|'link'){
+  if(kind==='offer'?!ensure():!chosen||!active(chosen)||!ready||!valid||previewPending||mutation.current)return;
+  const link=own.trim(),freshMessage=makeMessage();if(kind==='offer'&&!freshMessage.endsWith('\n\n'+link)){setDialogStatus(t('error'));return}
+  if(kind!=='offer'||!chosen||!admin||chosen.market!=='shopee'||chosen.id==='draft'||!chosen.image||chosen.ownUrl!==link||publicationMode||process.env.NEXT_PUBLIC_MP3_B130Z8_PREVIEW!=='true'||location.origin!=='https://minipage.pro'||typeof ClipboardItem==='undefined'||typeof navigator.clipboard?.write!=='function'||/https?:\/\/|www\./i.test(freshMessage.slice(0,-link.length))){await copyValue(kind,kind==='offer'?freshMessage:link);return}
+  const id=chosen.id,seq=++copySequence.current,ctrl=new AbortController(),timeout=setTimeout(()=>ctrl.abort(),12000);
+  const aliveCopy=()=>mounted.current&&actorScopeRef.current===actor&&copySequence.current===seq;
+  mutation.current=true;setBusy(true);setCopyFeedback(null);setDialogStatus(t('loading'));
+  const prepared=(async()=>{try{
+   const d=await api(actor,{id,link},'/api/mp3/oferta-previa',ctrl.signal);
+   if(typeof d.url!=='string'||!/^https:\/\/minipage\.pro\/oferta\/[A-Za-z0-9_-]+\.[A-Za-z0-9_-]{43}$/.test(d.url))throw Error('invalid_preview');
+   const init:RequestInit={credentials:'omit',redirect:'error',signal:ctrl.signal};
+   const [page,photo]=await Promise.all([fetch(d.url,init),fetch(d.url+'/imagem.jpg',init)]);
+   if(!page.ok||!page.headers.get('content-type')?.startsWith('text/html')||!photo.ok||photo.headers.get('content-type')?.split(';')[0]!=='image/jpeg')throw Error('public_preview');
+   const html=await page.text(),bytes=new Uint8Array(await photo.arrayBuffer());
+   if(!html.includes('property="og:image" content="'+d.url+'/imagem.jpg"')||bytes.length<4||bytes.length>500000||bytes[0]!==255||bytes[1]!==216)throw Error('public_image');
+   if(!aliveCopy()||ctrl.signal.aborted)throw Error('cancelled');
+   return {value:freshMessage.slice(0,-link.length)+d.url,preview:true};
+  }catch{return {value:freshMessage,preview:false}}})();
+  let write:Promise<boolean>|null=null;
+  try{const blob=prepared.then(x=>{if(!aliveCopy())throw Error('cancelled');return new Blob([x.value],{type:'text/plain'})});void blob.catch(()=>{});write=navigator.clipboard.write([new ClipboardItem({'text/plain':blob})]).then(()=>true,()=>false)}catch{/* original manual copy remains available */}
+  try{const result=await prepared;let ok=write?await write:false;if(!aliveCopy())return;if(!ok)try{await navigator.clipboard.writeText(result.value);ok=true}catch{/* existing manual textarea */}
+   if(aliveCopy()){setCopyFeedback({kind:'offer',value:ok?freshMessage:result.value,ok});setDialogStatus(result.preview?'':(['Prévia própria indisponível; mantido o link original.','Preview unavailable; original link retained.','Vista no disponible; enlace original conservado.','Aperçu indisponible ; lien original conservé.','Vorschau nicht verfügbar; Originallink beibehalten.','Anteprima non disponibile; link originale mantenuto.'][IDIOMAS.indexOf(lang)]))}
+  }finally{clearTimeout(timeout);mutation.current=false;if(mounted.current&&actorScopeRef.current===actor)setBusy(false)}
+ }
  function hasPublicationIntent(x:GroupPost){
   const intent=publicationIntent.current;return !!intent&&intent.actor===actor&&intent.id===x.id&&publicationMode&&intent.feed===toFeed&&intent.catalog===toCatalog&&(!intent.catalog||intent.target===catalogId)&&(intent.feed||intent.catalog)&&(!intent.feed||feedEnabled)&&(!intent.catalog||(!catalogLoading&&!catalogFailed&&!!catalogId&&catalogs.some(c=>c.id===catalogId)))
  }
