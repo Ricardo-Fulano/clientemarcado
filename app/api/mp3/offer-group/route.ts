@@ -72,16 +72,17 @@ export async function POST(req:Request){
  // B113: suspend new TikTok operations in the shared-offer module. Existing public links and rows are not deleted.
  if((a.op==='reference'&&a.market==='tiktok')||(typeof a.op==='string'&&['preview','browser_preview','contribute','publish','post','enrich','own','share_image'].includes(a.op)&&(groupMarket(a.source)==='tiktok'||a.op==='own'&&groupMarket(a.url)==='tiktok')))return fail('denied',403)
  const admin=!!process.env.MP3_B87B_ADMIN_ID&&user.id===process.env.MP3_B87B_ADMIN_ID
- // B121: extension download, capture and shared-bank contribution are individually authorized.
+ // B130V: shared-bank intake and extension distribution are restricted to the existing authenticated CSV administrator.
  const localCapture=process.env.NODE_ENV==='development'&&new URL(req.url).hostname==='localhost';
  const prod=process.env.NODE_ENV==='production';
  const proOnly=['browser_preview','contribute','extension_download','publish','post','enrich','csv_admin_import','ml_attach_destination'];
  const relevant=['list','shared_item','collection_list',...proOnly].includes(String(a.op));
- const planPro=relevant&&await proExtensionEligible(req.headers.get('Authorization'),user.id);
+ if(proOnly.includes(String(a.op))&&!admin)return fail('denied',403);
+ const planPro=admin&&relevant&&await proExtensionEligible(req.headers.get('Authorization'),user.id);
  if(proOnly.includes(String(a.op))&&!planPro)return fail('denied',403);
- const pro=planPro&&(localCapture||prod&&process.env.MP3_B121_PRO_CAPTURE==='true');
- const productionCapture=planPro&&prod&&((process.env.MP3_B120_ADMIN_CAPTURE==='true'&&admin)||pro);
- const extensionCapture=planPro&&(localCapture&&(admin||pro)||productionCapture)&&process.env.MP3_B93_BROWSER_PREVIEW==='true';
+ const pro=admin&&planPro&&(localCapture||prod&&process.env.MP3_B121_PRO_CAPTURE==='true');
+ const productionCapture=admin&&planPro&&prod&&((process.env.MP3_B120_ADMIN_CAPTURE==='true'&&admin)||pro);
+ const extensionCapture=admin&&planPro&&(localCapture&&(admin||pro)||productionCapture)&&process.env.MP3_B93_BROWSER_PREVIEW==='true';
  if((a.op==='browser_preview'||a.op==='contribute')&&!extensionCapture)return fail('denied',403);
  if(a.op==='extension_download'){
   if(!extensionCapture)return fail('denied',403);
@@ -181,7 +182,7 @@ export async function POST(req:Request){
    const recent=new Map<string,string>();if(a.op==='collection_list')for(const x of r.items){if(typeof x?.id==='string'&&typeof x.collectionRecentAt==='string'&&Number.isFinite(Date.parse(x.collectionRecentAt)))recent.set(x.id,x.collectionRecentAt)}
    r.items=await enrichRangePromotions(c,await enrichCommercialMeta(c,r.items.map(filterImage)));if(a.op==='collection_list'&&a.productIndicators===true)r.items=await enrichProductIndicators(c,r.items);
    if(a.op==='collection_list'){r.items=r.items.map((x:Record<string,unknown>)=>typeof x.id==='string'&&recent.has(x.id)?{...x,collectionRecentAt:recent.get(x.id)}:x);if(r.items.length)console.info('[B130I recentes] SQL='+ (recent.size===r.items.length?'confirmado':'campo_ausente')+' itens='+r.items.length);}
-  }r.shopeePilot=shopeePilot;r.shopeeCommercial=shopeeCommercial;r.mlPilot=mlPilot;r.mlCommercial=mlCommercial;r.productionCapture=productionCapture;if(a.op==='collection_list'){r.extensionCapture=extensionCapture;r.proAddAllowed=planPro;}return reply(r)
+  }r.shopeePilot=shopeePilot;r.shopeeCommercial=shopeeCommercial;r.mlPilot=mlPilot;r.mlCommercial=mlCommercial;r.productionCapture=productionCapture;if(a.op==='collection_list'){r.extensionCapture=extensionCapture;r.proAddAllowed=admin&&planPro;}return reply(r)
  }
  let payload:Record<string,unknown>
  let observedIndicators:ProductIndicators|null=null
@@ -309,7 +310,7 @@ export async function POST(req:Request){
   r.previewAllowed=(a.op==='publish'||admin&&a.op==='post')&&r.version===90&&r.preview_version===94&&typeof source==='string'&&groupCanPreview(source)&&(approvedFields(source)||remotePublicationAllowed(source))
  }
  if(a.op==='own'&&(payload.market==='shopee'||payload.market==='mercadolivre')){if(!await confirmPersonalLink(c,user.id,admin,payload.id,payload.source,payload.market,payload.url,payload.coupon))return fail('link_not_persisted',503);r.url=payload.url;r.persisted=true}
- if(a.op==='list'||a.op==='shared_item'){r.shopeePilot=shopeePilot;r.shopeeCommercial=shopeeCommercial;r.mlPilot=mlPilot;r.mlCommercial=mlCommercial;r.productionCapture=productionCapture;r.extensionCapture=extensionCapture;r.proAddAllowed=planPro}
+ if(a.op==='list'||a.op==='shared_item'){r.shopeePilot=shopeePilot;r.shopeeCommercial=shopeeCommercial;r.mlPilot=mlPilot;r.mlCommercial=mlCommercial;r.productionCapture=productionCapture;r.extensionCapture=extensionCapture;r.proAddAllowed=admin&&planPro}
  return reply(r)
  }catch(e){return fail(e instanceof Error&&e.message==='schema100'?'schema100':'unavailable',503)}finally{release()}
 }
