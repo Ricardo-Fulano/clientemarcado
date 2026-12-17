@@ -351,7 +351,7 @@ export async function POST(req:Request){
  const filterImage=(p:Record<string,unknown>)=>{if(typeof p.image==='string'&&(typeof p.source!=='string'||!((groupCanPreview(p.source)&&approvedImage(p.image,p.source,true))||offerImageAllowed(p.image,p.source)||localOfferImage(p.image))))return {...p,image:null};return p}
  if(r.handoff)r.handoff=filterImage(r.handoff);if(Array.isArray(r.items))r.items=await enrichRangePromotions(c,await enrichCommercialMeta(c,r.items.map(filterImage)))
  if(a.op==='list'&&a.productIndicators===true&&Array.isArray(r.items))r.items=await enrichProductIndicators(c,r.items);
- if((a.op==='list'||a.op==='shared_item')&&a.commissionPanel===true){r.commissionQuotes=await privateCommissionQuotes(c,user.id,r.items);if(!admin&&referenceEnabled()){r.commissionQuotes={...await readReferences(c,r.items),...r.commissionQuotes};}if(commissionPilot){r.commissionPilot=true;r.commissionQuotes={...r.commissionQuotes,...pilotQuotes(user.id,r.items)};}}
+ if((a.op==='list'||a.op==='shared_item')&&a.commissionPanel===true){r.commissionQuotes=await privateCommissionQuotes(c,user.id,r.items);if((!admin||a.op==='list'&&a.smartSelection===true&&process.env.NEXT_PUBLIC_MP3_B131_SMART_SELECTION!=='false')&&referenceEnabled()){r.commissionQuotes={...await readReferences(c,r.items),...r.commissionQuotes};}if(commissionPilot){r.commissionPilot=true;r.commissionQuotes={...r.commissionQuotes,...pilotQuotes(user.id,r.items)};}}
  if(r.post){r.post=filterImage(r.post);const source=r.post.source
   // Compatibility with B91 clients: the legacy gallery preview is still direct-only.
   // B92 uses its separate, bounded offer preview operation.
