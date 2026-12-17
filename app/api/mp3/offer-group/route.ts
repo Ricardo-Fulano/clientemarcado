@@ -27,6 +27,7 @@ import {canonicalShopee,shortShopee,shopeeCandidate,isShopeeExperimental} from '
 import {mlCandidate,mlReference,mlExperimental,mlDestination} from '../../../lib/mp3/b106b-mercado-livre'
 import {mlResolve} from '../../../lib/mp3/b106b-ml-server'
 import {pilotEnabled,pilotIdentity,cachedPilot,queryPilot} from '../../../lib/mp3/b130y1-commission-server'
+import {saveReference,readReferences,referenceEnabled} from '../../../lib/mp3/b130z9-reference-server'
 export const runtime='nodejs';export const dynamic='force-dynamic'
 const slots=criarLimitadorConcorrencia(8)
 const previewSlots=criarLimitadorConcorrencia(2)
@@ -128,7 +129,7 @@ export async function POST(req:Request){
    }catch{/* optional metadata must not affect the offer */}
   }
   if(!ids)return reply({ok:true,quote:null,result:'identity'});
-  const q=await queryPilot(user.id,ids);return reply({ok:true,quote:q.quote,result:q.code});
+  const q=await queryPilot(user.id,ids);if(q.quote)await saveReference(c,user.id,x,q.quote);return reply({ok:true,quote:q.quote,result:q.code});
  }
  if(a.op==='extension_download'){
   if(!extensionCapture)return fail('denied',403);
@@ -228,7 +229,7 @@ export async function POST(req:Request){
    const recent=new Map<string,string>();if(a.op==='collection_list')for(const x of r.items){if(typeof x?.id==='string'&&typeof x.collectionRecentAt==='string'&&Number.isFinite(Date.parse(x.collectionRecentAt)))recent.set(x.id,x.collectionRecentAt)}
    r.items=await enrichRangePromotions(c,await enrichCommercialMeta(c,r.items.map(filterImage)));if(a.op==='collection_list'&&a.productIndicators===true)r.items=await enrichProductIndicators(c,r.items);
    if(a.op==='collection_list'){r.items=r.items.map((x:Record<string,unknown>)=>typeof x.id==='string'&&recent.has(x.id)?{...x,collectionRecentAt:recent.get(x.id)}:x);if(r.items.length)console.info('[B130I recentes] SQL='+ (recent.size===r.items.length?'confirmado':'campo_ausente')+' itens='+r.items.length);}
-  }if(a.op==='collection_list'&&a.commissionPanel===true){r.commissionQuotes=await privateCommissionQuotes(c,user.id,r.items);if(commissionPilot){r.commissionPilot=true;r.commissionQuotes={...r.commissionQuotes,...pilotQuotes(user.id,r.items)};}}r.shopeePilot=shopeePilot;r.shopeeCommercial=shopeeCommercial;r.mlPilot=mlPilot;r.mlCommercial=mlCommercial;r.productionCapture=productionCapture;if(a.op==='collection_list'){r.extensionCapture=extensionCapture;r.proAddAllowed=admin&&planPro;}return reply(r)
+  }if(a.op==='collection_list'&&a.commissionPanel===true){r.commissionQuotes=await privateCommissionQuotes(c,user.id,r.items);if(!admin&&referenceEnabled()){r.commissionQuotes={...await readReferences(c,r.items),...r.commissionQuotes};}if(commissionPilot){r.commissionPilot=true;r.commissionQuotes={...r.commissionQuotes,...pilotQuotes(user.id,r.items)};}}r.shopeePilot=shopeePilot;r.shopeeCommercial=shopeeCommercial;r.mlPilot=mlPilot;r.mlCommercial=mlCommercial;r.productionCapture=productionCapture;if(a.op==='collection_list'){r.extensionCapture=extensionCapture;r.proAddAllowed=admin&&planPro;}return reply(r)
  }
  let payload:Record<string,unknown>
  let observedIndicators:ProductIndicators|null=null
@@ -350,7 +351,7 @@ export async function POST(req:Request){
  const filterImage=(p:Record<string,unknown>)=>{if(typeof p.image==='string'&&(typeof p.source!=='string'||!((groupCanPreview(p.source)&&approvedImage(p.image,p.source,true))||offerImageAllowed(p.image,p.source)||localOfferImage(p.image))))return {...p,image:null};return p}
  if(r.handoff)r.handoff=filterImage(r.handoff);if(Array.isArray(r.items))r.items=await enrichRangePromotions(c,await enrichCommercialMeta(c,r.items.map(filterImage)))
  if(a.op==='list'&&a.productIndicators===true&&Array.isArray(r.items))r.items=await enrichProductIndicators(c,r.items);
- if((a.op==='list'||a.op==='shared_item')&&a.commissionPanel===true){r.commissionQuotes=await privateCommissionQuotes(c,user.id,r.items);if(commissionPilot){r.commissionPilot=true;r.commissionQuotes={...r.commissionQuotes,...pilotQuotes(user.id,r.items)};}}
+ if((a.op==='list'||a.op==='shared_item')&&a.commissionPanel===true){r.commissionQuotes=await privateCommissionQuotes(c,user.id,r.items);if(!admin&&referenceEnabled()){r.commissionQuotes={...await readReferences(c,r.items),...r.commissionQuotes};}if(commissionPilot){r.commissionPilot=true;r.commissionQuotes={...r.commissionQuotes,...pilotQuotes(user.id,r.items)};}}
  if(r.post){r.post=filterImage(r.post);const source=r.post.source
   // Compatibility with B91 clients: the legacy gallery preview is still direct-only.
   // B92 uses its separate, bounded offer preview operation.
