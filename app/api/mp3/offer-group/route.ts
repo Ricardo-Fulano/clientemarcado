@@ -28,6 +28,7 @@ import {mlCandidate,mlReference,mlExperimental,mlDestination} from '../../../lib
 import {mlResolve} from '../../../lib/mp3/b106b-ml-server'
 import {pilotEnabled,pilotIdentity,cachedPilot,queryPilot} from '../../../lib/mp3/b130y1-commission-server'
 import {saveReference,readReferences,referenceEnabled} from '../../../lib/mp3/b130z9-reference-server'
+import {officialShortForAdmin} from '../../../lib/mp3/b132a-shopee-short-server'
 export const runtime='nodejs';export const dynamic='force-dynamic'
 const slots=criarLimitadorConcorrencia(8)
 const previewSlots=criarLimitadorConcorrencia(2)
@@ -102,7 +103,7 @@ export async function POST(req:Request){
  const localCapture=process.env.NODE_ENV==='development'&&new URL(req.url).hostname==='localhost';
  const prod=process.env.NODE_ENV==='production';
  const proOnly=['browser_preview','contribute','extension_download','publish','post','enrich','csv_admin_import','ml_attach_destination'];
- const relevant=['list','shared_item','collection_list','commission_pilot',...proOnly].includes(String(a.op));
+ const relevant=['list','shared_item','collection_list','commission_pilot','shopee_short_copy',...proOnly].includes(String(a.op));
  if(proOnly.includes(String(a.op))&&!admin)return fail('denied',403);
  const planPro=admin&&relevant&&await proExtensionEligible(req.headers.get('Authorization'),user.id);
  if(proOnly.includes(String(a.op))&&!planPro)return fail('denied',403);
@@ -111,6 +112,24 @@ export async function POST(req:Request){
  const extensionCapture=admin&&planPro&&(localCapture&&(admin||pro)||productionCapture)&&process.env.MP3_B93_BROWSER_PREVIEW==='true';
  if((a.op==='browser_preview'||a.op==='contribute')&&!extensionCapture)return fail('denied',403);
  const commissionPilot=admin&&planPro&&pilotEnabled(user.id,localCapture);
+ // B132A: shorten only the administrator's own already-saved, exact Shopee candidate.
+ if(a.op==='shopee_short_copy'){
+  if(!commissionPilot)return fail('denied',403);
+  if(!validId(a.id)||typeof a.link!=='string'||a.link.length>2048||!isShopeeExperimental(a.link))return fail('invalid',400);
+  const url=process.env.NEXT_PUBLIC_SUPABASE_URL,key=process.env.SUPABASE_SERVICE_ROLE_KEY;if(!url||!key)return fail('unavailable',503);
+  const c=createClient(url,key,{auth:{persistSession:false,autoRefreshToken:false,detectSessionInUrl:false}});
+  const gate=await c.rpc('mp102_shared_item',{p_actor:user.id,p_id:a.id,p_admin:admin});
+  if(gate.error||gate.data?.ok!==true||gate.data.version!==90||gate.data.preview_version!==94||gate.data.shared_version!==101)return fail('denied',403);
+  const item=Array.isArray(gate.data.items)?gate.data.items.find((v:{id?:unknown})=>v.id===a.id):null;
+  if(!item||item.market!=='shopee'||typeof item.source!=='string'||item.ownUrl!==a.link||!Number.isFinite(Date.parse(item.expires))||Date.parse(item.expires)<=Date.now())return fail('denied',403);
+  const ref=gate.data.references?.shopee,appId=process.env.SHOPEE_AFFILIATE_APP_ID||'';
+  if(typeof ref!=='string'||ref!==appId||!/^\d{11}$/.test(ref))return fail('denied',403);
+  let destination=canonicalShopee(item.source);
+  if(!destination){const stored=await c.rpc('mp103c_destination',{p_id:a.id,p_source:item.source});if(!stored.error)destination=canonicalShopee(stored.data);}
+  if(!destination||shopeeCandidate(destination,ref)!==a.link)return fail('denied',403);
+  const short=await officialShortForAdmin(user.id,destination,ref,a.link);
+  return short?reply({ok:true,url:short}):fail('short_unavailable',503);
+ }
  if(a.op==='commission_pilot'){
   if(!commissionPilot)return fail('denied',403);
   if(!validId(a.id))return fail('invalid',400);
