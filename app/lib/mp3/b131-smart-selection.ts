@@ -28,3 +28,18 @@ const HISTORY_MAX=20000
 const validKey=(v:unknown):v is string=>typeof v==='string'&&/^(?:[a-f0-9-]{36}|shopee:[0-9]+:[0-9]+|ml:MLB[0-9]+)$/i.test(v)
 export function smartRead(storage:Pick<Storage,'getItem'>,actor:string):string[]{try{const raw:unknown=JSON.parse(storage.getItem('mp131-selected:'+actor)||'[]');return Array.isArray(raw)?[...new Set(raw.filter(validKey))].slice(-HISTORY_MAX):[]}catch{return []}}
 export function smartRecord(storage:Pick<Storage,'getItem'|'setItem'>,actor:string,keys:string[]):boolean{try{const next=new Set(keys.filter(validKey));storage.setItem('mp131-selected:'+actor,JSON.stringify([...smartRead(storage,actor).filter(x=>!next.has(x)),...next].slice(-HISTORY_MAX)));return true}catch{return false}}
+
+// B131F4: bounded round-robin over supported marketplaces, with independent offsets.
+export type SmartMarket='shopee'|'mercadolivre'
+export type SmartScan={markets:SmartMarket[];offsets:Record<SmartMarket,number>;done:Record<SmartMarket,boolean>;counts:Partial<Record<SmartMarket,number>>;turn:number}
+export function smartScanStart(market:string):SmartScan{
+ const markets:SmartMarket[]=market==='shopee'||market==='mercadolivre'?[market]:['shopee','mercadolivre'];
+ return {markets,offsets:{shopee:0,mercadolivre:0},done:{shopee:false,mercadolivre:false},counts:{},turn:0}
+}
+export function smartScanNext(s:SmartScan):{market:SmartMarket;offset:number}|null{
+ for(let n=0;n<s.markets.length;n++){const i=(s.turn+n)%s.markets.length,m=s.markets[i];if(!s.done[m]&&s.offsets[m]<=5000)return {market:m,offset:s.offsets[m]}}return null
+}
+export function smartScanAdvance(s:SmartScan,market:SmartMarket,length:number,hasMore:boolean,count:number):SmartScan{
+ const pos=s.offsets[market]+length;return {...s,offsets:{...s.offsets,[market]:pos},done:{...s.done,[market]:!hasMore||length<=0||pos>5000},counts:{...s.counts,[market]:count},turn:(s.markets.indexOf(market)+1)%s.markets.length}
+}
+export function smartScanCount(s:SmartScan):number{return s.markets.reduce((n,m)=>n+(s.counts[m]??0),0)}

@@ -16,7 +16,7 @@ import {hasOfferPrice} from '../../../lib/mp3/b94-offer-price'
 import {confirmedPrevious} from '../../../lib/mp3/b106c-promo'
 import {capturedMlProduct,type RangePromo} from '../../../lib/mp3/b106j-commercial'
 import {offerCommercialMeta,enrichCommercialMeta,enrichRangePromotions} from '../../../lib/mp3/b106j-meta-server'
-import {saveProductIndicators,enrichProductIndicators,refreshMatchingIndicators} from '../../../lib/mp3/b110b-indicators-server'
+import {saveProductIndicators,enrichProductIndicators,refreshMatchingIndicators,saveShopeeOfficialSales} from '../../../lib/mp3/b110b-indicators-server'
 import type {ProductIndicators} from '../../../lib/mp3/b110b-indicators'
 import {existingOffer,saveOfferPhoto} from '../../../lib/mp3/b100-photo-server'
 import {localOfferImage} from '../../../lib/mp3/b100-photo-url'
@@ -129,7 +129,10 @@ export async function POST(req:Request){
    }catch{/* optional metadata must not affect the offer */}
   }
   if(!ids)return reply({ok:true,quote:null,result:'identity'});
-  const q=await queryPilot(user.id,ids);if(q.quote)await saveReference(c,user.id,x,q.quote);return reply({ok:true,quote:q.quote,result:q.code});
+  const q=await queryPilot(user.id,ids);if(q.quote)await saveReference(c,user.id,x,q.quote);
+  const sales=q.quote?.sales;const saved=q.quote&&typeof sales==='number'?await saveShopeeOfficialSales(c,user.id,x.source,sales,q.quote.observedAt):false;
+  // The public reference quote remains unchanged; only the authorized admin receives the observation here.
+  return reply({ok:true,quote:q.quote,result:q.code,...(saved&&q.quote?{officialSales:sales,officialSalesObservedAt:q.quote.observedAt}:{})});
  }
  if(a.op==='extension_download'){
   if(!extensionCapture)return fail('denied',403);
@@ -214,21 +217,23 @@ export async function POST(req:Request){
   const saved=await c.rpc('mp106j_attach_destination',{p_id:a.id,p_source:item.source,p_destination:destination});if(saved.error||saved.data?.ok!==true)return fail('commercial_unavailable',503)
   return reply({ok:true,mlProduct:destination})
  }
- if(typeof a.op==='string'&&['collection_meta','collection_list','collection_set','collection_create','collection_delete'].includes(a.op)){
+ if(typeof a.op==='string'&&['collection_meta','collection_list','collection_set','collection_create','collection_delete','collection_empty_folder','collection_clear_day'].includes(a.op)){
   const op=a.op.slice('collection_'.length);const url=process.env.NEXT_PUBLIC_SUPABASE_URL,key=process.env.SUPABASE_SERVICE_ROLE_KEY;if(!url||!key)return fail('unavailable',503)
   let data:Record<string,unknown>={};
   if(op==='set'){if(!validId(a.id)||typeof a.saved!=='boolean'||(a.folderId!=null&&!validId(a.folderId))||(!a.saved&&a.folderId!=null)||(a.keepFolder===true&&a.folderId!=null)||(a.keepSaved===true&&(a.keepFolder===true||a.saved!==true)))return fail('invalid',400);data={id:a.id,saved:a.saved,folderId:a.folderId??null,keepFolder:a.keepFolder===true,keepSaved:a.keepSaved===true}}
   if(op==='create'){if(typeof a.name!=='string'||!a.name.trim()||a.name.trim().length>60||/[\u0000-\u001f\u007f]/.test(a.name))return fail('invalid',400);data={name:a.name.trim()}}
-  if(op==='delete'){if(!validId(a.folderId))return fail('invalid',400);data={folderId:a.folderId}}
-  if(op==='list'){if(typeof a.q!=='string'||a.q.length>80||/[\u0000-\u001f\u007f]/.test(a.q)||!groupCategories.some(c=>c===a.category)||(a.market!=='all'&&!sharedShop(a.market))||typeof a.offset!=='number'||!Number.isInteger(a.offset)||a.offset<0||a.offset>5000||(a.folderId!=null&&!validId(a.folderId)))return fail('invalid',400);data={q:a.q,category:a.category,market:a.market,offset:a.offset,folderId:a.folderId??null}}
+  if(op==='delete'||op==='empty_folder'){if(!validId(a.folderId))return fail('invalid',400);data={folderId:a.folderId}}
+  if(op==='clear_day'){if(typeof a.from!=='string'||typeof a.to!=='string'||a.from.length>30||a.to.length>30)return fail('invalid',400);const lo=Date.parse(a.from),hi=Date.parse(a.to);if(!Number.isFinite(lo)||!Number.isFinite(hi)||hi-lo<23*3600000||hi-lo>25*3600000)return fail('invalid',400);data={from:new Date(lo).toISOString(),to:new Date(hi).toISOString()}}
+  if(op==='list'){if(typeof a.q!=='string'||a.q.length>80||/[\u0000-\u001f\u007f]/.test(a.q)||!groupCategories.some(c=>c===a.category)||(a.market!=='all'&&!sharedShop(a.market))||typeof a.offset!=='number'||!Number.isInteger(a.offset)||a.offset<0||a.offset>5000||(a.folderId!=null&&!validId(a.folderId)))return fail('invalid',400);data={q:a.q,category:a.category,market:a.market,offset:a.offset,folderId:a.folderId??null};if(a.savedFrom!==undefined||a.savedTo!==undefined){if(a.folderId!=null||typeof a.savedFrom!=='string'||typeof a.savedTo!=='string'||a.savedFrom.length>30||a.savedTo.length>30)return fail('invalid',400);const lo=Date.parse(a.savedFrom),hi=Date.parse(a.savedTo);if(!Number.isFinite(lo)||!Number.isFinite(hi)||hi-lo<23*3600000||hi-lo>25*3600000)return fail('invalid',400);data.savedFrom=new Date(lo).toISOString();data.savedTo=new Date(hi).toISOString()}}
   const c=createClient(url,key,{auth:{persistSession:false,autoRefreshToken:false,detectSessionInUrl:false}});const {data:r,error}=await c.rpc('mp105_collection',{p_actor:user.id,p_op:op,p_data:data,p_admin:admin});
-  if(error||!r)return fail('unavailable',503);if(r.ok!==true)return fail(r.code||'denied',r.code==='limit'?429:r.code==='invalid'?400:403);
+  if(error||!r)return fail('unavailable',503);if(r.ok!==true)return fail(r.code||'denied',r.code==='limit'?429:r.code==='invalid'?400:403);if(data.savedFrom!==undefined&&r.collection_date_filter!==true)return fail('unavailable',503);
   const filterImage=(p:Record<string,unknown>)=>{if(typeof p.image==='string'&&(typeof p.source!=='string'||!((groupCanPreview(p.source)&&approvedImage(p.image,p.source,true))||offerImageAllowed(p.image,p.source)||localOfferImage(p.image))))return {...p,image:null};return p}
   if(Array.isArray(r.items)){
    // B130I: keep the personal ordering field even if commercial enrichment rebuilds an item.
+   const savedDates=new Map<string,string>();if(a.op==='collection_list')for(const x of r.items){if(typeof x?.id==='string'&&typeof x.collectionSavedAt==='string'&&Number.isFinite(Date.parse(x.collectionSavedAt)))savedDates.set(x.id,x.collectionSavedAt)}
    const recent=new Map<string,string>();if(a.op==='collection_list')for(const x of r.items){if(typeof x?.id==='string'&&typeof x.collectionRecentAt==='string'&&Number.isFinite(Date.parse(x.collectionRecentAt)))recent.set(x.id,x.collectionRecentAt)}
    r.items=await enrichRangePromotions(c,await enrichCommercialMeta(c,r.items.map(filterImage)));if(a.op==='collection_list'&&a.productIndicators===true)r.items=await enrichProductIndicators(c,r.items);
-   if(a.op==='collection_list'){r.items=r.items.map((x:Record<string,unknown>)=>typeof x.id==='string'&&recent.has(x.id)?{...x,collectionRecentAt:recent.get(x.id)}:x);if(r.items.length)console.info('[B130I recentes] SQL='+ (recent.size===r.items.length?'confirmado':'campo_ausente')+' itens='+r.items.length);}
+   if(a.op==='collection_list'){r.items=r.items.map((x:Record<string,unknown>)=>typeof x.id==='string'&&recent.has(x.id)?{...x,collectionRecentAt:recent.get(x.id)}:x);r.items=r.items.map((x:Record<string,unknown>)=>typeof x.id==='string'&&savedDates.has(x.id)?{...x,collectionSavedAt:savedDates.get(x.id)}:x);if(r.items.length)console.info('[B130I recentes] SQL='+ (recent.size===r.items.length?'confirmado':'campo_ausente')+' itens='+r.items.length);}
   }if(a.op==='collection_list'&&a.commissionPanel===true){r.commissionQuotes=await privateCommissionQuotes(c,user.id,r.items);if(!admin&&referenceEnabled()){r.commissionQuotes={...await readReferences(c,r.items),...r.commissionQuotes};}if(commissionPilot){r.commissionPilot=true;r.commissionQuotes={...r.commissionQuotes,...pilotQuotes(user.id,r.items)};}}r.shopeePilot=shopeePilot;r.shopeeCommercial=shopeeCommercial;r.mlPilot=mlPilot;r.mlCommercial=mlCommercial;r.productionCapture=productionCapture;if(a.op==='collection_list'){r.extensionCapture=extensionCapture;r.proAddAllowed=admin&&planPro;}return reply(r)
  }
  let payload:Record<string,unknown>

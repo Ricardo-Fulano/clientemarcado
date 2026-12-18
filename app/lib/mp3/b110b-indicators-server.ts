@@ -19,6 +19,15 @@ export function indicatorIdentity(source:string){
 const hash=(value:string)=>createHash('sha256').update(value).digest('hex')
 const exactKey=(source:string)=>hash('mp110b:'+source)
 const key=(source:string)=>{const id=indicatorIdentity(source);return id?hash('mp110b1:identity:'+id):exactKey(source)}
+// Separate snapshot in the existing indicator table, so API sales never overwrite browser rating/review data.
+const officialSalesKey=(source:string)=>hash('mp131f4:shopee-api:'+key(source))
+const officialSalesAllowed=()=>process.env.MP3_B130Z9_REFERENCE_AUTHORIZED==='true'
+const officialSalesTTL=24*60*60*1000
+export async function saveShopeeOfficialSales(c:SupabaseClient,actor:string,source:string,sales:unknown,observedAt:string){
+ if(!officialSalesAllowed()||!process.env.MP3_B87B_ADMIN_ID||actor!==process.env.MP3_B87B_ADMIN_ID||typeof source!=='string'||groupMarket(source)!=='shopee'||typeof sales!=='number'||!Number.isSafeInteger(sales)||sales<0||sales>1_000_000_000)return false;
+ const time=Date.parse(observedAt),now=Date.now();if(!Number.isFinite(time)||time>now||now-time>=officialSalesTTL)return false;
+ try{const r=await c.from('mp110b_product_indicators').upsert({source_hash:officialSalesKey(source),indicators:{sold:sales,soldKind:'exact'},observed_at:new Date(time).toISOString()},{onConflict:'source_hash'}).abortSignal(AbortSignal.timeout(1500));return !r.error}catch{return false}
+}
 // Do not suppress a distinct price/discount or community contribution. Only match authorized existing active rows.
 export function sameIndicatorOffer(item:any,payload:Record<string,unknown>){
  if(!item||typeof item.source!=='string'||typeof payload.source!=='string'||item.market!==payload.market||!Number.isFinite(Date.parse(item.expires))||Date.parse(item.expires)<=Date.now())return false
@@ -44,10 +53,11 @@ export async function saveProductIndicators(c:SupabaseClient,source:string,raw:u
 // Only items already authorized by the existing list/collection RPC. Missing schema/data is harmless.
 export async function enrichProductIndicators(c:SupabaseClient,items:unknown){
  if(!Array.isArray(items)||!items.length)return items
- const keys=[...new Set(items.filter(x=>x&&typeof x.source==='string'&&sharedShop(x.market)&&groupMarket(x.source)===x.market).flatMap(x=>[key(x.source),exactKey(x.source)]))].slice(0,200)
+ const keys=[...new Set(items.filter(x=>x&&typeof x.source==='string'&&sharedShop(x.market)&&groupMarket(x.source)===x.market).flatMap(x=>[key(x.source),exactKey(x.source),...(officialSalesAllowed()&&x.market==='shopee'?[officialSalesKey(x.source)]:[])]))].slice(0,200)
  if(!keys.length)return items
  try{const r=await c.from('mp110b_product_indicators').select('source_hash,indicators,observed_at').in('source_hash',keys);if(r.error||!r.data)return items
  const map=new Map<string,{indicators:ProductIndicators;indicatorsObservedAt:string}>();for(const row of r.data){const p=productIndicators(row.indicators);if(p&&typeof row.observed_at==='string'&&Number.isFinite(Date.parse(row.observed_at)))map.set(row.source_hash,{indicators:p,indicatorsObservedAt:row.observed_at})}
- return items.map(x=>{const p=x&&typeof x.source==='string'&&sharedShop(x.market)&&groupMarket(x.source)===x.market?(map.get(key(x.source))||map.get(exactKey(x.source))):null;return p?{...x,...p}:x})
+ return items.map(x=>{const eligible=x&&typeof x.source==='string'&&sharedShop(x.market)&&groupMarket(x.source)===x.market;const p=eligible?(map.get(key(x.source))||map.get(exactKey(x.source))):null;const official=eligible&&officialSalesAllowed()&&x.market==='shopee'?map.get(officialSalesKey(x.source)):null;const observed=official?Date.parse(official.indicatorsObservedAt):NaN,now=Date.now();const base=p?{...x,...p}:x;
+   return official&&typeof official.indicators.sold==='number'&&official.indicators.soldKind==='exact'&&observed<=now&&now-observed<officialSalesTTL?{...base,indicators:{...base.indicators,sold:official.indicators.sold,soldKind:'exact'},officialSalesObservedAt:official.indicatorsObservedAt}:base})
  }catch{return items}
 }
