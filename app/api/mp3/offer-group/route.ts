@@ -187,9 +187,16 @@ export async function POST(req:Request){
  const selectedPilot=process.env.MP3_B103B_PILOT_ACTOR
  // B130O: production is opt-in, never an anonymous or general commercial release.
  const productionLinkPilot=prod&&process.env.MP3_B130O_PRODUCTION_PILOT_ENABLED==='true'
- const shopeePilot=process.env.MP3_B103A_SHOPEE_AUTHORIZED==='true'&&((localCapture&&(selectedPilot?user.id===selectedPilot:admin))||(productionLinkPilot&&!!selectedPilot&&user.id===selectedPilot))
- const shopeeCommercial=shopeePilot&&!!selectedPilot&&process.env.MP3_B104A_SHOPEE_COMMERCIAL==='true'
- const mlPilot=(localCapture||productionLinkPilot)&&process.env.MP3_B106B_ML_AUTHORIZED==='true'&&!!process.env.MP3_B106B_ML_ACTOR&&user.id===process.env.MP3_B106B_ML_ACTOR
+ // B132B: additional explicitly authorized test accounts only; never grant admin or access to API credentials.
+ // The same server-side shared-item and own-link RPC authorization still applies.
+ const b132bTestActors=(process.env.MP3_B132B_SHOPEE_TEST_ACTORS||'').split(',').map(v=>v.trim().toLowerCase()).filter(validId)
+ const b132bTest=(localCapture||productionLinkPilot)&&validId(user.id)&&b132bTestActors.includes(user.id.toLowerCase())&&process.env.MP3_B104A_SHOPEE_COMMERCIAL==='true'
+ const shopeePilot=process.env.MP3_B103A_SHOPEE_AUTHORIZED==='true'&&((localCapture&&(selectedPilot?user.id===selectedPilot:admin))||(productionLinkPilot&&!!selectedPilot&&user.id===selectedPilot)||b132bTest)
+ const shopeeCommercial=shopeePilot&&(!!selectedPilot||b132bTest)&&process.env.MP3_B104A_SHOPEE_COMMERCIAL==='true'
+ // B132D: explicit additional ML test actors; no change to the original pilot or administrative permissions.
+ const b132dTestActors=(process.env.MP3_B132D_ML_TEST_ACTORS||'').split(',').map(v=>v.trim().toLowerCase()).filter(validId)
+ const b132dTest=(localCapture||productionLinkPilot)&&validId(user.id)&&b132dTestActors.includes(user.id.toLowerCase())&&process.env.MP3_B106C_ML_COMMERCIAL==='true'
+ const mlPilot=(localCapture||productionLinkPilot)&&process.env.MP3_B106B_ML_AUTHORIZED==='true'&&((!!process.env.MP3_B106B_ML_ACTOR&&user.id===process.env.MP3_B106B_ML_ACTOR)||b132dTest)
  const mlCommercial=mlPilot&&process.env.MP3_B106C_ML_COMMERCIAL==='true'
  const ttPilot=process.env.MP3_B107_TIKTOK==='true'&&process.env.NODE_ENV==='development'&&new URL(req.url).hostname==='localhost'&&!!selectedPilot&&user.id===selectedPilot
  if(process.env.MP3_B107_TIKTOK==='true'&&typeof a.op==='string'&&['preview','browser_preview','contribute'].includes(a.op)&&groupMarket(a.source)==='tiktok'&&!ttPilot)return fail('denied',403)
