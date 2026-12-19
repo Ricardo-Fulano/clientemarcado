@@ -1,7 +1,8 @@
 import 'server-only'
 import {NextResponse} from 'next/server'
 import {createClient,type SupabaseClient} from '@supabase/supabase-js'
-import {usuarioDoBearer} from '../../../lib/auth-bearer-servidor'
+import {usuarioDoBearer,extrairBearer} from '../../../lib/auth-bearer-servidor'
+import {eligible} from '../../../lib/mp3/policy'
 import {moduleEnabled} from '../../../lib/mp3/access-server'
 import {proExtensionEligible} from '../../../lib/mp3/b121-extension-access'
 import {lerJsonLimitado,criarLimitadorConcorrencia} from '../../../lib/preview-link-limite'
@@ -90,6 +91,15 @@ function pilotQuotes(actor:string,items:unknown){
  const quotes:Record<string,NonNullable<ReturnType<typeof cachedPilot>>>={};if(!Array.isArray(items))return quotes;
  for(const x of items.slice(0,100)){if(!x||!validId(x.id)||x.market!=='shopee'||!Number.isFinite(Date.parse(x.expires))||Date.parse(x.expires)<=Date.now())continue;const ids=pilotIdentity(x.source);if(!ids)continue;const q=cachedPilot(actor,ids);if(q)quotes[x.id]=q;}
  return quotes;
+}
+// B132E: actor has already been verified by usuarioDoBearer. Reuse existing plan policy with RLS.
+async function b132eCommercialEligible(header:string|null,actor:string):Promise<boolean>{
+ const token=extrairBearer(header),url=process.env.NEXT_PUBLIC_SUPABASE_URL,key=process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+ if(!token||!validId(actor)||!url||!key)return false;
+ try{const client=createClient(url,key,{global:{headers:{Authorization:`Bearer ${token}`}},auth:{persistSession:false,autoRefreshToken:false,detectSessionInUrl:false}});
+  const {data,error}=await client.from('perfis').select('user_id,plano_tipo,status_acesso,modalidade_acesso,primeiro_pagamento_confirmado').eq('user_id',actor).maybeSingle();
+  return !error&&eligible(data,actor,'commercial');
+ }catch{return false;}
 }
 export async function POST(req:Request){
  if(process.env.MP3_B87B_ENABLED!=='true'||!moduleEnabled('commerce'))return fail('unavailable',404)
@@ -187,16 +197,24 @@ export async function POST(req:Request){
  const selectedPilot=process.env.MP3_B103B_PILOT_ACTOR
  // B130O: production is opt-in, never an anonymous or general commercial release.
  const productionLinkPilot=prod&&process.env.MP3_B130O_PRODUCTION_PILOT_ENABLED==='true'
+ // B132E: independent plan rollout; production must be explicitly enabled.
+ const b132eEnvironment=localCapture||(prod&&process.env.MP3_B132E_PLAN_PRODUCTION_ENABLED==='true')
+ const b132eShopeeEnabled=b132eEnvironment&&process.env.MP3_B132E_SHOPEE_PLAN_ENABLED==='true'&&process.env.MP3_B103A_SHOPEE_AUTHORIZED==='true'&&process.env.MP3_B104A_SHOPEE_COMMERCIAL==='true'
+ const b132eMlEnabled=b132eEnvironment&&process.env.MP3_B132E_ML_PLAN_ENABLED==='true'&&process.env.MP3_B106B_ML_AUTHORIZED==='true'&&process.env.MP3_B106C_ML_COMMERCIAL==='true'
+ const b132eRelevant=['list','shared_item','collection_list','shopee_candidate','shopee_save','ml_reference','ml_candidate','ml_save','own','publish'].includes(String(a.op))
+ const b132eEligible=(b132eShopeeEnabled||b132eMlEnabled)&&b132eRelevant&&await b132eCommercialEligible(req.headers.get('Authorization'),user.id)
+ const b132eShopee=b132eShopeeEnabled&&b132eEligible
+ const b132eMl=b132eMlEnabled&&b132eEligible
  // B132B: additional explicitly authorized test accounts only; never grant admin or access to API credentials.
  // The same server-side shared-item and own-link RPC authorization still applies.
  const b132bTestActors=(process.env.MP3_B132B_SHOPEE_TEST_ACTORS||'').split(',').map(v=>v.trim().toLowerCase()).filter(validId)
  const b132bTest=(localCapture||productionLinkPilot)&&validId(user.id)&&b132bTestActors.includes(user.id.toLowerCase())&&process.env.MP3_B104A_SHOPEE_COMMERCIAL==='true'
- const shopeePilot=process.env.MP3_B103A_SHOPEE_AUTHORIZED==='true'&&((localCapture&&(selectedPilot?user.id===selectedPilot:admin))||(productionLinkPilot&&!!selectedPilot&&user.id===selectedPilot)||b132bTest)
- const shopeeCommercial=shopeePilot&&(!!selectedPilot||b132bTest)&&process.env.MP3_B104A_SHOPEE_COMMERCIAL==='true'
+ const shopeePilot=process.env.MP3_B103A_SHOPEE_AUTHORIZED==='true'&&((localCapture&&(selectedPilot?user.id===selectedPilot:admin))||(productionLinkPilot&&!!selectedPilot&&user.id===selectedPilot)||b132bTest||b132eShopee)
+ const shopeeCommercial=shopeePilot&&(!!selectedPilot||b132bTest||b132eShopee)&&process.env.MP3_B104A_SHOPEE_COMMERCIAL==='true'
  // B132D: explicit additional ML test actors; no change to the original pilot or administrative permissions.
  const b132dTestActors=(process.env.MP3_B132D_ML_TEST_ACTORS||'').split(',').map(v=>v.trim().toLowerCase()).filter(validId)
  const b132dTest=(localCapture||productionLinkPilot)&&validId(user.id)&&b132dTestActors.includes(user.id.toLowerCase())&&process.env.MP3_B106C_ML_COMMERCIAL==='true'
- const mlPilot=(localCapture||productionLinkPilot)&&process.env.MP3_B106B_ML_AUTHORIZED==='true'&&((!!process.env.MP3_B106B_ML_ACTOR&&user.id===process.env.MP3_B106B_ML_ACTOR)||b132dTest)
+ const mlPilot=(localCapture||productionLinkPilot)&&process.env.MP3_B106B_ML_AUTHORIZED==='true'&&((!!process.env.MP3_B106B_ML_ACTOR&&user.id===process.env.MP3_B106B_ML_ACTOR)||b132dTest)||b132eMl
  const mlCommercial=mlPilot&&process.env.MP3_B106C_ML_COMMERCIAL==='true'
  const ttPilot=process.env.MP3_B107_TIKTOK==='true'&&process.env.NODE_ENV==='development'&&new URL(req.url).hostname==='localhost'&&!!selectedPilot&&user.id===selectedPilot
  if(process.env.MP3_B107_TIKTOK==='true'&&typeof a.op==='string'&&['preview','browser_preview','contribute'].includes(a.op)&&groupMarket(a.source)==='tiktok'&&!ttPilot)return fail('denied',403)
