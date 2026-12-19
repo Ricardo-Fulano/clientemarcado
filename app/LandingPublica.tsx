@@ -6,6 +6,7 @@ import SeletorIdiomaGlobal from './components/SeletorIdiomaGlobal'
 import { useIdiomaGlobal } from './components/IdiomaProviderGlobal'
 import type { Idioma } from './lib/i18n-global/idiomas'
 import { traduzirLanding } from './lib/i18n-global/landing'
+import { B133_LOJA, B133_PRO, b133Text, b133Translate } from './lib/i18n-global/b133-plan-copy'
 import { TEXTOS_MARCA_MINIPAGE } from './lib/i18n-global/marca-minipage'
 import { obterNomePlano, obterPrecoPlanoPorCiclo, type BillingCycle } from './lib/planos'
 import { precoRegional, mostrarPrecoRegional, TEXTOS_PRECOS, type PaisRegional } from './lib/billing/precos-regionais-publicos'
@@ -132,22 +133,13 @@ const itensAgenda: ItemDoPlano[] = [
   { t: 'Financeiro de atendimentos', forte: true },
   { t: 'Até 3 profissionais', hl: 'Até 3' },
 ]
-const beneficiosAgendaHerdados: ItemDoPlano[] = [
-  { t: 'Financeiro de atendimentos' },
-  { t: 'Até 3 profissionais', hl: 'Até 3' },
-]
+// B133: Loja inherits Agenda and Pro inherits Loja; list only the incremental commercial value.
 const itensLoja: ItemDoPlano[] = [
-  ...beneficiosAgendaHerdados,
-  { t: 'Catálogos ilimitados', forte: true },
-  { t: 'WhatsApp no catálogo' },
-  { t: 'Mensagem automática por item' },
-  { t: 'Links de venda e achadinhos' },
+  ...B133_LOJA.map(k=>({t:b133Text('pt-BR',k),forte:k==='smart'||k==='affiliate'})),
   { t: 'Desempenho por produto/link' },
   { t: 'Captação de leads', forte: true },
-  { t: 'Integrações de vendas externas' },
-  { t: 'IA com ChatGPT e Claude', forte: true },
 ]
-const itensProfissional: ItemDoPlano[] = [...beneficiosAgendaHerdados]
+const itensProfissional: ItemDoPlano[] = B133_PRO.map(k=>({t:b133Text('pt-BR',k),forte:k==='communityCreate'||k==='communityMembers'}))
 const COR_DESTAQUE = '#C9FA45'   // Marca MiniPage: destaque visual nos planos.
 const COR_SUAVE = '#C4B5FD'      // violeta claro: "ilimitados", "Ate N", separador "Tudo do ... +"
 
@@ -189,14 +181,14 @@ function CartaoPlano({ tipo, billing, idioma, pais, selo, nicho, descricao, desc
   tipo: TipoPlanoLanding; billing: BillingCycle; idioma: Idioma; pais: PaisRegional; selo: string; nicho?: string; descricao?: string; descricaoHl?: string
   herda?: string; itens: ItemDoPlano[]; variante?: 'padrao' | 'pro'; cta: ReactNode; disponivel: boolean; consultando: boolean; recomendado?: boolean
 }) {
-  const lp = (texto: string) => traduzirLanding(idioma, texto)
+  const lp = (texto: string) => b133Translate(idioma,texto) ?? traduzirLanding(idioma, texto)
   const preco = precoRegional(tipo, tipo === 'free' ? 'mensal' : billing, pais, obterPrecoPlanoPorCiclo(tipo, tipo === 'free' ? 'mensal' : billing))
   const textoPreco = tipo === 'free' ? TEXTOS_PRECOS[idioma].gratuito : (preco ? mostrarPrecoRegional(preco, idioma) : (pais === 'OUTROS' ? TEXTOS_PRECOS[idioma].selecionarPais : TEXTOS_PRECOS[idioma].precoEmPreparacao))
   const pro = variante === 'pro'
-  const fundo = pro ? 'radial-gradient(ellipse at top,rgba(139,92,246,.16),transparent 55%),rgba(24,16,27,.97)'
+  const fundo = pro ? 'radial-gradient(ellipse at top,rgba(201,250,69,.09),transparent 58%),rgba(24,16,27,.97)'
     : 'radial-gradient(ellipse at top,rgba(139,92,246,.10),transparent 55%),rgba(24,16,27,.97)'
   return (
-    <div data-mp-plano={tipo} className={`plano-card${recomendado ? ' mp-recomendado' : ''}`} style={{background:fundo,border:pro?'1.5px solid rgba(139,92,246,.55)':'1.5px solid #2A1A2F',borderRadius:'22px',padding:'30px 22px',boxShadow:pro?'0 0 72px rgba(139,92,246,.20)':undefined,position:'relative' as const,display:'flex',flexDirection:'column' as const,flex:'0 0 250px',minWidth:'250px',scrollSnapAlign:'start'}}>
+    <div data-mp-plano={tipo} className={`plano-card${recomendado ? ' mp-recomendado' : ''}`} style={{background:fundo,border:pro?'1.5px solid rgba(201,250,69,.55)':'1.5px solid #2A1A2F',borderRadius:'22px',padding:'30px 22px',boxShadow:pro?'0 0 45px rgba(201,250,69,.10)':undefined,position:'relative' as const,display:'flex',flexDirection:'column' as const,flex:'0 0 250px',minWidth:'250px',scrollSnapAlign:'start'}}>
       <div style={{textAlign:'center',marginBottom:'16px'}}>
         <h3 style={{fontSize:'19px',fontWeight:900,letterSpacing:'-0.02em',marginBottom:'8px',background:'linear-gradient(135deg,#C9FA45,#F5F2FF)',WebkitBackgroundClip:'text',backgroundClip:'text',WebkitTextFillColor:'transparent',color:COR_DESTAQUE}}>{lp(obterNomePlano(tipo))}</h3>
         <div>
@@ -218,7 +210,7 @@ function CartaoPlano({ tipo, billing, idioma, pais, selo, nicho, descricao, desc
             <span style={{flex:1,height:'1px',background:'rgba(139,92,246,.30)'}} />
           </div>
         )}
-        {itens.map((item, i) => <ItemLista key={i} item={{ ...item, t: lp(item.t), hl: item.hl ? lp(item.hl) : undefined, nota: item.nota ? lp(item.nota) : undefined }} />)}
+        <div className="b133-plan-items">{itens.map((item, i) => <ItemLista key={i} item={{ ...item, t: lp(item.t), hl: item.hl ? lp(item.hl) : undefined, nota: item.nota ? lp(item.nota) : undefined }} />)}</div>
       </div>
       {tipo !== 'free' && pais !== 'BR' && !disponivel ? (
         <button type="button" disabled aria-disabled="true" title={TEXTOS_PRECOS[idioma].indisponivel}
@@ -244,43 +236,43 @@ const GUIA_PLANOS: Record<string, { titulo: string; introducao: string; opcoes: 
     { tipo: "free", titulo: "Quero começar grátis", resumo: "Foto, bio e até 5 links" },
     { tipo: "minipage", titulo: "Quero minha página profissional", resumo: "Tudo do Free + vídeos, links ilimitados, destaques, banner e Spotify" },
     { tipo: "agenda", titulo: "Preciso receber agendamentos", resumo: "Tudo do MiniPage + agenda, horários, financeiro e até 3 profissionais" },
-    { tipo: "loja", titulo: "Quero mostrar e vender produtos", resumo: "Tudo do Agenda + catálogos, cursos e ferramentas de venda" },
-    { tipo: "essencial", titulo: "Quero todos os recursos do Loja", resumo: "Tudo do Loja; diferenciais avançados da MiniPage 3.0 em desenvolvimento" },
+    { tipo: "loja", titulo: b133Text("pt-BR","lojaGoal"), resumo: b133Text("pt-BR","lojaSummary") },
+    { tipo: "essencial", titulo: b133Text("pt-BR","proGoal"), resumo: b133Text("pt-BR","proSummary") },
   ] },
   "en-US": { titulo: "Which plan fits your goal?", introducao: "Choose what you need. We will highlight a suggested plan; you decide before checkout.", opcoes: [
     { tipo: "free", titulo: "I want to start free", resumo: "Photo, bio and up to 5 links" },
     { tipo: "minipage", titulo: "I need a professional page", resumo: "All Free features + videos, unlimited links, banners and Spotify" },
     { tipo: "agenda", titulo: "I need online bookings", resumo: "All MiniPage features + bookings, schedules, appointment finances and up to 3 professionals" },
-    { tipo: "loja", titulo: "I want to sell products", resumo: "All Agenda features + catalogs, courses and sales tools" },
-    { tipo: "essencial", titulo: "I want all Store features", resumo: "All Store features; advanced MiniPage 3.0 features in development" },
+    { tipo: "loja", titulo: b133Text("en-US","lojaGoal"), resumo: b133Text("en-US","lojaSummary") },
+    { tipo: "essencial", titulo: b133Text("en-US","proGoal"), resumo: b133Text("en-US","proSummary") },
   ] },
   "es-ES": { titulo: "¿Qué plan se adapta a ti?", introducao: "Elige tu objetivo. Destacaremos una recomendación; tú decides antes de pagar.", opcoes: [
     { tipo: "free", titulo: "Quiero empezar gratis", resumo: "Foto, biografía y hasta 5 enlaces" },
     { tipo: "minipage", titulo: "Quiero una página profesional", resumo: "Todo Free + vídeos, enlaces ilimitados, portadas y Spotify" },
     { tipo: "agenda", titulo: "Necesito reservas en línea", resumo: "Todo MiniPage + reservas, horarios, finanzas de citas y hasta 3 profesionales" },
-    { tipo: "loja", titulo: "Quiero vender productos", resumo: "Todo Agenda + catálogos, cursos y herramientas de venta" },
-    { tipo: "essencial", titulo: "Quiero todas las funciones de Tienda", resumo: "Todo Loja; funciones avanzadas de MiniPage 3.0 en desarrollo" },
+    { tipo: "loja", titulo: b133Text("es-ES","lojaGoal"), resumo: b133Text("es-ES","lojaSummary") },
+    { tipo: "essencial", titulo: b133Text("es-ES","proGoal"), resumo: b133Text("es-ES","proSummary") },
   ] },
   "fr-FR": { titulo: "Quel forfait vous convient ?", introducao: "Choisissez votre objectif. Nous suggérons une formule, sans vous engager.", opcoes: [
     { tipo: "free", titulo: "Je veux commencer gratuitement", resumo: "Photo, bio et 5 liens maximum" },
     { tipo: "minipage", titulo: "Je veux une page professionnelle", resumo: "Tout Free + vidéos, liens illimités, bannières et Spotify" },
     { tipo: "agenda", titulo: "Je veux des réservations", resumo: "Tout MiniPage + réservations, horaires, finances des prestations et jusqu’à 3 professionnels" },
-    { tipo: "loja", titulo: "Je veux vendre des produits", resumo: "Tout Agenda + catalogues, cours et outils de vente" },
-    { tipo: "essencial", titulo: "Je veux toutes les fonctions Boutique", resumo: "Tout Loja ; fonctions avancées de MiniPage 3.0 en développement" },
+    { tipo: "loja", titulo: b133Text("fr-FR","lojaGoal"), resumo: b133Text("fr-FR","lojaSummary") },
+    { tipo: "essencial", titulo: b133Text("fr-FR","proGoal"), resumo: b133Text("fr-FR","proSummary") },
   ] },
   "de-DE": { titulo: "Welcher Tarif passt zu Ihnen?", introducao: "Wählen Sie Ihr Ziel. Wir markieren eine Empfehlung; Sie entscheiden vor der Zahlung.", opcoes: [
     { tipo: "free", titulo: "Kostenlos starten", resumo: "Foto, Bio und bis zu 5 Links" },
     { tipo: "minipage", titulo: "Professionelle Seite erstellen", resumo: "Alles aus Free + Videos, unbegrenzte Links, Banner und Spotify" },
     { tipo: "agenda", titulo: "Online-Buchungen anbieten", resumo: "Alles aus MiniPage + Termine, Zeitplanung, Leistungsfinanzen und bis zu 3 Fachkräfte" },
-    { tipo: "loja", titulo: "Produkte verkaufen", resumo: "Alles aus Agenda + Kataloge, Kurse und Verkaufsfunktionen" },
-    { tipo: "essencial", titulo: "Ich möchte alle Shop-Funktionen", resumo: "Alles aus Loja; erweiterte MiniPage-3.0-Funktionen in Entwicklung" },
+    { tipo: "loja", titulo: b133Text("de-DE","lojaGoal"), resumo: b133Text("de-DE","lojaSummary") },
+    { tipo: "essencial", titulo: b133Text("de-DE","proGoal"), resumo: b133Text("de-DE","proSummary") },
   ] },
   "it-IT": { titulo: "Quale piano fa per te?", introducao: "Scegli il tuo obiettivo. Evidenziamo un suggerimento, senza obblighi.", opcoes: [
     { tipo: "free", titulo: "Voglio iniziare gratis", resumo: "Foto, bio e fino a 5 link" },
     { tipo: "minipage", titulo: "Voglio una pagina professionale", resumo: "Tutto Free + video, link illimitati, banner e Spotify" },
     { tipo: "agenda", titulo: "Ho bisogno di prenotazioni", resumo: "Tutto MiniPage + prenotazioni, orari, finanze degli appuntamenti e fino a 3 professionisti" },
-    { tipo: "loja", titulo: "Voglio vendere prodotti", resumo: "Tutto Agenda + cataloghi, corsi e strumenti di vendita" },
-    { tipo: "essencial", titulo: "Voglio tutte le funzioni Negozio", resumo: "Tutto Loja; funzioni avanzate di MiniPage 3.0 in sviluppo" },
+    { tipo: "loja", titulo: b133Text("it-IT","lojaGoal"), resumo: b133Text("it-IT","lojaSummary") },
+    { tipo: "essencial", titulo: b133Text("it-IT","proGoal"), resumo: b133Text("it-IT","proSummary") },
   ] },
 }
 
@@ -637,7 +629,7 @@ export default function LandingPublica({somentePrecos = false}: {somentePrecos?:
             @media(max-width:899px){
               .planos-navegacao-mobile{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;margin:0 0 8px}
               .planos-navegacao-mobile .planos-navegacao-setas{display:flex;align-items:center;justify-content:center;gap:28px}
-              .planos-navegacao-mobile button{width:42px;height:42px;border-radius:50%;border:1px solid rgba(244,114,182,.65);background:rgba(64,30,68,.9);color:#FCE7F3;font-size:22px;font-weight:900;cursor:pointer;box-shadow:0 3px 14px rgba(139,92,246,.15)}
+              .planos-navegacao-mobile button{width:42px;height:42px;border-radius:50%;border:1px solid #514361;background:#21182D;color:#C9FA45;font-size:22px;font-weight:900;cursor:pointer;box-shadow:0 3px 14px rgba(139,92,246,.15)}
               .planos-navegacao-mobile button:focus-visible{outline:2px solid #C9FA45;outline-offset:3px}
               .planos-navegacao-mobile span{font-size:13px;font-weight:700;color:#E9D5FF;text-align:center}
             }
@@ -645,8 +637,15 @@ export default function LandingPublica({somentePrecos = false}: {somentePrecos?:
                sem scroll horizontal nenhum. !important e necessario pra sobrescrever os
                estilos inline (base mobile) so a partir deste breakpoint. */
             @media(min-width:900px){
-              .planos-scroll{display:grid !important;grid-template-columns:repeat(3,minmax(0,1fr)) !important;overflow-x:visible !important;}
-              .plano-card{flex:none !important;min-width:0 !important;width:auto !important;}
+              .planos-scroll{display:grid !important;grid-template-columns:repeat(6,minmax(0,1fr)) !important;overflow-x:visible !important;}
+              .planos-scroll .plano-card{grid-column:span 2;flex:none !important;min-width:0 !important;width:auto !important;}
+              .planos-scroll .plano-card[data-mp-plano="loja"],.planos-scroll .plano-card[data-mp-plano="essencial"]{grid-column:span 3;padding:28px!important;}
+            }
+            .planos-scroll .plano-card[data-mp-plano="loja"] .plano-ideal p:first-of-type,.planos-scroll .plano-card[data-mp-plano="essencial"] .plano-ideal p:first-of-type{font-size:14px!important}
+            .planos-scroll .plano-card[data-mp-plano="loja"] .plano-ideal p:last-of-type,.planos-scroll .plano-card[data-mp-plano="essencial"] .plano-ideal p:last-of-type{font-size:15px!important;font-weight:750;color:#F8F4F7!important}
+            @media(min-width:1180px){
+              .planos-scroll .plano-card[data-mp-plano="loja"] .b133-plan-items,.planos-scroll .plano-card[data-mp-plano="essencial"] .b133-plan-items{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 14px;align-items:start;}
+              .planos-scroll .b133-plan-items>*{min-width:0;overflow-wrap:anywhere;}
             }
             /* Bloco "Ideal para": altura minima igual nos cartoes, para as listas comecarem alinhadas. */
             .plano-card[data-mp-plano].mp-recomendado{outline:3px solid #C9FA45;outline-offset:2px}
@@ -712,18 +711,18 @@ export default function LandingPublica({somentePrecos = false}: {somentePrecos?:
               } />
 
             {/* PLANO LOJA */}
-            <CartaoPlano recomendado={planoSugerido === 'loja'} tipo="loja" consultando={consultando} disponivel={disponivel('loja') === true} idioma={idioma} pais={paisPrecos} billing={billingSelecionado} selo="Ideal para" nicho="quem vende e também recebe agendamentos" descricao="Catálogos, produtos, cursos e agendamento online para seu negócio." herda={HERANCA_LOJA[idioma] || HERANCA_LOJA['pt-BR']} itens={itensLoja}
+            <CartaoPlano recomendado={planoSugerido === 'loja'} tipo="loja" consultando={consultando} disponivel={disponivel('loja') === true} idioma={idioma} pais={paisPrecos} billing={billingSelecionado} selo="Ideal para" nicho={b133Text('pt-BR','lojaAudience')} descricao={b133Text('pt-BR','lojaHeadline')} herda={HERANCA_LOJA[idioma] || HERANCA_LOJA['pt-BR']} itens={itensLoja}
               cta={
                 <Link href={destinoPlano('loja')} onClick={(e) => irComCupom(e, destinoPlano('loja'))} className="btn-p" style={{width:'100%',justifyContent:'center',height:'46px',fontSize:'13px'}}>
-                  {lp("Quero o MiniPage Loja")}
+                  {b133Text(idioma,"lojaCTA")}
                 </Link>
               } />
 
             {/* PLANO PRO (interno: essencial) */}
-            <CartaoPlano recomendado={planoSugerido === 'essencial'} tipo="essencial" consultando={consultando} disponivel={disponivel('essencial') === true} idioma={idioma} pais={paisPrecos} billing={billingSelecionado} variante="pro" selo="Ideal para" nicho="criadores, afiliados e negócios" descricao="Inclui todos os recursos do Loja. Diferenciais avançados da MiniPage 3.0 em desenvolvimento." herda="Tudo da Loja +" itens={itensProfissional}
+            <CartaoPlano recomendado={planoSugerido === 'essencial'} tipo="essencial" consultando={consultando} disponivel={disponivel('essencial') === true} idioma={idioma} pais={paisPrecos} billing={billingSelecionado} variante="pro" selo="Ideal para" nicho={b133Text('pt-BR','proAudience')} descricao={b133Text('pt-BR','proHeadline')} herda="Tudo da Loja +" itens={itensProfissional}
               cta={
                 <Link href={destinoPlano('essencial')} onClick={(e) => irComCupom(e, destinoPlano('essencial'))} className="btn-p" style={{width:'100%',justifyContent:'center',height:'auto',minHeight:'46px',padding:'12px 14px',fontSize:'13px',whiteSpace:'normal',lineHeight:1.3,textAlign:'center' as const}}>
-                  {idioma === 'de-DE' ? `${obterNomePlano('essencial')} wählen` : `${lp('Começar com o ')}${obterNomePlano('essencial')}`}
+                  {b133Text(idioma,'proCTA')}
                 </Link>
               } />
 

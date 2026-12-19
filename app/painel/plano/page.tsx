@@ -6,6 +6,7 @@ import PainelSidebar from '../../components/PainelSidebar'
 import { useIdiomaGlobal } from '../../components/IdiomaProviderGlobal'
 import { inadimplencia26Extra, inadimplencia26Copy } from '../../lib/i18n-global/inadimplencia-26'
 import { planos46 } from '../../lib/i18n-global/planos-46'
+import { B133_LOJA, B133_PRO, b133Text } from '../../lib/i18n-global/b133-plan-copy'
 import { textoCheckout } from '../../lib/i18n-global/checkout-copy'
 import { consultarPrecoInternacionalUnico } from '../../lib/billing/stripe/catalogo-internacional-unico'
 import { normalizarPlano, obterNomePlano, obterLimiteProfissionais, obterLimiteCatalogos, permiteFinanceiro, type PlanoTipo } from '../../lib/planos'
@@ -23,6 +24,13 @@ type Market='BR'|'INTL'
 export default function MeuPlano(){
   const {idioma}=useIdiomaGlobal()
   const c=planos46(idioma), extra=inadimplencia26Extra(idioma)
+  // B133: only the displayed benefits change; the plan IDs, checkout and permissions stay untouched.
+  const displayedFeatures=(target:PlanoTipo): {key:string;label:string}[]=>{
+    const baseline=FEATURES[target].filter(k=>target!=='loja'||k!=='products').map(k=>({key:k,label:c[k]}))
+    const added=target==='loja'?B133_LOJA:target==='essencial'?B133_PRO:[]
+    const commercial=added.map(k=>({key:'b133-'+k,label:b133Text(idioma,k)}))
+    return [...commercial,...baseline]
+  }
   const [loading,setLoading]=useState(true)
   const [perfil,setPerfil]=useState<any>(null)
   const [count,setCount]=useState<number|null>(null)
@@ -94,7 +102,7 @@ export default function MeuPlano(){
             {limit>0&&<div><dt>{c.professionals}</dt><dd>{count===null?`— / ${limit}`:`${count} ${c.of} ${limit}`}</dd></div>}
           </dl>
           {plan!=='free'&&<p className="mp46-muted">{c.priceUnknown}</p>}
-          <details className="mp46-details"><summary>{c.features}</summary><ul className="mp46-features">{ORDER.slice(0,ORDER.indexOf(plan)+1).flatMap(p=>FEATURES[p]).filter(k=>plan==='free'||!['basicLinks','basicStats'].includes(k)).map(k=><li key={k}>{c[k]}</li>)}</ul></details>
+          <details className="mp46-details"><summary>{c.features}</summary><ul className="mp46-features">{ORDER.slice(0,ORDER.indexOf(plan)+1).flatMap(displayedFeatures).filter(f=>plan==='free'||!['basicLinks','basicStats'].includes(f.key)).map(f=><li key={f.key}>{f.label}</li>)}</ul></details>
         </section>
         {returned&&<p className="mp46-notice" role="status">{c.returnNote}</p>}
         <section className="mp46-panel mp46-compare">
@@ -102,11 +110,12 @@ export default function MeuPlano(){
           <div className="mp46-controls"><div><p className="mp46-muted">{c.billingMarket}</p><div className="mp46-switch">{(['BR','INTL'] as const).map((m,i)=><button key={m} type="button" aria-pressed={market===m} onClick={()=>setMarket(m)}>{textoCheckout(idioma,i)}</button>)}</div></div><div><p className="mp46-muted">{c.cycle}</p><div className="mp46-switch">{(['mensal','anual'] as const).map((v,i)=><button key={v} type="button" aria-pressed={cycle===v} onClick={()=>setCycle(v)}>{textoCheckout(idioma,32+i)}</button>)}</div></div></div>
           <div className="mp46-plan-grid">{ORDER.filter(p=>p!=='equipe'||p===plan).map((p)=>{
             const i=ORDER.indexOf(p), price=market&&p!=='free'&&p!=='equipe'?consultarPrecoInternacionalUnico(p,cycle,market==='BR'?'BR':'US'):null
-            return <article className={`mp46-offer ${p===plan?'is-current':''} ${p===selected?'is-selected':''}`} key={p}>
+            return <article className={`mp46-offer ${p===plan?'is-current':''} ${p===selected?'is-selected':''} ${p==='loja'?'is-shop':p==='essencial'?'is-pro':p==='equipe'?'is-legacy':''}`} key={p}>
               <div className="mp46-row"><h3>{obterNomePlano(p)}</h3>{p===selected&&p!==plan&&<small>{c.selected}</small>}</div>
               {p==='free'?<strong className="mp46-price">{c.free}</strong>:p==='equipe'?<span className="mp46-muted">{c.legacy}</span>:price?<div><strong className="mp46-price">{new Intl.NumberFormat(idioma,{style:'currency',currency:price.currency,currencyDisplay:'code'}).format(price.amountMinor/100)}</strong><p className="mp46-muted">{textoCheckout(idioma,cycle==='anual'?5:4)}</p></div>:<p className="mp46-muted">{market?textoCheckout(idioma,6):c.billingMarket}</p>}
-              {i>0&&<p className="mp46-muted">{c.includes} {obterNomePlano(ORDER[i-1])}</p>}{p==='essencial'&&<p className="mp46-muted">{c.proPending}</p>}
-              <ul className="mp46-features">{FEATURES[p].map(k=><li key={k}>{c[k]}</li>)}{permiteFinanceiro(p)&&!FEATURES[p].includes("finance")&&<li>{c.finance}</li>}{obterLimiteProfissionais(p)>0&&<li>{c.upToProfessionals.replace("{n}",String(obterLimiteProfissionais(p)))}</li>}</ul>
+              {(p==='loja'||p==='essencial')&&<div className="mp46-premium-pitch"><strong>{b133Text(idioma,p==='loja'?'lojaHeadline':'proHeadline')}</strong><p>{b133Text(idioma,p==='loja'?'lojaAudience':'proAudience')}</p></div>}
+              {i>0&&<p className="mp46-muted">{c.includes} {obterNomePlano(ORDER[i-1])}</p>}
+              <ul className="mp46-features">{displayedFeatures(p).map(f=><li key={f.key}>{f.label}</li>)}{p!=='loja'&&p!=='essencial'&&permiteFinanceiro(p)&&!FEATURES[p].includes("finance")&&<li>{c.finance}</li>}{p!=='loja'&&p!=='essencial'&&obterLimiteProfissionais(p)>0&&<li>{c.upToProfessionals.replace("{n}",String(obterLimiteProfissionais(p)))}</li>}</ul>
               <div className="mp46-action">{action(p)}</div>
             </article>
           })}</div>
