@@ -21,7 +21,7 @@ import {productIndicators,type ProductIndicators} from '../lib/mp3/b110b-indicat
 import {requestBrowserPreview} from '../lib/mp3/b93-browser-preview'
 import {hasOfferPrice,offerPriceLabel} from '../lib/mp3/b94-offer-price'
 import {completeOffer} from '../lib/mp3/b100-mobile'
-import {isShopeeExperimental,shortShopee} from '../lib/mp3/b103a-shopee'
+import {isShopeeExperimental} from '../lib/mp3/b103a-shopee'
 import {mlReference,mlShort,mlExperimental,mlDestination} from '../lib/mp3/b106b-mercado-livre'
 import {SMART_SALES,SMART_COMMISSION,SMART_COMPETITION,smartMissing,smartScore,smartRank,smartRead,smartRecord,smartScanStart,smartScanNext,smartScanAdvance,smartScanCount,type SmartScan} from '../lib/mp3/b131-smart-selection'
 import './mp89-opportunities.css'
@@ -1030,24 +1030,11 @@ export default function MP3OfferGroup({actor,locale}:{actor:string;locale:unknow
  }catch(e){if(mounted.current)setDialogStatus(e instanceof Error&&e.message==='incomplete_offer'?t('mobileIncomplete'):e instanceof Error&&e.message==='schema100'?t('mobileSchema'):e instanceof Error&&e.message==='photo_limit'?t('mobilePhotoLimit'):t('saveError')+' ('+(e instanceof Error&&/^[a-z_0-9]{1,40}$/.test(e.message)?e.message:'error')+').')}finally{mutation.current=false;if(mounted.current)setBusy(false)}}
  async function remove(id:string){if(mutation.current||busy||!window.confirm(t('deleteConfirm')))return;mutation.current=true;setBusy(true);try{await api(actor,{op:'remove',id});if(!mounted.current)return;setItems(current=>current.filter(x=>x.id!==id));setB118Extra(q=>q?{...q,items:q.items.filter(x=>x.id!==id)}:q);offset.current=Math.max(0,offset.current-1);if(chosen?.id===id)setChosen(null);if(!filters.current.favorites)await load(filters.current);setStatus(t('deleted'))}catch{if(mounted.current)setStatus(t('error'))}finally{mutation.current=false;if(mounted.current)setBusy(false)}}
  const ensure=()=>{if(!chosen||!active(chosen)){setDialogStatus(t('expired'));return false}return !!message&&ready&&!previewPending&&!mutation.current}
- // B132A: prefer the marketplace URL; the old B130Z8 preview endpoints stay intact for existing messages.
+ // B132F: copy the saved personal marketplace URL without shortening or replacing it.
  async function copyReady(kind:'offer'|'link'){
   if(kind==='offer'?!ensure():!chosen||!active(chosen)||!ready||!valid||previewPending||mutation.current)return;
   const link=own.trim(),freshMessage=makeMessage();if(kind==='offer'&&!freshMessage.endsWith('\n\n'+link)){setDialogStatus(t('error'));return}
-  if(kind!=='offer'||!chosen||!admin||chosen.market!=='shopee'||chosen.id==='draft'||chosen.ownUrl!==link||!isShopeeExperimental(link)||publicationMode){await copyValue(kind,kind==='offer'?freshMessage:link);return}
-  const id=chosen.id,seq=++copySequence.current,ctrl=new AbortController(),timeout=setTimeout(()=>ctrl.abort(),10000);
-  const aliveCopy=()=>mounted.current&&actorScopeRef.current===actor&&copySequence.current===seq;
-  mutation.current=true;setBusy(true);setCopyFeedback(null);setDialogStatus(t('loading'));
-  const prepared=(async()=>{try{
-   const d=await api(actor,{op:'shopee_short_copy',id,link},'/api/mp3/offer-group',ctrl.signal);
-   if(!shortShopee(d.url)||!aliveCopy()||ctrl.signal.aborted)throw Error('short_unavailable');
-   return {value:freshMessage.slice(0,-link.length)+d.url,short:true};
-  }catch{return {value:freshMessage,short:false}}})();
-  let write:Promise<boolean>|null=null;
-  try{const blob=prepared.then(x=>{if(!aliveCopy())throw Error('cancelled');return new Blob([x.value],{type:'text/plain'})});void blob.catch(()=>{});write=navigator.clipboard.write([new ClipboardItem({'text/plain':blob})]).then(()=>true,()=>false)}catch{/* manual copy remains available */}
-  try{const result=await prepared;let ok=write?await write:false;if(!aliveCopy())return;if(!ok)try{await navigator.clipboard.writeText(result.value);ok=true}catch{/* existing manual textarea */}
-   if(aliveCopy()){setCopyFeedback({kind:'offer',value:ok?freshMessage:result.value,ok});setDialogStatus(result.short?'':(['Link curto indisponível; mantido seu link original da Shopee.','Short link unavailable; your original Shopee link was kept.','Enlace corto no disponible; se conservó tu enlace original de Shopee.','Lien court indisponible ; votre lien Shopee original a été conservé.','Kurzlink nicht verfügbar; dein ursprünglicher Shopee-Link bleibt erhalten.','Link breve non disponibile; mantenuto il tuo link Shopee originale.'][IDIOMAS.indexOf(lang)]))}
-  }finally{clearTimeout(timeout);mutation.current=false;if(mounted.current&&actorScopeRef.current===actor)setBusy(false)}
+  await copyValue(kind,kind==='offer'?freshMessage:link);
  }
  function hasPublicationIntent(x:GroupPost){
   const intent=publicationIntent.current;return !!intent&&intent.actor===actor&&intent.id===x.id&&publicationMode&&intent.feed===toFeed&&intent.catalog===toCatalog&&(!intent.catalog||intent.target===catalogId)&&(intent.feed||intent.catalog)&&(!intent.feed||feedEnabled)&&(!intent.catalog||(!catalogLoading&&!catalogFailed&&!!catalogId&&catalogs.some(c=>c.id===catalogId)))
