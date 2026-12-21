@@ -1,4 +1,5 @@
 'use client'
+import { otimizarImagemNova } from '@/app/lib/b135-media-upload'
 import { useEffect, useRef, useState } from 'react'
 import { supabase } from '../../../lib/supabase'
 import Link from 'next/link'
@@ -292,9 +293,10 @@ export default function ListaAlbuns() {
     const allowedTypes = ['image/jpeg', 'image/jpg', 'image/png', 'image/webp']
     if (!allowedTypes.includes(file.type)) { setMsg(t.fileType); setEnviandoCapaId(''); return }
     if (file.size > 5 * 1024 * 1024) { setMsg(t.fileSize); setEnviandoCapaId(''); return }
-    const ext = file.name.split('.').pop()?.toLowerCase() || 'png'
+    const arquivo = await otimizarImagemNova(file, 'album')
+    const ext = arquivo.name.split('.').pop()?.toLowerCase() || 'png'
     const path = `albuns/${userId}-${Date.now()}.${ext}`
-    const { error: uploadError } = await supabase.storage.from('fotos').upload(path, file, { upsert: true, contentType: file.type, cacheControl: '3600' })
+    const { error: uploadError } = await supabase.storage.from('fotos').upload(path, arquivo, { upsert: true, contentType: arquivo.type, cacheControl: '3600' })
     if (uploadError) { setMsg(t.error); setEnviandoCapaId(''); return }
     const { data: pub } = supabase.storage.from('fotos').getPublicUrl(path)
     const { error: updateError } = await supabase.from('pagina_albuns').update({ capa_url: pub.publicUrl }).eq('id', id).eq('user_id', userId)

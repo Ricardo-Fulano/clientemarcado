@@ -1,4 +1,5 @@
 'use client'
+import { otimizarImagemNova } from '@/app/lib/b135-media-upload'
 import { useEffect, useState, useRef } from 'react'
 import { supabase } from '../../../lib/supabase'
 import { chamarPreviewLink } from '../../../lib/preview-link-cliente'
@@ -147,9 +148,10 @@ export default function GerenciarEventos(){
     const allowedTypes=['image/jpeg','image/jpg','image/png','image/webp']
     if(!allowedTypes.includes(file.type)){setMsg('Envie uma imagem JPG, PNG ou WEBP.');setUploadingId('');if(imgRef.current)imgRef.current.value='';return}
     if(file.size>5*1024*1024){setMsg('A imagem deve ter no máximo 5MB.');setUploadingId('');if(imgRef.current)imgRef.current.value='';return}
-    const ext=file.name.split('.').pop()?.toLowerCase()||'png'
+    const arquivo = await otimizarImagemNova(file, 'evento')
+    const ext=arquivo.name.split('.').pop()?.toLowerCase()||'png'
     const path=`eventos/${userId}-${Date.now()}.${ext}`
-    const {error:uploadError}=await supabase.storage.from('fotos').upload(path,file,{upsert:true,contentType:file.type,cacheControl:'3600'})
+    const {error:uploadError}=await supabase.storage.from('fotos').upload(path,arquivo,{upsert:true,contentType:arquivo.type,cacheControl:'3600'})
     if(uploadError){setMsg('Erro no upload: '+uploadError.message);setUploadingId('');if(imgRef.current)imgRef.current.value='';return}
     const {data}=supabase.storage.from('fotos').getPublicUrl(path)
     editarEvento(id,'imagem_url',data.publicUrl)

@@ -1,4 +1,5 @@
 'use client'
+import { otimizarImagemNova } from '@/app/lib/b135-media-upload'
 import { useState, useEffect, useRef } from 'react'
 import { supabase } from '../../lib/supabase'
 import { reelUrl, youtubeFormato } from '../../lib/smart-import-vertical'
@@ -811,9 +812,10 @@ export default function CriarMiniPage() {
     const allowedTypes = ['image/jpeg', 'image/jpg', 'image/png', 'image/webp']
     if (!allowedTypes.includes(file.type)) { setMsg(textoCheckout(idioma, 68)); return }
     if (file.size > 5 * 1024 * 1024) { setMsg(textoCheckout(idioma, 69)); return }
-    const ext = file.name.split('.').pop()?.toLowerCase() || 'png'
+    const arquivo = await otimizarImagemNova(file, 'perfil')
+    const ext = arquivo.name.split('.').pop()?.toLowerCase() || 'png'
     const path = `perfis/${userId}-${Date.now()}.${ext}`
-    const { error: uploadError } = await supabase.storage.from('fotos').upload(path, file, { upsert: true, contentType: file.type, cacheControl: '3600' })
+    const { error: uploadError } = await supabase.storage.from('fotos').upload(path, arquivo, { upsert: true, contentType: arquivo.type, cacheControl: '3600' })
     if (uploadError) { setMsg('Erro no upload: ' + uploadError.message); return }
     const { data } = supabase.storage.from('fotos').getPublicUrl(path)
     setFotoPerfilUrl(data.publicUrl)
@@ -826,9 +828,10 @@ export default function CriarMiniPage() {
     const allowedTypes = ['image/jpeg', 'image/jpg', 'image/png', 'image/webp']
     if (!allowedTypes.includes(file.type)) { setMsg(textoCheckout(idioma, 68)); return }
     if (file.size > 5 * 1024 * 1024) { setMsg(textoCheckout(idioma, 69)); return }
-    const ext = file.name.split('.').pop()?.toLowerCase() || 'png'
+    const arquivo = await otimizarImagemNova(file, 'destaque')
+    const ext = arquivo.name.split('.').pop()?.toLowerCase() || 'png'
     const path = `destaques/${userId}-${Date.now()}.${ext}`
-    const { error: uploadError } = await supabase.storage.from('fotos').upload(path, file, { upsert: true, contentType: file.type, cacheControl: '3600' })
+    const { error: uploadError } = await supabase.storage.from('fotos').upload(path, arquivo, { upsert: true, contentType: arquivo.type, cacheControl: '3600' })
     if (uploadError) { setMsg('Erro no upload: ' + uploadError.message); return }
     const { data } = supabase.storage.from('fotos').getPublicUrl(path)
     setDestaqueImagemUrl(data.publicUrl)
@@ -1067,9 +1070,10 @@ export default function CriarMiniPage() {
         const extensao = tipos[blob.type]
         if (!extensao || blob.size < 1 || blob.size > 5 * 1024 * 1024)
           throw new Error('A foto do Instagram não está em formato suportado.')
-        const caminho = `perfis/${uid}-instagram-${Date.now()}.${extensao}`
-        const { error: erroUpload } = await supabase.storage.from('fotos').upload(caminho, blob, {
-          upsert: false, contentType: blob.type, cacheControl: '3600'
+        const arquivo = await otimizarImagemNova(blob, 'perfil')
+        const caminho = `perfis/${uid}-instagram-${Date.now()}.${tipos[arquivo.type]}`
+        const { error: erroUpload } = await supabase.storage.from('fotos').upload(caminho, arquivo, {
+          upsert: false, contentType: arquivo.type, cacheControl: '3600'
         })
         if (erroUpload) throw new Error('Não foi possível salvar a foto: ' + erroUpload.message)
         fotoSegura = supabase.storage.from('fotos').getPublicUrl(caminho).data.publicUrl

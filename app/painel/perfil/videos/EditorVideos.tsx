@@ -1,4 +1,5 @@
 'use client'
+import { otimizarImagemNova } from '@/app/lib/b135-media-upload'
 import '../midia-38.css'
 import { midia38 } from '@/app/lib/i18n-global/midia-38'
 import { useIdiomaGlobal } from '@/app/components/IdiomaProviderGlobal'
@@ -326,9 +327,10 @@ export default function GerenciarVideos({ secaoId }: { secaoId?: string }){
     const allowedTypes=['image/jpeg','image/jpg','image/png','image/webp']
     if(!allowedTypes.includes(file.type)){setMsg(t("Envie uma imagem JPG, PNG ou WEBP."));setUploadingId('');e.target.value='';return}
     if(file.size>5*1024*1024){setMsg(t("A imagem deve ter no máximo 5MB."));setUploadingId('');e.target.value='';return}
-    const ext=file.name.split('.').pop()?.toLowerCase()||'png'
+    const arquivo = await otimizarImagemNova(file, 'video')
+    const ext=arquivo.name.split('.').pop()?.toLowerCase()||'png'
     const path=`videos/${userId}-${Date.now()}.${ext}`
-    const {error:uploadError}=await supabase.storage.from('fotos').upload(path,file,{upsert:true,contentType:file.type,cacheControl:'3600'})
+    const {error:uploadError}=await supabase.storage.from('fotos').upload(path,arquivo,{upsert:true,contentType:arquivo.type,cacheControl:'3600'})
     if(uploadError){setMsg(t("Erro no upload: ")+uploadError.message);setUploadingId('');if(imgRef.current)imgRef.current.value='';return}
     const {data}=supabase.storage.from('fotos').getPublicUrl(path)
     editarVideo(id,'thumbnail_url',data.publicUrl)

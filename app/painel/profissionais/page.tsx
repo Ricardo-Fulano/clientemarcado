@@ -1,4 +1,5 @@
 'use client'
+import { otimizarImagemNova } from '@/app/lib/b135-media-upload'
 import { useEffect, useState, useRef } from 'react'
 import { supabase } from '../../lib/supabase'
 import { podeUsarProfissionais, obterLimiteProfissionais, obterNomePlano } from '../../lib/planos'
@@ -201,9 +202,10 @@ export default function Profissionais(){
 
     let foto_url:string|null=null
     if(fFoto){
-      const ext=fFoto.name.split('.').pop()
+      const arquivo = await otimizarImagemNova(fFoto, 'profissional')
+      const ext=arquivo.name.split('.').pop()
       const path=`profissionais/${user.id}/${Date.now()}.${ext}`
-      const {error:upErr}=await supabase.storage.from('fotos').upload(path,fFoto,{upsert:true,contentType:fFoto.type})
+      const {error:upErr}=await supabase.storage.from('fotos').upload(path,arquivo,{upsert:true,contentType:arquivo.type})
       if(!upErr){
         const {data:pub}=supabase.storage.from('fotos').getPublicUrl(path)
         foto_url=pub.publicUrl

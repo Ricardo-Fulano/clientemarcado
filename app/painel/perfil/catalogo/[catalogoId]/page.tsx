@@ -1,4 +1,5 @@
 'use client'
+import { otimizarImagemNova } from '@/app/lib/b135-media-upload'
 import { useEffect, useState, useRef } from 'react'
 import { useParams } from 'next/navigation'
 import { supabase } from '../../../../lib/supabase'
@@ -350,9 +351,10 @@ export default function GerenciarItensDoCatalogo(){
     if(!allowedTypes.includes(file.type)){setMsg(t.invalidImage);return}
     if(file.size>5*1024*1024){setMsg(t.sizeImage);return}
     setEnviandoImgId(id)
-    const ext=file.name.split('.').pop()?.toLowerCase()||'jpg'
+    const arquivo = await otimizarImagemNova(file, 'catalogo')
+    const ext=arquivo.name.split('.').pop()?.toLowerCase()||'jpg'
     const path=`catalogo/${userId}-${Date.now()}.${ext}`
-    const {error:uploadError}=await supabase.storage.from('fotos').upload(path,file,{upsert:true,contentType:file.type,cacheControl:'3600'})
+    const {error:uploadError}=await supabase.storage.from('fotos').upload(path,arquivo,{upsert:true,contentType:arquivo.type,cacheControl:'3600'})
     if(uploadError){setMsg(t.error);setEnviandoImgId('');return}
     const {data}=supabase.storage.from('fotos').getPublicUrl(path)
     editarItem(id,'imagem_url',data.publicUrl)
@@ -436,9 +438,10 @@ export default function GerenciarItensDoCatalogo(){
     if(!allowedTypes.includes(file.type)){setMsg(t.invalidImage);return}
     if(file.size>5*1024*1024){setMsg(t.sizeImage);return}
     setEnviandoGaleriaId(item.id)
-    const ext=file.name.split('.').pop()?.toLowerCase()||'jpg'
+    const arquivo = await otimizarImagemNova(file, 'catalogo')
+    const ext=arquivo.name.split('.').pop()?.toLowerCase()||'jpg'
     const path=`catalogo/${userId}-${Date.now()}.${ext}`
-    const {error:uploadError}=await supabase.storage.from('fotos').upload(path,file,{upsert:true,contentType:file.type,cacheControl:'3600'})
+    const {error:uploadError}=await supabase.storage.from('fotos').upload(path,arquivo,{upsert:true,contentType:arquivo.type,cacheControl:'3600'})
     if(uploadError){setMsg(t.error);setEnviandoGaleriaId('');return}
     const {data:pub}=supabase.storage.from('fotos').getPublicUrl(path)
 
