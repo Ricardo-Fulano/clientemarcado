@@ -1,6 +1,8 @@
 'use client'
 import { useState } from 'react'
 import { textoCheckout } from '../../lib/i18n-global/checkout-copy'
+import { b133Text } from '../../lib/i18n-global/b133-plan-copy'
+import type { Idioma } from '../../lib/i18n-global/idiomas'
 import {CORES_CHECKOUT as C} from '../../lib/billing/multigateway/checkout-visual'
 import { consultarPrecoInternacionalUnico } from '../../lib/billing/stripe/catalogo-internacional-unico'
 type CicloCheckout='mensal'|'anual'
@@ -22,7 +24,7 @@ const conteudos:Record<string,Copy> = {
  notice:'Esta é uma escolha informativa. Não altera sua assinatura, não ativa recursos pagos e não gera cobrança. A contratação será concluída pelo fluxo de pagamento após sua validação.',price:'Valores públicos para o Brasil. Exterior com preço único em USD.',
  objectiveNames:['Começar de graça','Divulgar meu trabalho e conteúdos','Divulgar e receber agendamentos','Divulgar, vender e agendar','Gerenciar tudo em um único painel'],
  plans:{free:{name:'Free',inheritance:'Comece gratuitamente',details:'Comece com foto, biografia, redes sociais, até 5 links e temas básicos — gratuitamente.'},
- minipage:{name:'MiniPage',inheritance:'Tudo do Free +',details:'Tudo do Free + capa, vídeos, destaques, Spotify, links ilimitados e personalização profissional.'},
+ minipage:{name:'MiniPage',inheritance:'Tudo do Free +',details:'Tudo do Free + capa com imagem, vídeos, destaques, Spotify, links ilimitados e personalização profissional.'},
  agenda:{name:'MiniPage Agenda',inheritance:'Tudo do MiniPage +',details:'Tudo do MiniPage, com agendamentos, serviços, Financeiro de atendimentos e até 3 profissionais.'},
  loja:{name:'MiniPage Loja',inheritance:'Tudo do Agenda +',details:'Tudo do Agenda + catálogos de produtos e cursos, preços e links de compra externos.'},
  essencial:{name:'MiniPage Pro',inheritance:'Tudo do Loja',details:'Inclui todos os recursos do Loja. Diferenciais avançados da MiniPage 3.0 em desenvolvimento.'}}
@@ -34,7 +36,7 @@ const conteudos:Record<string,Copy> = {
  notice:'This is an informational choice. It does not change your subscription, enable paid features or charge you. Checkout must be validated separately.',price:'Prices shown apply to Brazil only. Regional pricing may differ.',
  objectiveNames:['Start for free','Showcase my work and content','Promote my work and accept bookings','Showcase products, sell and take bookings','Manage everything in one dashboard'],
  plans:{free:{name:'Free',inheritance:'Start for free',details:'Get started at no cost with a photo, bio, social profiles, up to five links and basic themes.'},
- minipage:{name:'MiniPage',inheritance:'Everything in Free +',details:'Everything in Free + cover, videos, highlights, Spotify, unlimited links and professional customization.'},
+ minipage:{name:'MiniPage',inheritance:'Everything in Free +',details:'Everything in Free + image cover, videos, highlights, Spotify, unlimited links and professional customization.'},
  agenda:{name:'MiniPage Agenda',inheritance:'Everything in MiniPage +',details:'Everything in MiniPage, plus bookings, services, appointment finances and up to 3 professionals.'},
  loja:{name:'MiniPage Store',inheritance:'Everything in Agenda +',details:'Everything in Agenda + product and course catalogs, prices and links to external checkout pages.'},
  essencial:{name:'MiniPage Pro',inheritance:'Everything in Store',details:'Includes all Store features. Advanced MiniPage 3.0 features are in development.'}}
@@ -46,7 +48,7 @@ const conteudos:Record<string,Copy> = {
  notice:'Esta elección es informativa: no modifica tu suscripción, no activa funciones de pago ni genera cargos. El pago se validará por separado.',price:'Precios indicados para Brasil. Los precios regionales pueden variar.',
  objectiveNames:['Empezar gratis','Mostrar mi trabajo y contenido','Promocionarme y recibir reservas','Mostrar productos, vender y recibir reservas','Gestionar todo en un solo panel'],
  plans:{free:{name:'Free',inheritance:'Empieza gratis',details:'Empieza gratis con foto, biografía, redes sociales, hasta cinco enlaces y temas básicos.'},
- minipage:{name:'MiniPage',inheritance:'Todo Free +',details:'Todo Free + portada, vídeos, destacados, Spotify, enlaces ilimitados y personalización profesional.'},
+ minipage:{name:'MiniPage',inheritance:'Todo Free +',details:'Todo Free + portada con imagen, vídeos, destacados, Spotify, enlaces ilimitados y personalización profesional.'},
  agenda:{name:'MiniPage Agenda',inheritance:'Todo MiniPage +',details:'Todo MiniPage, más reservas, servicios, finanzas de citas y hasta 3 profesionales.'},
  loja:{name:'MiniPage Tienda',inheritance:'Todo Agenda +',details:'Todo Agenda + catálogos de productos y cursos, precios y enlaces a pagos externos.'},
  essencial:{name:'MiniPage Pro',inheritance:'Todo Tienda',details:'Incluye todas las funciones de Tienda. Las funciones avanzadas de MiniPage 3.0 están en desarrollo.'}}
@@ -58,7 +60,7 @@ const conteudos:Record<string,Copy> = {
  notice:'Ce choix est indicatif : aucun abonnement modifié, aucune option payante activée, aucun prélèvement. Le paiement sera validé séparément.',price:'Prix publics brésiliens. Les tarifs régionaux peuvent différer.',
  objectiveNames:['Commencer gratuitement','Présenter mon travail et mes contenus','Présenter mon activité et prendre des rendez-vous','Vendre, présenter des produits et gérer les rendez-vous','Tout gérer depuis un seul tableau de bord'],
  plans:{free:{name:'Free',inheritance:'Démarrez gratuitement',details:'Commencez sans frais avec photo, bio, réseaux sociaux, jusqu’à cinq liens et thèmes de base.'},
- minipage:{name:'MiniPage',inheritance:'Tout Free +',details:'Tout Free + couverture, vidéos, contenus à la une, Spotify, liens illimités et personnalisation professionnelle.'},
+ minipage:{name:'MiniPage',inheritance:'Tout Free +',details:'Tout Free + couverture avec image, vidéos, contenus à la une, Spotify, liens illimités et personnalisation professionnelle.'},
  agenda:{name:'MiniPage Agenda',inheritance:'Tout MiniPage +',details:'Tout MiniPage, plus rendez-vous, services, finances des prestations et jusqu’à 3 professionnels.'},
  loja:{name:'MiniPage Boutique',inheritance:'Tout Agenda +',details:'Tout Agenda + catalogues de produits et de cours, prix et liens vers des paiements externes.'},
  essencial:{name:'MiniPage Pro',inheritance:'Tout Boutique',details:'Inclut toutes les fonctions Boutique. Les fonctions avancées de MiniPage 3.0 sont en développement.'}}
@@ -70,7 +72,7 @@ const conteudos:Record<string,Copy> = {
  notice:'Dies ist eine unverbindliche Auswahl. Kein Abo wird geändert, keine Zahlung ausgelöst und keine kostenpflichtige Funktion aktiviert.',price:'Angezeigte Preise gelten für Brasilien. Regionale Preise können abweichen.',
  objectiveNames:['Kostenlos starten','Meine Arbeit und Inhalte präsentieren','Meine Arbeit zeigen und Termine annehmen','Produkte präsentieren, verkaufen und Termine annehmen','Alles in einem Dashboard verwalten'],
  plans:{free:{name:'Free',inheritance:'Kostenlos beginnen',details:'Kostenlos starten mit Foto, Bio, sozialen Netzwerken, bis zu fünf Links und Basisthemes.'},
- minipage:{name:'MiniPage',inheritance:'Alles aus Free +',details:'Alles aus Free + Titelbild, Videos, Highlights, Spotify, unbegrenzte Links und professionelle Gestaltung.'},
+ minipage:{name:'MiniPage',inheritance:'Alles aus Free +',details:'Alles aus Free + Titelbild mit Foto, Videos, Highlights, Spotify, unbegrenzte Links und professionelle Gestaltung.'},
  agenda:{name:'MiniPage Agenda',inheritance:'Alles aus MiniPage +',details:'Alles aus MiniPage, plus Termine, Leistungen, Leistungsfinanzen und bis zu 3 Fachkräfte.'},
  loja:{name:'MiniPage Shop',inheritance:'Alles aus Agenda +',details:'Alles aus Agenda + Produkt- und Kurskataloge, Preise und Links zu externen Kaufseiten.'},
  essencial:{name:'MiniPage Pro',inheritance:'Alles aus Shop',details:'Enthält alle Shop-Funktionen. Erweiterte MiniPage-3.0-Funktionen sind in Entwicklung.'}}
@@ -82,7 +84,7 @@ const conteudos:Record<string,Copy> = {
  notice:'Scelta informativa: non cambia l’abbonamento, non attiva funzioni a pagamento e non genera addebiti. Il pagamento verrà verificato separatamente.',price:'Prezzi indicati per il Brasile. Le tariffe regionali possono variare.',
  objectiveNames:['Iniziare gratis','Mostrare il mio lavoro e i contenuti','Promuovermi e ricevere prenotazioni','Mostrare prodotti, vendere e prenotare','Gestire tutto in un unico pannello'],
  plans:{free:{name:'Free',inheritance:'Inizia gratis',details:'Inizia gratis con foto, bio, social, fino a cinque link e temi base.'},
- minipage:{name:'MiniPage',inheritance:'Tutto Free +',details:'Tutto Free + copertina, video, contenuti in evidenza, Spotify, link illimitati e personalizzazione professionale.'},
+ minipage:{name:'MiniPage',inheritance:'Tutto Free +',details:'Tutto Free + copertina con immagine, video, contenuti in evidenza, Spotify, link illimitati e personalizzazione professionale.'},
  agenda:{name:'MiniPage Agenda',inheritance:'Tutto MiniPage +',details:'Tutto MiniPage, più appuntamenti, servizi, finanze degli appuntamenti e fino a 3 professionisti.'},
  loja:{name:'MiniPage Negozio',inheritance:'Tutto Agenda +',details:'Tutto Agenda + cataloghi di prodotti e corsi, prezzi e link ad acquisti esterni.'},
  essencial:{name:'MiniPage Pro',inheritance:'Tutto Negozio',details:'Include tutte le funzioni Negozio. Le funzioni avanzate di MiniPage 3.0 sono in sviluppo.'}}
@@ -246,7 +248,7 @@ export default function GuiaPlanosOnboarding({idioma,planoAtual,onEscolher,onSel
        <strong style={{fontSize:16}}>{p.name}</strong>
        <strong style={{fontSize:preco.origem==='pendente'?13:23,color:C.texto}}>{preco.texto}</strong>
        <span style={{color:C.mutado,fontSize:11}}>{codigo==='free'?u.semCobranca:ciclo==='anual'?u.porAno:u.porMes}</span>
-       <span style={{display:'block',color:C.mutado,fontSize:12,lineHeight:1.55,marginTop:7}}>{p.details}</span>
+       <span style={{display:'block',color:C.mutado,fontSize:12,lineHeight:1.55,marginTop:7}}>{p.details}{codigo==='essencial'?' · '+b133Text(idioma as Idioma,'videoCover'):''}</span>
        <span style={{display:'block',fontSize:11,color:C.texto,lineHeight:1.55,borderTop:'1px solid '+C.borda,paddingTop:9}}><strong style={{color:C.verde}}>{ajuda.porque}</strong> {ajuda.exemplos[codigo]}</span>
        <span style={{fontSize:11,color:ativo?C.verde:C.mutado,marginTop:'auto',fontWeight:750}}>{bloqueado?verFree:ativo?u.selecionado:u.selecionar}</span>
      </button>
@@ -257,7 +259,7 @@ export default function GuiaPlanosOnboarding({idioma,planoAtual,onEscolher,onSel
       <p style={{fontSize:12,color:C.mutado,lineHeight:1.55}}>{ajuda.naoPerde}</p>
       <div style={{overflowX:'auto'}}><table style={{width:'100%',minWidth:580,borderCollapse:'collapse',fontSize:11,textAlign:'center'}}>
        <thead><tr><th style={{textAlign:'left',padding:'9px 7px',color:C.mutado}}>✓</th>{ordem.map(c=><th key={c} style={{padding:'9px 6px',color:C.verde}}>{t.plans[c].name}</th>)}</tr></thead>
-       <tbody>{ajuda.linhas.map((linha,i)=><tr key={i} style={{borderTop:'1px solid '+C.borda}}><th style={{textAlign:'left',padding:'11px 7px',fontWeight:500}}>{linha.nome}</th>{ordem.map((c,j)=><td key={c} style={{padding:'9px 6px',color:j>=linha.desde?C.verde:C.mutado,fontWeight:j>=linha.desde?900:400}}>{j>=linha.desde?'✓':'—'}</td>)}</tr>)}</tbody>
+       <tbody>{[...ajuda.linhas,{nome:b133Text(idioma as Idioma,'videoCover'),desde:4}].map((linha,i)=><tr key={i} style={{borderTop:'1px solid '+C.borda}}><th style={{textAlign:'left',padding:'11px 7px',fontWeight:500}}>{linha.nome}</th>{ordem.map((c,j)=><td key={c} style={{padding:'9px 6px',color:j>=linha.desde?C.verde:C.mutado,fontWeight:j>=linha.desde?900:400}}>{j>=linha.desde?'✓':'—'}</td>)}</tr>)}</tbody>
       </table></div>
     </details>
     <p role="status" style={{fontSize:12,color:C.mutado,lineHeight:1.55,margin:'17px 0'}}>{pais==='BR'?textoCheckout(idioma, 2):textoCheckout(idioma, 3)}</p>

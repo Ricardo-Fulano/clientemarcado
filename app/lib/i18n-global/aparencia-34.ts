@@ -1,5 +1,11 @@
 import type { Idioma } from "./idiomas"
 const textos = {
+  "Vídeo exclusivo do MiniPage Pro.": ["Video is exclusive to MiniPage Pro.", "Vídeo exclusivo de MiniPage Pro.", "Vidéo réservée à MiniPage Pro.", "Video exklusiv für MiniPage Pro.", "Video esclusivo di MiniPage Pro."],
+  "Seu vídeo atual será mantido. Para trocar por outro, use o MiniPage Pro.": ["Your current video will be kept. To replace it with another, use MiniPage Pro.", "Se conservará tu vídeo actual. Para sustituirlo por otro, usa MiniPage Pro.", "Votre vidéo actuelle est conservée. Pour la remplacer, utilisez MiniPage Pro.", "Dein aktuelles Video bleibt erhalten. Zum Ersetzen nutze MiniPage Pro.", "Il video attuale viene mantenuto. Per sostituirlo, usa MiniPage Pro."],
+  "Não foi possível confirmar o acesso ao vídeo de capa.": ["Could not verify access to video covers.", "No se pudo confirmar el acceso a la portada de vídeo.", "Impossible de vérifier l’accès à la couverture vidéo.", "Der Zugriff auf Video-Titelbilder konnte nicht geprüft werden.", "Impossibile verificare l’accesso alla copertina video."],
+  "MP4 · até 15 s · envio até 25 MB · otimizado": ["MP4 · up to 15 s · upload up to 25 MB · optimized", "MP4 · hasta 15 s · carga hasta 25 MB · optimizado", "MP4 · 15 s max. · envoi 25 Mo max. · optimisé", "MP4 · bis 15 s · Upload bis 25 MB · optimiert", "MP4 · fino a 15 s · invio fino a 25 MB · ottimizzato"],
+  "Use um MP4 de até 15 segundos e 25 MB.": ["Use an MP4 of up to 15 seconds and 25 MB.", "Usa un MP4 de hasta 15 segundos y 25 MB.", "Utilisez un MP4 de 15 secondes et 25 Mo maximum.", "Nutze ein MP4 mit bis zu 15 Sekunden und 25 MB.", "Usa un MP4 fino a 15 secondi e 25 MB."],
+  "O vídeo otimizado excede 3 MB. Escolha um vídeo mais curto ou menor.": ["The optimized video exceeds 3 MB. Choose a shorter or smaller video.", "El vídeo optimizado supera 3 MB. Elige un vídeo más corto o pequeño.", "La vidéo optimisée dépasse 3 Mo. Choisissez une vidéo plus courte ou plus légère.", "Das optimierte Video überschreitet 3 MB. Wähle ein kürzeres oder kleineres Video.", "Il video ottimizzato supera 3 MB. Scegli un video più breve o leggero."],
   "Aparência": [
     "Appearance",
     "Apariencia",

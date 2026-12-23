@@ -22,6 +22,8 @@ const rows = {
   favorites: ['Favoritos e pastas de produtos','Product favorites and folders','Favoritos y carpetas de productos','Favoris et dossiers de produits','Produktfavoriten und Ordner','Preferiti e cartelle di prodotti'],
   indicators: ['Indicadores de produtos e comissões anunciadas, quando disponíveis','Product insights and advertised commissions, when available','Indicadores de productos y comisiones anunciadas, cuando estén disponibles','Indicateurs produits et commissions annoncées, selon disponibilité','Produktkennzahlen und angegebene Provisionen, sofern verfügbar','Indicatori prodotto e commissioni dichiarate, se disponibili'],
   communities: ['Participação em comunidades de planos pagos','Access to communities for eligible paid plans','Participación en comunidades de planes de pago','Accès aux communautés des offres payantes éligibles','Teilnahme an Communitys berechtigter kostenpflichtiger Tarife','Partecipazione alle community dei piani a pagamento idonei'],
+  imageCover: ['Capa personalizada com imagem','Custom image cover','Portada personalizada con imagen','Couverture personnalisée avec image','Individuelles Titelbild','Copertina personalizzata con immagine'],
+  videoCover: ['Capa e topo mobile com vídeo','Video cover and mobile header','Portada y cabecera móvil con vídeo','Couverture et en-tête mobile en vidéo','Video-Titelbild und mobiler Kopfbereich mit Video','Copertina e intestazione mobile con video'],
   communityCreate: ['Criação de comunidades próprias','Create your own communities','Creación de comunidades propias','Créez vos propres communautés','Eigene Communitys erstellen','Creazione di community proprie'],
   communityPrivate: ['Comunidades privadas e convites','Private communities and invitations','Comunidades privadas e invitaciones','Communautés privées et invitations','Private Communitys und Einladungen','Community private e inviti'],
   communityMembers: ['Gestão e moderação de membros','Member management and moderation','Gestión y moderación de miembros','Gestion et modération des membres','Mitgliederverwaltung und Moderation','Gestione e moderazione dei membri'],
@@ -36,7 +38,7 @@ const rows = {
 const languages: readonly Idioma[] = ['pt-BR','en-US','es-ES','fr-FR','de-DE','it-IT']
 export type B133Key = keyof typeof rows
 export const B133_LOJA = ['catalogs','catalogMessaging','bank','smart','affiliate','templates','favorites','indicators','integrations','ai','communities'] as const satisfies readonly B133Key[]
-export const B133_PRO = ['communityCreate','communityPrivate','communityMembers','communityShare','communityLibrary','communityCurated','communityNews'] as const satisfies readonly B133Key[]
+export const B133_PRO = ['videoCover','communityCreate','communityPrivate','communityMembers','communityShare','communityLibrary','communityCurated','communityNews'] as const satisfies readonly B133Key[]
 
 export function b133Text(idioma: Idioma, key:B133Key):string {
   const i = languages.indexOf(idioma)

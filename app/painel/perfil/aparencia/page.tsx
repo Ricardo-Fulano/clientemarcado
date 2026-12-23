@@ -14,6 +14,7 @@ import ThemePreviewCard from '../../../components/ThemePreviewCard'
 import MP3BannerStudio from '../../../components/MP3BannerStudio'
 import {b86Text} from '../../../lib/mp3/b8586'
 import {refineText} from '../../../lib/mp3/b87a-copy'
+import { CAPA_VIDEO_MAX_INPUT, permiteNovoVideoCapa, exigePermissaoVideoCapa } from '../../../lib/b135c-video-capa'
 
 
 // Compatibilidade com valores antigos salvos no banco (nao apaga dados, so traduz visualmente)
@@ -69,6 +70,7 @@ export default function GerenciarAparencia(){
   const trava=useRef(false)
   const [userId,setUserId]=useState('')
   const [planoTipo,setPlanoTipo]=useState('free')
+  const [novoVideoPermitido,setNovoVideoPermitido]=useState(false)
   const [carregando,setCarregando]=useState(true)
   const [salvando,setSalvando]=useState(false)
   const [msg,setMsg]=useState('')
@@ -109,6 +111,7 @@ export default function GerenciarAparencia(){
     const {data:p,error}=await supabase.from('perfis').select('*').eq('user_id',user.id).maybeSingle()
     if(error||!p){setMsg(error?'Erro ao carregar: '+error.message:'Perfil não encontrado.');setErroLoad(true);setCarregando(false);return}
     if(p){
+      setNovoVideoPermitido(permiteNovoVideoCapa(p,user.id))
       setPlanoTipo(p.plano_tipo||'free');setNome(p.nome_negocio||'');setSlug(p.slug||'')
       setCapUrl(p.capa_url||p.imagem_capa||'')
       setCapUrlOriginal(p.capa_url||p.imagem_capa||'')
@@ -136,6 +139,25 @@ export default function GerenciarAparencia(){
     if(!user){window.location.href='/login';return false}
     if(user.id!==userId){setMsg('A sessão mudou. Recarregue a página antes de salvar.');return false}
     return true
+  }
+
+  async function validarNovoVideoCapa(){
+    if(!(await validarSessao()))return false
+    const {data:p,error}=await supabase.from('perfis')
+      .select('user_id,plano_tipo,status_acesso,modalidade_acesso,primeiro_pagamento_confirmado')
+      .eq('user_id',userId).maybeSingle()
+    if(error||!p){setNovoVideoPermitido(false);setMsg('Não foi possível confirmar o acesso ao vídeo de capa.');return false}
+    const allowed=permiteNovoVideoCapa(p,userId)
+    setNovoVideoPermitido(allowed)
+    if(!allowed)setMsg('Vídeo exclusivo do MiniPage Pro.')
+    return allowed
+  }
+
+  function mensagemErroVideo(erro:unknown){
+    const code=erro instanceof Error?erro.message:''
+    if(code==='B135C_VIDEO_ENTRADA')return 'Use um MP4 de até 15 segundos e 25 MB.'
+    if(code==='B135C_VIDEO_TAMANHO')return 'O vídeo otimizado excede 3 MB. Escolha um vídeo mais curto ou menor.'
+    return 'Não foi possível processar o vídeo.'
   }
 
   async function uploadCapa(e:React.ChangeEvent<HTMLInputElement>){
@@ -181,9 +203,9 @@ export default function GerenciarAparencia(){
 
   async function uploadCapaVideo(e:React.ChangeEvent<HTMLInputElement>){
     const fileOriginal=e.target.files?.[0];if(!fileOriginal)return
-    if(!(await validarSessao()))return
+    if(!(await validarNovoVideoCapa()))return
     if(fileOriginal.type!=='video/mp4'){setMsg('Envie um vídeo no formato MP4.');return}
-    if(fileOriginal.size>25*1024*1024){setMsg('O vídeo deve ter no máximo 25MB.');return}
+    if(fileOriginal.size>CAPA_VIDEO_MAX_INPUT){setMsg('O vídeo deve ter no máximo 25MB.');return}
 
     setEnviandoVideo(true)
     try {
@@ -191,9 +213,10 @@ export default function GerenciarAparencia(){
       // Comprime antes do upload. Em caso de erro, nao envia o original silenciosamente.
       const { comprimirVideo } = await import('@/lib/video/comprimirVideo')
       const arquivo = await comprimirVideo(fileOriginal)
+      if(!(await validarNovoVideoCapa()))return
 
       const path=`capas/${userId}-${Date.now()}.mp4`
-      const {error:uploadError}=await supabase.storage.from('fotos').upload(path,arquivo,{upsert:true,contentType:'video/mp4',cacheControl:'3600'})
+      const {error:uploadError}=await supabase.storage.from('fotos').upload(path,arquivo,{upsert:false,contentType:'video/mp4',cacheControl:'86400'})
       if(uploadError){setMsg('Erro no upload: '+uploadError.message);return}
 
       const {data}=supabase.storage.from('fotos').getPublicUrl(path)
@@ -201,7 +224,7 @@ export default function GerenciarAparencia(){
       setMsg('Vídeo enviado com sucesso!')
     } catch (erro) {
       console.error('[MiniPage video] Upload desktop cancelado:', erro)
-      setMsg('Não foi possível processar o vídeo.')
+      setMsg(mensagemErroVideo(erro))
     } finally {
       setEnviandoVideo(false)
       if(videoRef.current)videoRef.current.value=''
@@ -212,15 +235,11 @@ export default function GerenciarAparencia(){
     const file=e.target.files?.[0];if(!file)return
     if(!(await validarSessao()))return
 
-    // Mantém a proteção original: contas Free não enviam vídeo mobile.
-    if(topoMobileTipo==='video'&&ehPlanoFree(planoTipo)){
-      setMsg('Recursos de capa disponíveis nos planos pagos.')
-      return
-    }
+    if(topoMobileTipo==='video'&&!(await validarNovoVideoCapa()))return
 
     if(topoMobileTipo==='video'){
       if(file.type!=='video/mp4'){setMsg('Envie um vídeo no formato MP4.');return}
-      if(file.size>25*1024*1024){setMsg('O vídeo deve ter no máximo 25MB.');return}
+      if(file.size>CAPA_VIDEO_MAX_INPUT){setMsg('O vídeo deve ter no máximo 25MB.');return}
     } else {
       const allowedTypes=['image/jpeg','image/jpg','image/png','image/webp']
       if(!allowedTypes.includes(file.type)){setMsg('Envie uma imagem JPG, PNG ou WEBP.');return}
@@ -234,6 +253,7 @@ export default function GerenciarAparencia(){
         setMsg('Preparando vídeo…')
         const { comprimirVideo } = await import('@/lib/video/comprimirVideo')
         arquivo = await comprimirVideo(file)
+        if(!(await validarNovoVideoCapa()))return
       } else {
         try {
           arquivo = await otimizarBanner(file, 1600)
@@ -245,7 +265,7 @@ export default function GerenciarAparencia(){
 
       const ext=topoMobileTipo==='video'?'mp4':(arquivo.type==='image/webp'?'webp':(arquivo.name.split('.').pop()?.toLowerCase()||'jpg'))
       const path=`topo-mobile/${userId}-${Date.now()}.${ext}`
-      const {error:uploadError}=await supabase.storage.from('fotos').upload(path,arquivo,{upsert:true,contentType:arquivo.type,cacheControl:'3600'})
+      const {error:uploadError}=await supabase.storage.from('fotos').upload(path,arquivo,{upsert:topoMobileTipo!=='video',contentType:arquivo.type,cacheControl:topoMobileTipo==='video'?'86400':'3600'})
       if(uploadError){setMsg('Erro no upload: '+uploadError.message);return}
 
       const {data}=supabase.storage.from('fotos').getPublicUrl(path)
@@ -255,7 +275,7 @@ export default function GerenciarAparencia(){
       }
     } catch (erro) {
       console.error('[MiniPage video] Upload mobile cancelado:', erro)
-      setMsg('Não foi possível processar o vídeo.')
+      setMsg(mensagemErroVideo(erro))
     } finally {
       setEnviandoTopoMobile(false)
       if(topoMobileRef.current)topoMobileRef.current.value=''
@@ -371,6 +391,7 @@ export default function GerenciarAparencia(){
     trava.current=true;setSalvando(true)
     try{
       if(!(await validarSessao()))return
+      if(exigePermissaoVideoCapa(base,dados)&&!(await validarNovoVideoCapa()))return
       const delta=Object.fromEntries(Object.entries(dados).filter(([k,v])=>v!==base[k]))
       const {error}=await supabase.from('perfis').update(delta).eq('user_id',userId)
       if(error){setMsg('Erro ao salvar: '+error.message);return}
@@ -391,7 +412,8 @@ export default function GerenciarAparencia(){
   const zoom:Record<string,number>={normal:1.15,medio:1.30,alto:1.45}
   const aviso=(msg:string)=>{const prefixos=['Erro ao carregar: ','Erro no upload: ','Erro ao salvar: '] as const;const prefixo=prefixos.find(k=>msg.startsWith(k));return prefixo?t(prefixo)+msg.slice(prefixo.length):t(msg as AparenciaChave)}
   const sair=(e:React.MouseEvent<HTMLAnchorElement>)=>{if(busy||(dirty&&!window.confirm(t('Descartar alterações não salvas?'))))e.preventDefault()}
-  const opcoes=(lista:[string,AparenciaChave][],valor:string,alterar:(v:string)=>void)=> <div className="mp34-options">{lista.map(([id,key])=><button key={id} type="button" disabled={busy} aria-pressed={valor===id} onClick={()=>alterar(id)}>{t(key)}</button>)}</div>
+  const opcoesMidia=(valor:string,alterar:(v:string)=>void)=><div className="mp34-options"><button type="button" disabled={busy} aria-pressed={valor==='imagem'} onClick={()=>alterar('imagem')}>{t('Imagem')}</button><button type="button" disabled={busy||!novoVideoPermitido} aria-pressed={valor==='video'} onClick={()=>alterar('video')}>{!novoVideoPermitido&&<Lock size={13}/>} {t('Vídeo')}</button></div>
+  const avisoVideo=(valor:string,url:string)=>!novoVideoPermitido?<p className="mp34-hint">{t(valor==='video'&&url?'Seu vídeo atual será mantido. Para trocar por outro, use o MiniPage Pro.':'Vídeo exclusivo do MiniPage Pro.')} <Link href="/painel/plano?interesse=essencial" onClick={sair} style={{color:'#C9FA45',fontWeight:700}}>{t('Ver planos')}</Link></p>:null
   const seletor=(key:AparenciaChave,lista:[string,AparenciaChave][],valor:string,alterar:(v:string)=>void)=><label className="mp34-field">{t(key)}<select value={valor} onChange={e=>alterar(e.target.value)} disabled={busy}>{lista.map(([id,k])=><option key={id} value={id}>{t(k)}</option>)}</select></label>
   const midia=(url:string,tipo:string,vertical=false)=>url?<div className={'mp34-media'+(vertical?' vertical':'')}>{tipo==='video'?<video src={url} muted loop autoPlay playsInline/>:<img src={url} alt=""/>}</div>:null
   return <div className="mp34-shell"><PainelSidebar tituloMobile={t('Aparência')}/><div className="psb-main"><main className="mp34">
@@ -407,14 +429,14 @@ export default function GerenciarAparencia(){
         {aba==='identidade'&&<>
           <section className="mp34-card"><h2>{t('Foto de perfil')}</h2><div className="mp34-photo"><div className="mp34-avatar">{fotoPerfilUrl?<img src={fotoPerfilUrl} alt=""/>:<UserRound size={32}/>}</div><div className="mp34-actions"><button type="button" onClick={()=>fotoRef.current?.click()} disabled={busy}><Camera size={16}/>{t('Enviar foto')}</button>{fotoPerfilUrl&&<button type="button" disabled={busy} onClick={()=>setFotoPerfilUrl('')}>{t('Remover')}</button>}</div></div><input ref={fotoRef} type="file" accept="image/jpeg,image/png,image/webp" onChange={e=>void enviar(e,uploadFotoPerfil)} hidden/><p className="mp34-hint">{t('JPG, PNG ou WEBP · até 5 MB')}</p></section>
           <section className="mp34-card"><h2>{t('Capa')}</h2>{free?<><p className="mp34-hint">{t('Recursos de capa disponíveis nos planos pagos.')}</p><Link className="mp34-link" onClick={sair} href="/painel/plano"><Lock size={15}/>{t('Ver planos')}</Link></>:<>
-            {opcoes([['imagem','Imagem'],['video','Vídeo']],bannerTipo,setBannerTipo)}
+            {opcoesMidia(bannerTipo,setBannerTipo)}{avisoVideo(bannerTipo,bannerVideoUrl)}
             {midia(bannerTipo==='video'?bannerVideoUrl:capUrl,bannerTipo)}
-            <div className="mp34-actions"><button type="button" disabled={busy} onClick={()=>bannerTipo==='video'?videoRef.current?.click():imgRef.current?.click()}><Camera size={16}/>{t(busy?'Enviando…':bannerTipo==='video'?'Enviar vídeo MP4':'Enviar imagem')}</button>{(bannerTipo==='video'?bannerVideoUrl:capUrl)&&<button type="button" disabled={busy} onClick={()=>bannerTipo==='video'?setBannerVideoUrl(''):setCapUrl('')}>{t('Remover')}</button>}</div>
-            <p className="mp34-hint">{t(bannerTipo==='video'?'MP4 · até 25 MB · sem som':'JPG, PNG ou WEBP · até 5 MB')}</p>
+            <div className="mp34-actions"><button type="button" disabled={busy||(bannerTipo==='video'&&!novoVideoPermitido)} onClick={()=>bannerTipo==='video'&&novoVideoPermitido?videoRef.current?.click():bannerTipo==='imagem'?imgRef.current?.click():undefined}><Camera size={16}/>{t(busy?'Enviando…':bannerTipo==='video'?'Enviar vídeo MP4':'Enviar imagem')}</button>{(bannerTipo==='video'?bannerVideoUrl:capUrl)&&<button type="button" disabled={busy} onClick={()=>bannerTipo==='video'?setBannerVideoUrl(''):setCapUrl('')}>{t('Remover')}</button>}</div>
+            <p className="mp34-hint">{t(bannerTipo==='video'?'MP4 · até 15 s · envio até 25 MB · otimizado':'JPG, PNG ou WEBP · até 5 MB')}</p>
             <input ref={imgRef} type="file" accept="image/jpeg,image/png,image/webp" onChange={e=>void enviar(e,uploadCapa)} hidden/><input ref={videoRef} type="file" accept="video/mp4" onChange={e=>void enviar(e,uploadCapaVideo)} hidden/>
             {bannerTipo==='imagem'&&process.env.NEXT_PUBLIC_MP3_B85_ENABLED==='true'&&<><MP3BannerStudio focusRequest={studioRequest} locale={idioma} name={nome} busy={busy} onApply={aplicarBannerStudio}/>{studioRequest>0&&<small>{refineText(idioma,'studioSwitch')}</small>}</>}
             {bannerTipo==='imagem'&&<details className="mp34-details"><summary>{t('Banners prontos')}</summary><div className="mp34-banners">{BANNERS_PRONTOS.map((b,i)=><button type="button" key={b} aria-label={`${t('Capa')} ${i+1}`} aria-pressed={capUrl===b} onClick={()=>setCapUrl(b)} disabled={busy}><img src={b} alt="" loading="lazy"/></button>)}</div></details>}
-            {bannerTipo==='video'&&<details className="mp34-details"><summary>{t('Configurações avançadas')}</summary><label className="mp34-field">{t('URL do vídeo')}<input value={bannerVideoUrl} onChange={e=>setBannerVideoUrl(e.target.value)} disabled={busy} placeholder="https://…/video.mp4"/></label></details>}
+            {bannerTipo==='video'&&<details className="mp34-details"><summary>{t('Configurações avançadas')}</summary><label className="mp34-field">{t('URL do vídeo')}<input value={bannerVideoUrl} onChange={e=>setBannerVideoUrl(e.target.value)} disabled={busy||!novoVideoPermitido} placeholder="https://…/video.mp4"/></label></details>}
           </>}</section>
           <Link className="mp34-card mp34-import" href="/painel/perfil/importar-instagram" onClick={sair}><Camera size={20}/><div><strong>{t('Importar Instagram')}</strong><p className="mp34-hint">{t('Importar pelo perfil')}</p></div><ExternalLink size={16}/></Link>
           <p className="mp34-hint">{t('Alterações de imagem e foto enviadas são salvas imediatamente.')}</p>
@@ -422,7 +444,7 @@ export default function GerenciarAparencia(){
         {aba==='personalizar'&&<>
           {!free&&<section className="mp34-card"><h2>{t('Layout da página')}</h2><div className="mp34-options"><button type="button" aria-pressed={layoutSlug==='padrao'||!videoDisponivel} onClick={()=>setLayoutSlug('padrao')} disabled={busy}>{t('Padrão')}</button><button type="button" aria-pressed={layoutSlug==='imersivo'&&videoDisponivel} disabled={!videoDisponivel||busy} onClick={()=>setLayoutSlug('imersivo')}>{t('Fundo imersivo')}</button></div>{!videoDisponivel&&<p className="mp34-hint">{t('Requer vídeo de capa.')}</p>}
           <details className="mp34-details"><summary>{t('Enquadramento no celular')}</summary><div className="mp34-fields">{seletor('Posição',[['padrao','Padrão'],['centro','Centro'],['topo','Topo'],['esquerda','Esquerda'],['direita','Direita'],['inferior','Inferior']],bannerMobilePosicao,setBannerMobilePosicao)}{seletor('Zoom',[['normal','Normal'],['medio','Médio'],['alto','Alto']],bannerMobileZoom,setBannerMobileZoom)}</div></details>
-          <details className="mp34-details"><summary>{t('Topo exclusivo no celular')}</summary><p className="mp34-hint">{t('Opcional · proporção 4:5')}</p>{opcoes([['imagem','Imagem'],['video','Vídeo']],topoMobileTipo,v=>{if(v!==topoMobileTipo){setTopoMobileTipo(v);setTopoMobileUrl('')}})}{midia(topoMobileUrl,topoMobileTipo,true)}<div className="mp34-actions"><button type="button" disabled={busy} onClick={()=>topoMobileRef.current?.click()}>{t(busy?'Enviando…':topoMobileTipo==='video'?'Enviar vídeo MP4':'Enviar imagem')}</button>{topoMobileUrl&&<button type="button" disabled={busy} onClick={()=>setTopoMobileUrl('')}>{t('Remover')}</button>}</div><input ref={topoMobileRef} type="file" accept={topoMobileTipo==='video'?'video/mp4':'image/jpeg,image/png,image/webp'} onChange={e=>void enviar(e,uploadTopoMobile)} hidden/></details></section>}
+          <details className="mp34-details"><summary>{t('Topo exclusivo no celular')}</summary><p className="mp34-hint">{t('Opcional · proporção 4:5')}</p>{opcoesMidia(topoMobileTipo,v=>{if(v!==topoMobileTipo){setTopoMobileTipo(v);setTopoMobileUrl('')}})}{avisoVideo(topoMobileTipo,topoMobileUrl)}{midia(topoMobileUrl,topoMobileTipo,true)}<div className="mp34-actions"><button type="button" disabled={busy||(topoMobileTipo==='video'&&!novoVideoPermitido)} onClick={()=>{if(topoMobileTipo!=='video'||novoVideoPermitido)topoMobileRef.current?.click()}}>{t(busy?'Enviando…':topoMobileTipo==='video'?'Enviar vídeo MP4':'Enviar imagem')}</button>{topoMobileUrl&&<button type="button" disabled={busy} onClick={()=>setTopoMobileUrl('')}>{t('Remover')}</button>}</div>{topoMobileTipo==='video'&&novoVideoPermitido&&<p className="mp34-hint">{t('MP4 · até 15 s · envio até 25 MB · otimizado')}</p>}<input ref={topoMobileRef} type="file" accept={topoMobileTipo==='video'?'video/mp4':'image/jpeg,image/png,image/webp'} onChange={e=>void enviar(e,uploadTopoMobile)} hidden/></details></section>}
           <section className="mp34-card"><details className="mp34-details first"><summary>{t('Configurações avançadas')}</summary><label className="mp34-toggle"><span>{t('Agenda na página')}</span><input type="checkbox" checked={mostrarAgenda} onChange={e=>setMostrarAgenda(e.target.checked)} disabled={busy}/></label><label className="mp34-field">{t('Texto do botão de agendar')}<input value={tituloBotaoAgenda} onChange={e=>setTituloBotaoAgenda(e.target.value)} placeholder={t('Agendar agora')} disabled={busy}/></label><label className="mp34-toggle"><span>{t('Solicitar e-mail no catálogo')}{!permiteCatalogoWhatsapp(planoTipo)&&<Lock size={13}/>}</span><input type="checkbox" checked={captacaoLeadsAtiva&&permiteCatalogoWhatsapp(planoTipo)} disabled={busy||!permiteCatalogoWhatsapp(planoTipo)} onChange={e=>setCaptacaoLeadsAtiva(e.target.checked)}/></label><Link className="mp34-link" href="/painel/desempenho/leads" onClick={sair}>{t('Gerenciar formulário de contato')}<ExternalLink size={14}/></Link></details></section>
         </>}
       </div>

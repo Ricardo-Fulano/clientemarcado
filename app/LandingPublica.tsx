@@ -115,7 +115,7 @@ const itensFree: ItemDoPlano[] = [
   { t: 'Desempenho básico' },
 ]
 const itensMiniPage: ItemDoPlano[] = [
-  { t: 'Banner com vídeo' },
+  { t: b133Text('pt-BR','imageCover') },
   { t: 'Links ilimitados', hl: 'ilimitados' },
   { t: 'Destaques ilimitados', hl: 'ilimitados' },
   { t: 'Vídeos' },
@@ -139,7 +139,7 @@ const itensLoja: ItemDoPlano[] = [
   { t: 'Desempenho por produto/link' },
   { t: 'Captação de leads', forte: true },
 ]
-const itensProfissional: ItemDoPlano[] = B133_PRO.map(k=>({t:b133Text('pt-BR',k),forte:k==='communityCreate'||k==='communityMembers'}))
+const itensProfissional: ItemDoPlano[] = B133_PRO.map(k=>({t:b133Text('pt-BR',k),forte:k==='videoCover'||k==='communityCreate'||k==='communityMembers'}))
 const COR_DESTAQUE = '#C9FA45'   // Marca MiniPage: destaque visual nos planos.
 const COR_SUAVE = '#C4B5FD'      // violeta claro: "ilimitados", "Ate N", separador "Tudo do ... +"
 
