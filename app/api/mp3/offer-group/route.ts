@@ -5,6 +5,7 @@ import {usuarioDoBearer,extrairBearer} from '../../../lib/auth-bearer-servidor'
 import {eligible} from '../../../lib/mp3/policy'
 import {moduleEnabled} from '../../../lib/mp3/access-server'
 import {proExtensionEligible} from '../../../lib/mp3/b121-extension-access'
+import {b136Scope} from '../../../lib/mp3/b136-scope'
 import {lerJsonLimitado,criarLimitadorConcorrencia} from '../../../lib/preview-link-limite'
 import {validId} from '../../../lib/mp3/community-input'
 import {groupCategories,validateGroupPost,groupMarket,groupTitle,groupCategory,groupCanPreview,groupPreviewPrice} from '../../../lib/mp3/b88-group'
@@ -109,18 +110,27 @@ export async function POST(req:Request){
  // B113: suspend new TikTok operations in the shared-offer module. Existing public links and rows are not deleted.
  if((a.op==='reference'&&a.market==='tiktok')||(typeof a.op==='string'&&['preview','browser_preview','contribute','publish','post','enrich','own','share_image'].includes(a.op)&&(groupMarket(a.source)==='tiktok'||a.op==='own'&&groupMarket(a.url)==='tiktok')))return fail('denied',403)
  const admin=!!process.env.MP3_B87B_ADMIN_ID&&user.id===process.env.MP3_B87B_ADMIN_ID
- // B130V: shared-bank intake and extension distribution are restricted to the existing authenticated CSV administrator.
+ // B136: only capture/download/contribution are expanded; CSV, publication,
+ // legacy enrichment/admin tools and official commission credentials stay admin-only.
  const localCapture=process.env.NODE_ENV==='development'&&new URL(req.url).hostname==='localhost';
  const prod=process.env.NODE_ENV==='production';
  const proOnly=['browser_preview','contribute','extension_download','publish','post','enrich','csv_admin_import','ml_attach_destination'];
+ const adminOnly=['publish','post','enrich','csv_admin_import','ml_attach_destination'];
  const relevant=['list','shared_item','collection_list','commission_pilot','shopee_short_copy',...proOnly].includes(String(a.op));
- if(proOnly.includes(String(a.op))&&!admin)return fail('denied',403);
- const planPro=admin&&relevant&&await proExtensionEligible(req.headers.get('Authorization'),user.id);
+ const releaseMentor=localCapture||(prod&&process.env.MP3_B136_PRO_CAPTURE==='true');
+ const mentorRelevant=['list','shared_item','browser_preview','contribute','extension_download'].includes(String(a.op));
+ if(adminOnly.includes(String(a.op))&&!admin)return fail('denied',403);
+ const planPro=(admin&&relevant||releaseMentor&&mentorRelevant)&&await proExtensionEligible(req.headers.get('Authorization'),user.id);
  if(proOnly.includes(String(a.op))&&!planPro)return fail('denied',403);
  const pro=admin&&planPro&&(localCapture||prod&&process.env.MP3_B121_PRO_CAPTURE==='true');
- const productionCapture=admin&&planPro&&prod&&((process.env.MP3_B120_ADMIN_CAPTURE==='true'&&admin)||pro);
- const extensionCapture=admin&&planPro&&(localCapture&&(admin||pro)||productionCapture)&&process.env.MP3_B93_BROWSER_PREVIEW==='true';
- if((a.op==='browser_preview'||a.op==='contribute')&&!extensionCapture)return fail('denied',403);
+ const legacyProductionCapture=admin&&planPro&&prod&&((process.env.MP3_B120_ADMIN_CAPTURE==='true'&&admin)||pro);
+ const legacyExtensionCapture=admin&&planPro&&(localCapture&&(admin||pro)||legacyProductionCapture)&&process.env.MP3_B93_BROWSER_PREVIEW==='true';
+ const scopedCapture=releaseMentor&&planPro&&process.env.MP3_B93_BROWSER_PREVIEW==='true';
+ const productionCapture=legacyProductionCapture||(prod&&scopedCapture);
+ const extensionCapture=legacyExtensionCapture||scopedCapture;
+ if((a.op==='browser_preview'||a.op==='contribute'||a.op==='extension_download')&&!extensionCapture)return fail('denied',403);
+ const contributionScope=a.op==='contribute'?b136Scope(admin,scopedCapture,a.scope,a.communityId):null;
+ if(a.op==='contribute'&&!contributionScope)return fail('invalid',400);
  const commissionPilot=admin&&planPro&&pilotEnabled(user.id,localCapture);
  // B132A: shorten only the administrator's own already-saved, exact Shopee candidate.
  if(a.op==='shopee_short_copy'){
@@ -387,6 +397,16 @@ export async function POST(req:Request){
  const url=process.env.NEXT_PUBLIC_SUPABASE_URL,key=process.env.SUPABASE_SERVICE_ROLE_KEY;if(!url||!key)return fail('unavailable',503)
  const c=createClient(url,key,{auth:{persistSession:false,autoRefreshToken:false,detectSessionInUrl:false}})
  if(a.op==='own'&&payload.market==='mercadolivre'&&typeof payload.source==='string'&&typeof payload.id==='string'){const meta=await offerCommercialMeta(c,payload.id,payload.source);if(meta?.destination&&payload.url===meta.destination)return fail('invalid_link',400)}
+ // B136: explicit new scopes NEVER fall through to a legacy/public RPC.
+ if(a.op==='contribute'&&contributionScope&&contributionScope!=='legacy'){
+  const {data:result,error}=await c.rpc('mp136_mentor_contribute',{p_actor:user.id,p_scope:contributionScope,p_community:contributionScope==='community'?a.communityId:null,p_data:payload,p_ml_destination:commercialDestination,p_coupon_price:commercialCoupon,p_range:rangePromo});
+  if(error||!result)return fail('unavailable',503);
+  if(result.ok!==true){const code=typeof result.code==='string'&&['denied','limit','invalid','already_shared','community_failed'].includes(result.code)?result.code:'unavailable';return fail(code,code==='limit'?429:code==='invalid'?400:code==='already_shared'?409:code==='unavailable'?503:403)}
+  if(result.scope!==contributionScope||!validId(result.id)||contributionScope==='community'&&result.community_id!==String(a.communityId).toLowerCase())return fail('unavailable',503)
+  // Only a newly authorized GENERAL contribution may populate general indicators.
+  if(contributionScope==='shared'&&observedIndicators&&typeof payload.source==='string')await saveProductIndicators(c,payload.source,observedIndicators);
+  return reply({ok:true,id:result.id,scope:result.scope});
+ }
  // B110B1: refresh indicators for the same active offer rather than create another card.
  if(a.op==='contribute'&&a.communityId===undefined&&observedIndicators&&await refreshMatchingIndicators(c,user.id,admin,payload,observedIndicators,commercialCoupon,rangePromo))return reply({ok:true,metricsUpdated:true});
  // B114D: only the explicit Discover request selects the new permission-scoped RPC.
@@ -407,7 +427,7 @@ export async function POST(req:Request){
   r.previewAllowed=(a.op==='publish'||admin&&a.op==='post')&&r.version===90&&r.preview_version===94&&typeof source==='string'&&groupCanPreview(source)&&(approvedFields(source)||remotePublicationAllowed(source))
  }
  if(a.op==='own'&&(payload.market==='shopee'||payload.market==='mercadolivre')){if(!await confirmPersonalLink(c,user.id,admin,payload.id,payload.source,payload.market,payload.url,payload.coupon))return fail('link_not_persisted',503);r.url=payload.url;r.persisted=true}
- if(a.op==='list'||a.op==='shared_item'){r.shopeePilot=shopeePilot;r.shopeeCommercial=shopeeCommercial;r.mlPilot=mlPilot;r.mlCommercial=mlCommercial;r.productionCapture=productionCapture;r.extensionCapture=extensionCapture;r.proAddAllowed=admin&&planPro}
+ if(a.op==='list'||a.op==='shared_item'){r.shopeePilot=shopeePilot;r.shopeeCommercial=shopeeCommercial;r.mlPilot=mlPilot;r.mlCommercial=mlCommercial;r.productionCapture=productionCapture;r.extensionCapture=extensionCapture;r.proAddAllowed=admin&&planPro||scopedCapture;r.scopedCapture=scopedCapture}
  return reply(r)
  }catch(e){return fail(e instanceof Error&&e.message==='schema100'?'schema100':'unavailable',503)}finally{release()}
 }

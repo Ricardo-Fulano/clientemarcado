@@ -1,5 +1,7 @@
 import 'server-only'
 import {communityPlan} from '../../../lib/mp3/b129-community-plan'
+import {b136PrivateId} from '../../../lib/mp3/b136-scope'
+import {b136PrivateView} from '../../../lib/mp3/b136-private-server'
 import { NextRequest, NextResponse } from 'next/server'
 import { createClient } from '@supabase/supabase-js'
 import { usuarioDoBearer } from '../../../lib/auth-bearer-servidor'
@@ -32,6 +34,17 @@ async function run(request:NextRequest,op:string,payload:Record<string,unknown>,
   if(data.ok!==true){const code=typeof data.code==='string'&&Object.hasOwn(statuses,data.code)?data.code:'denied';return fail(code,statuses[code])}
   if(op==='detail'&&validId(payload.id)&&Array.isArray(data.materials)&&data.materials.some((m:{url?:string})=>typeof m.url==='string'&&/^https:\/\/minipage\.pro\/painel\/commerce\?oferta=[0-9a-f-]{36}$/i.test(m.url))){
    try{const {data:cards,error:cardError}=await client.rpc('mp102_community_cards',{p_actor:user.id,p_community:payload.id});if(!cardError&&cards?.ok===true&&Array.isArray(cards.items)){const byId=new Map<string,Record<string,unknown>>();for(const row of cards.items){if(!validId(row.material_id)||!validId(row.offer_id)||typeof row.source!=='string')continue;const image=typeof row.image==='string'&&((groupCanPreview(row.source)&&approvedImage(row.image,row.source,true))||offerImageAllowed(row.image,row.source)||localOfferImage(row.image))?row.image:null;byId.set(row.material_id,{id:row.offer_id,image,title:row.title,price:row.price,price_min:row.price_min,price_max:row.price_max,expires:row.expires})}data.materials=data.materials.map((m:{id:string})=>({...m,shared_offer:byId.get(m.id)||null}))}}catch{/* Existing community detail remains available if supplemental cards are unavailable. */}
+  }
+  // B136: private materials are read only for the selected, authorized community.
+  if(op==='detail'&&validId(payload.id)&&Array.isArray(data.materials)&&data.materials.some((m:{url?:string})=>b136PrivateId(m.url))){
+   try{
+    const {data:r,error:e}=await client.rpc('mp136_private_read',{p_actor:user.id,p_id:null,p_community:payload.id})
+    if(!e&&r?.ok===true&&Array.isArray(r.items)){
+     const cards=new Map<string,NonNullable<ReturnType<typeof b136PrivateView>>>()
+     for(const item of r.items){const card=b136PrivateView(item);if(card&&card.community_id===payload.id)cards.set(card.material_id,card)}
+     data.materials=data.materials.map((m:{id:string;url?:string})=>{const card=cards.get(m.id);return card&&b136PrivateId(m.url)===card.id?{...m,private_offer:card}:m})
+    }
+   }catch{/* optional card failure does not change any existing materials or access */}
   }
   if(!plan.pro){if(op==='list'||op==='availability')data.admin=false;if(op==='detail'){data.owner=false;data.manage=false;data.members=[];data.invites=[];data.reports=[];}}
   return response(token?{...data,token}:data)
