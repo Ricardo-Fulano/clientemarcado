@@ -30,6 +30,7 @@ import {mlCandidate,mlReference,mlExperimental,mlDestination} from '../../../lib
 import {mlResolve} from '../../../lib/mp3/b106b-ml-server'
 import {pilotEnabled,pilotIdentity,cachedPilot,queryPilot} from '../../../lib/mp3/b130y1-commission-server'
 import {saveReference,readReferences,referenceEnabled} from '../../../lib/mp3/b130z9-reference-server'
+import {autoReferenceEnabled,interestSort,noteOffers} from '../../../lib/mp3/b1364-auto-server'
 import {officialShortForAdmin} from '../../../lib/mp3/b132a-shopee-short-server'
 export const runtime='nodejs';export const dynamic='force-dynamic'
 const slots=criarLimitadorConcorrencia(8)
@@ -132,6 +133,14 @@ export async function POST(req:Request){
  const contributionScope=a.op==='contribute'?b136Scope(admin,scopedCapture,a.scope,a.communityId):null;
  if(a.op==='contribute'&&!contributionScope)return fail('invalid',400);
  const commissionPilot=admin&&planPro&&pilotEnabled(user.id,localCapture);
+ // B136.4: optional, authenticated and DB-scoped telemetry; no link payload or commission supplied by a client.
+ if(a.op==='b1364_interest'){
+  if(!autoReferenceEnabled())return fail('unavailable',404);
+  if(!validId(a.id)||(a.kind!=='consult'&&a.kind!=='copy'))return fail('invalid',400);
+  const url=process.env.NEXT_PUBLIC_SUPABASE_URL,key=process.env.SUPABASE_SERVICE_ROLE_KEY;if(!url||!key)return fail('unavailable',503);
+  const c=createClient(url,key,{auth:{persistSession:false,autoRefreshToken:false,detectSessionInUrl:false}});
+  noteOffers(c,user.id,admin,a.kind,[a.id]);return reply({ok:true});
+ }
  // B132A: shorten only the administrator's own already-saved, exact Shopee candidate.
  if(a.op==='shopee_short_copy'){
   if(!commissionPilot)return fail('denied',403);
@@ -253,7 +262,7 @@ export async function POST(req:Request){
    if(saved.error||!saved.data)return fail('unavailable',503)
    if(saved.data.ok!==true)return fail(saved.data.code||'denied',saved.data.code==='limit'?429:403)
    if(!await confirmPersonalLink(c,user.id,admin,a.id,item.source,item.market,candidate,a.coupon))return fail('link_not_persisted',503)
-   return reply({ok:true,url:candidate,persisted:true})
+   noteOffers(c,user.id,admin,'link',[a.id]);return reply({ok:true,url:candidate,persisted:true})
   }
   console.info('[B130H link] mercadolivre candidate experimental='+!mlCommercial);return reply({ok:true,candidate,experimental:!mlCommercial})
  }
@@ -288,7 +297,9 @@ export async function POST(req:Request){
    const recent=new Map<string,string>();if(a.op==='collection_list')for(const x of r.items){if(typeof x?.id==='string'&&typeof x.collectionRecentAt==='string'&&Number.isFinite(Date.parse(x.collectionRecentAt)))recent.set(x.id,x.collectionRecentAt)}
    r.items=await enrichRangePromotions(c,await enrichCommercialMeta(c,r.items.map(filterImage)));if(a.op==='collection_list'&&a.productIndicators===true)r.items=await enrichProductIndicators(c,r.items);
    if(a.op==='collection_list'){r.items=r.items.map((x:Record<string,unknown>)=>typeof x.id==='string'&&recent.has(x.id)?{...x,collectionRecentAt:recent.get(x.id)}:x);r.items=r.items.map((x:Record<string,unknown>)=>typeof x.id==='string'&&savedDates.has(x.id)?{...x,collectionSavedAt:savedDates.get(x.id)}:x);if(r.items.length)console.info('[B130I recentes] SQL='+ (recent.size===r.items.length?'confirmado':'campo_ausente')+' itens='+r.items.length);}
-  }if(a.op==='collection_list'&&a.commissionPanel===true){r.commissionQuotes=await privateCommissionQuotes(c,user.id,r.items);if(!admin&&referenceEnabled()){r.commissionQuotes={...await readReferences(c,r.items),...r.commissionQuotes};}if(commissionPilot){r.commissionPilot=true;r.commissionQuotes={...r.commissionQuotes,...pilotQuotes(user.id,r.items)};}}r.shopeePilot=shopeePilot;r.shopeeCommercial=shopeeCommercial;r.mlPilot=mlPilot;r.mlCommercial=mlCommercial;r.productionCapture=productionCapture;if(a.op==='collection_list'){r.extensionCapture=extensionCapture;r.proAddAllowed=admin&&planPro;}return reply(r)
+  }if(a.op==='collection_list'&&a.commissionPanel===true){r.commissionQuotes=await privateCommissionQuotes(c,user.id,r.items);if(!admin&&referenceEnabled()){r.commissionQuotes={...await readReferences(c,r.items),...r.commissionQuotes};}if(commissionPilot){r.commissionPilot=true;r.commissionQuotes={...r.commissionQuotes,...pilotQuotes(user.id,r.items)};}}r.shopeePilot=shopeePilot;r.shopeeCommercial=shopeeCommercial;r.mlPilot=mlPilot;r.mlCommercial=mlCommercial;r.productionCapture=productionCapture;if(a.op==='collection_list'){r.extensionCapture=extensionCapture;r.proAddAllowed=admin&&planPro;r.b1364Interest=autoReferenceEnabled();noteOffers(c,user.id,admin,'listed',r.items);}
+  if(op==='set'&&a.saved===true)noteOffers(c,user.id,admin,'favorite',[a.id]);
+  return reply(r)
  }
  let payload:Record<string,unknown>
  let observedIndicators:ProductIndicators|null=null
@@ -319,7 +330,7 @@ export async function POST(req:Request){
    if(saved.error||!saved.data)return fail('unavailable',503)
    if(saved.data.ok!==true)return fail(saved.data.code||'denied',saved.data.code==='limit'?429:403)
    if(!await confirmPersonalLink(c,user.id,admin,a.id,item.source,item.market,candidate,a.coupon))return fail('link_not_persisted',503)
-   return reply({ok:true,url:candidate,persisted:true})
+   noteOffers(c,user.id,admin,'link',[a.id]);return reply({ok:true,url:candidate,persisted:true})
   }
   console.info('[B130H link] shopee candidate experimental='+!shopeeCommercial);return reply({ok:true,candidate,experimental:!shopeeCommercial})
  }
@@ -405,16 +416,19 @@ export async function POST(req:Request){
   if(result.scope!==contributionScope||!validId(result.id)||contributionScope==='community'&&result.community_id!==String(a.communityId).toLowerCase())return fail('unavailable',503)
   // Only a newly authorized GENERAL contribution may populate general indicators.
   if(contributionScope==='shared'&&observedIndicators&&typeof payload.source==='string')await saveProductIndicators(c,payload.source,observedIndicators);
+  if(contributionScope==='shared')noteOffers(c,user.id,admin,'added',[result.id]);
   return reply({ok:true,id:result.id,scope:result.scope});
  }
  // B110B1: refresh indicators for the same active offer rather than create another card.
  if(a.op==='contribute'&&a.communityId===undefined&&observedIndicators&&await refreshMatchingIndicators(c,user.id,admin,payload,observedIndicators,commercialCoupon,rangePromo))return reply({ok:true,metricsUpdated:true});
  // B114D: only the explicit Discover request selects the new permission-scoped RPC.
  const discover=a.op==='list'&&payload.favorites!==true&&a.discoverSort!==undefined;
- if(discover&&(typeof a.discoverSort!=='string'||!['recent','discount','rating','sold','history','daily','budget'].includes(a.discoverSort)||!['all','shopee','mercadolivre'].includes(String(payload.market))))return fail('invalid',400);
+ // B136.4C: internal signals only; stale clients requesting removed sorts fall back to the existing Recent list.
+ const discoverSort=interestSort(a.discoverSort)?'recent':a.discoverSort;
+ if(discover&&(typeof discoverSort!=='string'||(!['recent','discount','rating','sold','history','daily','budget'].includes(discoverSort))||!['all','shopee','mercadolivre'].includes(String(payload.market))))return fail('invalid',400);
  const promotional=a.op==='contribute'&&payload.previous!=null;
  const commercial=a.op==='contribute'&&(commercialDestination!==null||commercialCoupon!==null||promotional);
- const {data:r,error}=discover?await c.rpc(a.discoverSort==='daily'||a.discoverSort==='budget'?'mp115_discover_picks':'mp114d_discover',{p_actor:user.id,p_data:payload,p_admin:admin,p_sort:a.discoverSort}):a.op==='contribute'&&payload.market==='tiktok'&&process.env.MP3_B107_TIKTOK==='true'&&(rangePromo||commercial)?await c.rpc('mp107_tiktok_contribute',{p_actor:user.id,p_data:payload,p_admin:admin,p_community:a.communityId??null,p_coupon:commercialCoupon,p_range:rangePromo}):rangePromo?await c.rpc('mp106l_contribute_range',{p_actor:user.id,p_data:payload,p_admin:admin,p_community:a.communityId??null,p_range:rangePromo}):commercial?await c.rpc('mp106j_contribute',{p_actor:user.id,p_data:payload,p_admin:admin,p_community:a.communityId??null,p_destination:commercialDestination,p_coupon_price:commercialCoupon}):promotional?await c.rpc('mp106e_contribute_price',{p_actor:user.id,p_data:payload,p_admin:admin,p_community:a.communityId??null}):a.op==='contribute'&&payload.market==='shopee'?await c.rpc('mp103c_contribute',{p_actor:user.id,p_data:payload,p_admin:admin,p_community:a.communityId??null}):a.op==='contribute'&&a.communityId!==undefined?await c.rpc('mp102_contribute_community',{p_actor:user.id,p_data:payload,p_admin:admin,p_community:a.communityId}):a.op==='shared_item'?await c.rpc('mp102_shared_item',{p_actor:user.id,p_id:payload.id,p_admin:admin}):await c.rpc(a.op==='list'||a.op==='contribute'?'mp101_shared_command':'mp88_group_command',{p_actor:user.id,p_op:a.op==='publish'?'publish94':a.op==='enrich'?'enrich94':a.op,p_data:payload,p_admin:admin});if(error||!r)return fail(rangePromo?'promo_unavailable':commercial?'commercial_unavailable':promotional?'promo_unavailable':'unavailable',503);if(!r.ok){if(a.op==='contribute'&&r.code==='already_shared'&&a.communityId===undefined&&observedIndicators&&typeof payload.source==='string'){const existing=await existingOffer(c,user.id,payload.source,admin).catch(()=>null);if(existing&&await saveProductIndicators(c,payload.source,observedIndicators))return reply({ok:true,metricsUpdated:true});}if(a.op==='publish'&&r.code==='invalid'){console.warn('[mp91] publish rejected by RPC; verify price constraint and source ownership');return fail('db_rejected_offer',400)}return fail(r.code,r.code==='limit'?429:r.code==='invalid'?400:403)};// B110B: optional metadata only after successful authorized contribution. Failure must not undo the offer.
+ const {data:r,error}=discover?await c.rpc(discoverSort==='daily'||discoverSort==='budget'?'mp115_discover_picks':'mp114d_discover',{p_actor:user.id,p_data:payload,p_admin:admin,p_sort:discoverSort}):a.op==='contribute'&&payload.market==='tiktok'&&process.env.MP3_B107_TIKTOK==='true'&&(rangePromo||commercial)?await c.rpc('mp107_tiktok_contribute',{p_actor:user.id,p_data:payload,p_admin:admin,p_community:a.communityId??null,p_coupon:commercialCoupon,p_range:rangePromo}):rangePromo?await c.rpc('mp106l_contribute_range',{p_actor:user.id,p_data:payload,p_admin:admin,p_community:a.communityId??null,p_range:rangePromo}):commercial?await c.rpc('mp106j_contribute',{p_actor:user.id,p_data:payload,p_admin:admin,p_community:a.communityId??null,p_destination:commercialDestination,p_coupon_price:commercialCoupon}):promotional?await c.rpc('mp106e_contribute_price',{p_actor:user.id,p_data:payload,p_admin:admin,p_community:a.communityId??null}):a.op==='contribute'&&payload.market==='shopee'?await c.rpc('mp103c_contribute',{p_actor:user.id,p_data:payload,p_admin:admin,p_community:a.communityId??null}):a.op==='contribute'&&a.communityId!==undefined?await c.rpc('mp102_contribute_community',{p_actor:user.id,p_data:payload,p_admin:admin,p_community:a.communityId}):a.op==='shared_item'?await c.rpc('mp102_shared_item',{p_actor:user.id,p_id:payload.id,p_admin:admin}):await c.rpc(a.op==='list'||a.op==='contribute'?'mp101_shared_command':'mp88_group_command',{p_actor:user.id,p_op:a.op==='publish'?'publish94':a.op==='enrich'?'enrich94':a.op,p_data:payload,p_admin:admin});if(error||!r)return fail(rangePromo?'promo_unavailable':commercial?'commercial_unavailable':promotional?'promo_unavailable':'unavailable',503);if(!r.ok){if(a.op==='contribute'&&r.code==='already_shared'&&a.communityId===undefined&&observedIndicators&&typeof payload.source==='string'){const existing=await existingOffer(c,user.id,payload.source,admin).catch(()=>null);if(existing&&await saveProductIndicators(c,payload.source,observedIndicators))return reply({ok:true,metricsUpdated:true});}if(a.op==='publish'&&r.code==='invalid'){console.warn('[mp91] publish rejected by RPC; verify price constraint and source ownership');return fail('db_rejected_offer',400)}return fail(r.code,r.code==='limit'?429:r.code==='invalid'?400:403)};// B110B: optional metadata only after successful authorized contribution. Failure must not undo the offer.
  if(a.op==='contribute'&&observedIndicators&&typeof payload.source==='string')await saveProductIndicators(c,payload.source,observedIndicators);
  // Existing images remain subject to the current authorization policy on every read.
  const filterImage=(p:Record<string,unknown>)=>{if(typeof p.image==='string'&&(typeof p.source!=='string'||!((groupCanPreview(p.source)&&approvedImage(p.image,p.source,true))||offerImageAllowed(p.image,p.source)||localOfferImage(p.image))))return {...p,image:null};return p}
@@ -427,7 +441,12 @@ export async function POST(req:Request){
   r.previewAllowed=(a.op==='publish'||admin&&a.op==='post')&&r.version===90&&r.preview_version===94&&typeof source==='string'&&groupCanPreview(source)&&(approvedFields(source)||remotePublicationAllowed(source))
  }
  if(a.op==='own'&&(payload.market==='shopee'||payload.market==='mercadolivre')){if(!await confirmPersonalLink(c,user.id,admin,payload.id,payload.source,payload.market,payload.url,payload.coupon))return fail('link_not_persisted',503);r.url=payload.url;r.persisted=true}
- if(a.op==='list'||a.op==='shared_item'){r.shopeePilot=shopeePilot;r.shopeeCommercial=shopeeCommercial;r.mlPilot=mlPilot;r.mlCommercial=mlCommercial;r.productionCapture=productionCapture;r.extensionCapture=extensionCapture;r.proAddAllowed=admin&&planPro||scopedCapture;r.scopedCapture=scopedCapture}
+ if(a.op==='own')noteOffers(c,user.id,admin,'link',[payload.id]);
+ if(a.op==='contribute'&&a.communityId===undefined&&r.post?.id)noteOffers(c,user.id,admin,'added',[r.post.id]);
+ if(a.op==='list'||a.op==='shared_item'){
+  r.b1364Interest=autoReferenceEnabled();
+  noteOffers(c,user.id,admin,a.op==='shared_item'?'consult':a.smartSelection===true||a.discoverSort==='daily'?'smart':'listed',r.items);
+  r.shopeePilot=shopeePilot;r.shopeeCommercial=shopeeCommercial;r.mlPilot=mlPilot;r.mlCommercial=mlCommercial;r.productionCapture=productionCapture;r.extensionCapture=extensionCapture;r.proAddAllowed=admin&&planPro||scopedCapture;r.scopedCapture=scopedCapture}
  return reply(r)
  }catch(e){return fail(e instanceof Error&&e.message==='schema100'?'schema100':'unavailable',503)}finally{release()}
 }
