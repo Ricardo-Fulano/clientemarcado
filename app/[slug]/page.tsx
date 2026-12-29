@@ -309,7 +309,7 @@ html,body{overflow-x:hidden;width:100%;max-width:100%}
 // Storage do projeto - resolve o caso de fotos de perfil/capa grandes (2MB+) que o
 // Instagram aceita mas o crawler do WhatsApp, mais rigoroso com tempo/tamanho, frequentemente
 // falha em buscar (fica sem imagem grande na previa). Se a URL nao for reconhecida como
-// Storage do proprio projeto (ex: fallback padrao /og-image.png), retorna sem alterar -
+// Storage do proprio projeto (ex: fallback institucional em /brand), retorna sem alterar -
 // nunca quebra o link original.
 function otimizarImagemOG(url: string): string {
   const marcador = '/storage/v1/object/public/'
@@ -381,7 +381,7 @@ export async function generateMetadata({ params, searchParams }: { params: Promi
   // foram removidos dessa prioridade porque na pratica boa parte das MiniPages usa VIDEO
   // como capa - uma URL de video como og:image nunca gera preview valido em nenhuma rede.
   const imagemBruta = perfil.foto_perfil_url || ''
-  const imagem = imagemBruta ? otimizarImagemOG(imagemBruta.startsWith('http') ? imagemBruta : `${base}${imagemBruta}`) : `${SITE_URL}/og-image.png?v=2`
+  const imagem = imagemBruta ? otimizarImagemOG(imagemBruta.startsWith('http') ? imagemBruta : `${base}${imagemBruta}`) : `${base}/brand/minipage-social-b138.jpg`
 
   return {
     title: titulo,
@@ -395,7 +395,7 @@ export async function generateMetadata({ params, searchParams }: { params: Promi
       url,
       siteName: 'MiniPage Pro',
       type: 'website',
-      images: [{ url: imagem, width: 630, height: 630, alt: `${nome} - Página profissional` }],
+      images: [{ url: imagem, width: imagemBruta ? 630 : 1200, height: 630, alt: `${nome} - Página profissional` }],
     },
     twitter: {
       card: 'summary_large_image',

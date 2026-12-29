@@ -45,7 +45,7 @@ export const metadata: Metadata = {
     type: "website",
     images: [
       {
-        url: "/og-image.png?v=2",
+        url: "/brand/minipage-social-b138.jpg",
         width: 1200,
         height: 630,
         alt: "MiniPage Pro - Sua página profissional",
@@ -57,7 +57,7 @@ export const metadata: Metadata = {
     title: "MiniPage Pro | Página profissional para links, vídeos e catálogo",
     description:
       "Crie sua MiniPage com links, vídeos, catálogo, agenda e painel de desempenho. Ideal para criadores, lojas, profissionais e negócios.",
-    images: ["/og-image.png?v=2"],
+    images: ["/brand/minipage-social-b138.jpg"],
   },
 };
 
